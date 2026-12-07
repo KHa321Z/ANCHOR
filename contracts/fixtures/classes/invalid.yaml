@@ -1,0 +1,37 @@
+# C9 invalid cases, each a change to contracts/classes.yaml.
+# detectors.screw.classes: 0 screw, 1 screw_hole. signals: 0 change ... 5 tap.
+
+- rule: No state classifier; the only detectors are screw, part and tool (D15, D16)
+  base: ../../classes.yaml
+  patch:
+    - op: add
+      path: /detectors/screw_state
+      value:
+        use: Three-way crop classifier on each slot, as report 5.4.2 has it.
+        classes: [{name: screw_head, definition: A screw head seen in a slot crop, role: landmark}]
+  expect: /detectors
+
+- rule: A class is a thing, never a state of one (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_present}]
+  expect: /detectors/screw/classes/0/name
+
+- rule: Every class has one definition (report 7.1.2)
+  base: ../../classes.yaml
+  patch: [{op: remove, path: /detectors/tool/classes/0/definition}]
+  expect: /detectors/tool/classes/0
+
+- rule: Signals come from the closed list of D15
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /signals/0/name, value: detector}]
+  expect: /signals/0/name
+
+- rule: A signal reads fact kinds from the closed list (Table 5.3)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /signals/0/kinds/0, value: screw}]
+  expect: /signals/0/kinds/0
+
+- rule: Class names are unique across the detectors
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/0/name, value: screw}]
+  expect: "#class_names_unique"

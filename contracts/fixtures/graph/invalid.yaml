@@ -1,0 +1,108 @@
+# C1 invalid cases. Each is the valid fixture with one change, and must fail at `expect`.
+# Steps in fixture-storage.json: 0 power_off, 3 remove_screw_1, 6 pry_cover, 11 confirm_replacement.
+# Facts: 0 power, 3 screw_1, 11 replacement.
+
+- rule: Fact kinds come from the closed list (Table 5.3, invariant 2)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /facts/3/kind, value: screw}]
+  expect: /facts/3/kind
+
+- rule: A fact's starting value is one its kind allows (Table 5.3)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /facts/3/initial, value: plugged}]
+  expect: /facts/3/initial
+
+- rule: A starting value is observed or assumed, never inferred (Table 4.10)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /facts/0/known, value: inferred}]
+  expect: /facts/0/known
+
+- rule: A fastener fact names its fastener group (Table 4.10)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /facts/3/fastener}]
+  expect: /facts/3
+
+- rule: A session fact describes no part, so it has no inside flag (report 5.2.1)
+  base: valid/fixture-storage.json
+  patch: [{op: add, path: /facts/11/inside, value: false}]
+  expect: /facts/11
+
+- rule: Action types come from the closed list (Table 5.4, invariant 2)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/3/type, value: unscrew}]
+  expect: /steps/3/type
+
+- rule: A fastener step names a tool, so W3 has one to show (Table 5.4)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/3/tool, value: null}]
+  expect: /steps/3/tool
+
+- rule: A step started by a tap has no engagement cue (Table 5.4)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/0/engagement_cue, value: {objects: [hand], region: "part:power"}}]
+  expect: /steps/0/engagement_cue
+
+- rule: Every step but confirm replacement has a reversal (Table 5.4, invariant 3)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/3/reversal, value: null}]
+  expect: /steps/3/reversal
+
+- rule: Confirm replacement has no reversal (Table 5.4)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/11/reversal, value: power_off}]
+  expect: /steps/11/reversal
+
+- rule: A target region is a slot, a part or a named edge (report 5.3.3)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/6/engagement_cue/region, value: "seam:front"}]
+  expect: /steps/6/engagement_cue/region
+
+- rule: A rotation in the motion field says which way (structured motion field)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /steps/3/motion_spec/0/direction}]
+  expect: /steps/3/motion_spec/0
+
+- rule: A condition allows at least one value
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /steps/0/pre/power, value: []}]
+  expect: /steps/0/pre/power
+
+- rule: Condition values come from the closed list of fact values
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /goal/ssd, value: [working]}]
+  expect: /goal/ssd/0
+
+- rule: Objects are closed, so a misspelt field is caught
+  base: valid/fixture-storage.json
+  patch: [{op: add, path: /steps/3/tools, value: precision_screwdriver}]
+  expect: /steps/3
+
+- rule: A VLM-built graph names the model and the prompt version (Table 4.10, report 6.7.3)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /built_by/prompt_version}]
+  expect: /built_by
+
+- rule: Graph confidence is normal or lower (FR-03)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /confidence, value: high}]
+  expect: /confidence
+
+- rule: vlm and system are reserved source names, not resource ids (report 5.3.1)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /sources/0/id, value: system}]
+  expect: /sources/0/id
+
+- rule: A layout position lies from 0 to 1 across the face (report 5.3.3)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /layout/0/x, value: 1.2}]
+  expect: /layout/0/x
+
+- rule: A layout entry gives a position or the part it lies under, not both (Table 4.10)
+  base: valid/fixture-storage.json
+  patch: [{op: add, path: /layout/3/x, value: 0.06}, {op: add, path: /layout/3/y, value: 0.94}]
+  expect: /layout/3
+
+- rule: A hazard rule states its reassembly exception, null if none (report 5.2.4)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /hazard_rules/0/reassembly_exception}]
+  expect: /hazard_rules/0
