@@ -137,10 +137,8 @@ def _section(text: str, number: int) -> str:
 
 def _cells(line: str) -> list[str]:
     inner = line.strip()
-    if inner.startswith("|"):
-        inner = inner[1:]
-    if inner.endswith("|"):
-        inner = inner[:-1]
+    inner = inner.removeprefix("|")
+    inner = inner.removesuffix("|")
     return [cell.strip() for cell in re.split(r"(?<!\\)\|", inner)]
 
 
@@ -346,8 +344,10 @@ def issue_block(task: Task, plan: Plan) -> str:
         )
     lines = [
         f"<!-- sync_issues:begin {task.id} -->",
-        "_Written by `scripts/sync_issues.py` from `PLAN.md` Section 8. "
-        "Change the plan, not this block; text below the block is kept._",
+        (
+            "_Written by `scripts/sync_issues.py` from `PLAN.md` Section 8. "
+            "Change the plan, not this block; text below the block is kept._"
+        ),
         "",
         f"**Task:** {task.task}",
         "",
@@ -853,9 +853,11 @@ def report(plan: Plan, state: RepoState, sync: SyncPlan, repo: str) -> str:
     merged = merged_tasks(state)
     lines = [
         f"Repository: {repo}",
-        f"Plan: {len(plan.tasks)} tasks in {len(plan.lanes)} lanes, "
-        f"{len(set(plan.waves.values()))} waves, {len(plan.gates)} gates "
-        f"({', '.join(f'{g} {t}' for t, g in plan.gates.items())})",
+        (
+            f"Plan: {len(plan.tasks)} tasks in {len(plan.lanes)} lanes, "
+            f"{len(set(plan.waves.values()))} waves, {len(plan.gates)} gates "
+            f"({', '.join(f'{g} {t}' for t, g in plan.gates.items())})"
+        ),
         f"Found: {len(task_issues)} task issues "
         f"({sum(i.state == 'open' for i in task_issues)} open), "
         f"{len(merged)} tasks with a merged pull request"
