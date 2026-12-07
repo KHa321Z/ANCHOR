@@ -1,0 +1,51 @@
+# C3 invalid cases, each a change to config/anchor.default.json.
+
+- rule: Every setting is present, so code never falls back to a literal (AGENTS.md Section 7)
+  base: ../../../config/anchor.default.json
+  patch: [{op: remove, path: /t_conf}]
+  expect: ""
+
+- rule: Settings use the report's names; an unknown key is caught (AGENTS.md Section 7)
+  base: ../../../config/anchor.default.json
+  patch: [{op: add, path: /tconf, value: 0.5}]
+  expect: ""
+
+- rule: A setting the report does not name lives in a lane namespace, not at the top (AGENTS.md Section 7)
+  base: ../../../config/anchor.default.json
+  patch: [{op: add, path: /core/seam_band_mm, value: 10}]
+  expect: /core
+
+- rule: The two gate thresholds keep c_low below c_high (report 5.5.2)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /c_low, value: 0.6}]
+  expect: "#c_low_below_c_high"
+
+- rule: The hazard threshold is the lowest class threshold (report 5.9.2, invariant 7)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /theta/W5, value: 0.6}]
+  expect: "#theta_w5_lowest"
+
+- rule: Every widget class has a threshold (report Table 5.10)
+  base: ../../../config/anchor.default.json
+  patch: [{op: remove, path: /theta/W6}]
+  expect: /theta
+
+- rule: Thresholds and shares lie from 0 to 1
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /occ_share, value: 50}]
+  expect: /occ_share
+
+- rule: Times are positive seconds
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /t_conf, value: 0}]
+  expect: /t_conf
+
+- rule: The unknown-frame option is ends_run or pauses_run (report Table 5.15)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /core/unknown_frame, value: ignore}]
+  expect: /core/unknown_frame
+
+- rule: The recovery path limit is a whole number of steps (report 5.7.2)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /L, value: 6.5}]
+  expect: /L

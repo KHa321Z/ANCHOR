@@ -128,7 +128,9 @@ def pointer(path: Any) -> str:
 
 
 def related(found: str, expected: str) -> bool:
-    """True if found is expected, inside it, or on the path to it."""
+    """True if found is expected, inside it, or on the path to it. The root matches only itself."""
+    if expected == "":
+        return found == ""
     a, b = found + "/", expected + "/"
     return a.startswith(b) or b.startswith(a)
 

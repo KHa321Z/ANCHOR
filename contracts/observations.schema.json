@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/observations.schema.json",
+  "title": "C2 Observations",
+  "description": "One line of an observation stream (JSON Lines): what perception reports per frame (report 5.4, Table 6.1), plus the user's taps and the VLM's answers about facts, so that anchor-replay can run a clip without a device. The first line is a header. Every fact reading names the signals it came from (D15); there is no detector source. Holds no images, so streams may be committed as test fixtures (AGENTS.md Section 10). Contract version 0.1.0.",
+  "x-contract": "C2",
+  "x-version": "0.1.0",
+  "type": "object",
+  "required": ["type"],
+  "properties": {"type": {"enum": ["header", "frame", "tap", "vlm"]}},
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "header"}}}, "then": {"$ref": "#/$defs/header"}},
+    {"if": {"properties": {"type": {"const": "frame"}}}, "then": {"$ref": "#/$defs/frame"}},
+    {"if": {"properties": {"type": {"const": "tap"}}}, "then": {"$ref": "#/$defs/tap"}},
+    {"if": {"properties": {"type": {"const": "vlm"}}}, "then": {"$ref": "#/$defs/vlm"}}
+  ],
+  "$defs": {
+    "source": {
+      "description": "The change signals of D15, as named in contracts/classes.yaml (C9). contracts/validate.py checks the two lists agree.",
+      "enum": ["change", "contact", "depth", "tray", "vlm", "tap"]
+    },
+    "perception_source": {
+      "description": "The signals perception reads from frames. Taps and VLM answers have their own lines.",
+      "enum": ["change", "contact", "depth", "tray"]
+    },
+    "t": {
+      "description": "Seconds on a monotonic clock since the clip or session started.",
+      "type": "number",
+      "minimum": 0
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "schema_version", "clip_id", "graph_id", "producer"],
+      "properties": {
+        "type": {"const": "header"},
+        "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+        "clip_id": {"description": "The C4 clip these observations were read from, or the session id on the device.", "type": "string", "minLength": 1},
+        "graph_id": {"description": "The graph whose facts and layout were read (C1).", "type": "string", "minLength": 1},
+        "producer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version"],
+          "properties": {
+            "name": {"description": "pyref, the iOS app, or a hand-written or scripted stream.", "enum": ["pyref", "ios", "script"]},
+            "version": {"description": "Code revision or app version.", "type": "string", "minLength": 1},
+            "config_hash": {"$ref": "vocabulary.schema.json#/$defs/sha256"}
+          }
+        },
+        "created_at": {"$ref": "vocabulary.schema.json#/$defs/timestamp"}
+      }
+    },
+    "frame": {
+      "description": "One camera frame. A frame the change check skipped (processed false) carries no readings: the gate reuses the last processed frame's, and its time still advances every run (report 5.5.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "t", "frame", "processed"],
+      "properties": {
+        "type": {"const": "frame"},
+        "t": {"$ref": "#/$defs/t"},
+        "frame": {"description": "Frame index in the recording (C4).", "type": "integer", "minimum": 0},
+        "processed": {"type": "boolean"},
+        "ssim": {"description": "Similarity to the last processed mat-aligned frame (report 5.5.1).", "type": "number", "minimum": -1, "maximum": 1},
+        "registration": {"$ref": "#/$defs/registration"},
+        "readings": {"type": "array", "items": {"$ref": "#/$defs/reading"}},
+        "contacts": {"type": "array", "items": {"$ref": "#/$defs/contact"}},
+        "tray": {
+          "description": "Loose screws counted in the mat's screw-tray zone (D15).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count", "conf"],
+          "properties": {
+            "count": {"type": "integer", "minimum": 0},
+            "conf": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+          }
+        }
+      },
+      "if": {"properties": {"processed": {"const": true}}},
+      "then": {"required": ["registration", "readings", "contacts"]},
+      "else": {"not": {"anyOf": [{"required": ["registration"]}, {"required": ["readings"]}, {"required": ["contacts"]}, {"required": ["tray"]}]}}
+    },
+    "registration": {
+      "description": "Where the device is (report 5.4.1). When `trusted` is false the gate reports every fact as unknown (invariant 10). Transforms follow ADR-BOOT-03-layout-frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trusted", "face", "inliers", "error_px"],
+      "properties": {
+        "trusted": {"description": "At least min_inliers landmarks agree and the mismatch is below max_error.", "type": "boolean"},
+        "face": {"description": "The registered face, or null when none is registered.", "oneOf": [{"$ref": "vocabulary.schema.json#/$defs/face"}, {"type": "null"}]},
+        "inliers": {"type": "integer", "minimum": 0},
+        "error_px": {"type": "number", "minimum": 0},
+        "face_size_mm": {
+          "description": "Measured width and depth of the face, which turn the layout's 0-to-1 positions into millimetres.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "depth"],
+          "properties": {"width": {"type": "number", "exclusiveMinimum": 0}, "depth": {"type": "number", "exclusiveMinimum": 0}}
+        },
+        "T_world_from_mat": {
+          "description": "Rigid 4x4 transform, row-major, metres: maps mat coordinates (mat millimetres times 0.001) into ARKit world coordinates (D5).",
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {"type": "number"}
+        },
+        "T_mat_from_face": {
+          "description": "Rigid 2D transform on the face plane: face millimetres to mat millimetres, plus the face's height above the mat.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x_mm", "y_mm", "theta_rad", "z_mm"],
+          "properties": {
+            "x_mm": {"type": "number"},
+            "y_mm": {"type": "number"},
+            "theta_rad": {"type": "number"},
+            "z_mm": {"type": "number", "minimum": 0}
+          }
+        }
+      }
+    },
+    "reading": {
+      "description": "How strongly the frame shows each value of one fact, and how much of the part is hidden (report 5.4.2, Table 6.1). A value with no evidence scores 0; a missing detection is never evidence (invariant 15).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fact", "kind", "sources", "scores", "hidden"],
+      "properties": {
+        "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "kind": {"$ref": "vocabulary.schema.json#/$defs/fact_kind"},
+        "sources": {
+          "description": "The signals these scores came from (D15).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/perception_source"}
+        },
+        "scores": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+        },
+        "hidden": {"description": "Share of the part covered by a hand mask or a tool.", "$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "evidence": {
+          "description": "Raw signal values behind the scores, for the debug overlay, the log and calibration (ML-13).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "change_distance": {"type": "number", "minimum": 0},
+            "depth_delta_mm": {"type": "number"},
+            "contact_lift": {"description": "A tool touched the slot and then lifted away.", "type": "boolean"},
+            "tray_count": {"type": "integer", "minimum": 0}
+          }
+        }
+      },
+      "$ref": "vocabulary.schema.json#/$defs/scores_for_kind"
+    },
+    "contact": {
+      "description": "A hand or tool on a target region in this frame (report 5.4.4, Table 6.1). The gate decides whether it lasts min_time and whether the tool counts as known.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["track", "object", "region", "conf", "height_m"],
+      "properties": {
+        "track": {"description": "Tracker identity (report 5.4.3).", "type": "integer", "minimum": 0},
+        "object": {"enum": ["hand", "tool"]},
+        "class": {"description": "Tool class from C9.", "$ref": "vocabulary.schema.json#/$defs/class_name"},
+        "class_conf": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "conf": {"description": "Contact confidence.", "$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "region": {"$ref": "vocabulary.schema.json#/$defs/region"},
+        "height_m": {"description": "Height of the tool tip or hand above the face, from depth.", "type": "number"},
+        "tip_in": {"description": "The tool's tip lies inside the region.", "type": "boolean"},
+        "overlap": {"description": "Share of the region the hand mask covers.", "$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "by_appearance": {"description": "The region's part was found by its appearance, so it counts while registration is untrusted (report 5.5.3).", "type": "boolean"}
+      },
+      "if": {"properties": {"object": {"const": "tool"}}},
+      "then": {"required": ["class", "class_conf", "tip_in"], "not": {"required": ["overlap"]}},
+      "else": {"required": ["overlap"], "not": {"anyOf": [{"required": ["class"]}, {"required": ["class_conf"]}, {"required": ["tip_in"]}]}}
+    },
+    "tap": {
+      "description": "A user tap. It reaches the sequencer directly, not through the gate (report 5.5); its source is `tap`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "t", "action"],
+      "properties": {
+        "type": {"const": "tap"},
+        "t": {"$ref": "#/$defs/t"},
+        "action": {
+          "description": "mark_done confirms a displayed step (FR-07); confirm_value answers a question the VLM could not settle (report 5.8.4); dismiss_warning disputes a W6 (FR-11).",
+          "enum": ["mark_done", "confirm_value", "dismiss_warning"]
+        },
+        "step": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+        "track": {"description": "The contact whose W6 is dismissed.", "type": "integer", "minimum": 0}
+      },
+      "allOf": [
+        {"if": {"properties": {"action": {"const": "mark_done"}}}, "then": {"required": ["step"]}},
+        {"if": {"properties": {"action": {"const": "confirm_value"}}}, "then": {"required": ["fact", "value"]}},
+        {"if": {"properties": {"action": {"const": "dismiss_warning"}}}, "then": {"required": ["track"]}}
+      ]
+    },
+    "vlm": {
+      "description": "The VLM's answer about one fact (report 5.8.4), as recorded on the device or scripted for replay. Its source is `vlm`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "t", "reason", "fact", "value", "outcome"],
+      "properties": {
+        "type": {"const": "vlm"},
+        "t": {"$ref": "#/$defs/t"},
+        "reason": {"$ref": "vocabulary.schema.json#/$defs/vlm_reason"},
+        "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+        "outcome": {"enum": ["confirmed", "rejected", "inconclusive", "timed_out"]},
+        "confidence": {"description": "The VLM's stated confidence, before calibration.", "$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+      }
+    }
+  }
+}

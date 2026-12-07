@@ -1,0 +1,31 @@
+# C4 metadata invalid cases, each a change to valid/fixture-clip.json.
+
+- rule: A kept clip was recorded with consent (NFR-07)
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /consent/frames_stored, value: false}]
+  expect: /consent/frames_stored
+
+- rule: The operator is a pseudonym, never a name (report 6.7.5)
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /operator, value: "Ayesha Khan"}]
+  expect: /operator
+
+- rule: Depth is in millimetres (contracts/recording.md)
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /depth/unit, value: m}]
+  expect: /depth/unit
+
+- rule: The recording time carries its UTC offset (report Table 4.10)
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /recorded_at, value: "2026-12-08 09:30"}]
+  expect: /recorded_at
+
+- rule: The recorder is Stray Scanner or the ANCHOR app
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /recorder/app, value: camera}]
+  expect: /recorder/app
+
+- rule: A study laptop is L1 to L3, or U for the unseen one (D13)
+  base: valid/fixture-clip.json
+  patch: [{op: replace, path: /laptop/study_id, value: L4}]
+  expect: /laptop/study_id

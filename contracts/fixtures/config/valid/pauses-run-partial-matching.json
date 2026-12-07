@@ -1,0 +1,30 @@
+{
+  "schema_version": "0.1.0",
+  "tau_ssim": 0.9,
+  "t_conf": 0.5,
+  "min_time": 0.5,
+  "h_touch": 0.015,
+  "c_high": 0.6,
+  "c_low": 0.3,
+  "occ_share": 0.5,
+  "touch_share": 0.3,
+  "min_inliers": 4,
+  "max_error": 6.0,
+  "heartbeat": 40,
+  "stall_timer": 45,
+  "theta": {"W1": 0.5, "W2": 0.5, "W3": 0.5, "W4": 0.5, "W5": 0.1, "W6": 0.3},
+  "tau": 0.75,
+  "L": 6,
+  "graph_correction_attempts": 3,
+  "vlm_call_limit": 3,
+  "vlm_cooldown": 5,
+  "widget_limit": 4,
+  "core": {"unknown_frame": "pauses_run", "step_note_dims_others": false},
+  "models": {
+    "screw_detector": "fixture-screw-detector",
+    "part_detector": null,
+    "tool_model": null,
+    "crop_embedder": null
+  },
+  "vlm": {"in_session": "mock", "graph_build": "mock"}
+}
