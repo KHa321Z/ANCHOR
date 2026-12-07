@@ -1,0 +1,51 @@
+# XcodeGen spec for the ANCHOR app. The Xcode project is generated from this
+# file and never committed (AGENTS.md Section 7): edit this file, not the project.
+#   brew install xcodegen && xcodegen generate --spec ios/project.yml
+# CI builds it on a macOS runner (.github/workflows/ios-build.yml).
+name: Anchor
+
+options:
+  bundleIdPrefix: io.github.kha321z
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+
+packages:
+  AnchorCore:
+    path: ../core
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Anchor:
+    type: application
+    platform: iOS
+    sources:
+      - path: AnchorApp
+      - path: AnchorAR
+      - path: AnchorPerception
+    dependencies:
+      - package: AnchorCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.kha321z.anchor
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+
+schemes:
+  Anchor:
+    build:
+      targets:
+        Anchor: all
+    run:
+      config: Debug
+    archive:
+      config: Release
