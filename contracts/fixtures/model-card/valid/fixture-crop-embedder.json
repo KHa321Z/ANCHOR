@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "kind": "embedder",
   "detector": null,
-  "architecture": "fixture_cnn",
+  "architecture": "mobilenet_v3_small",
   "input": {
     "width": 224,
     "height": 224,

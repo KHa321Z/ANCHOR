@@ -20,3 +20,4 @@ The first entries come from `PLAN.md` Section 11 and decisions D2 to D17. They w
 - The cover value `released` is not read by the camera (report Table 5.3, D15).
 - More facts are recorded as inferred (D15).
 - The mat has a screw-tray zone (D15).
+- Contracts v0 (BOOT-03) add the following to the report's data formats. C2 fact readings name their sources from the D15 signals, and taps and VLM answers are separate lines. The C6 session-log header gains the graph's origin, the configuration hash, the app version and a replay marker, and the log gains the event types `step_shown` and `session_end` (report Table 4.10). The configuration has `core.unknown_frame` and `core.step_note_dims_others` for two points the report leaves open (Table 5.15, Section 6.6.1). `battery_connector` is a part class (report Table 7.2). See the `ADR-BOOT-03-*` records.

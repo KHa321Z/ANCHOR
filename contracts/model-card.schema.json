@@ -76,8 +76,8 @@
       "required": ["format"],
       "properties": {
         "format": {
-          "description": "end_to_end_boxes: N x 6 rows of x1 y1 x2 y2 score class, no NMS needed; raw_boxes: (4 + classes) x N, needs NMS; pose: boxes then keypoints; mask: one mask per box; embedding: one vector per crop.",
-          "enum": ["end_to_end_boxes", "raw_boxes", "pose", "mask", "embedding"]
+          "description": "end_to_end_boxes: N x 6 rows of x1 y1 x2 y2 score class, no NMS needed; raw_boxes: (4 + classes) x N, needs NMS; boxes_and_masks: boxes with mask coefficients plus prototype masks (YOLO-seg, D17); pose: boxes then keypoints; mask: one mask per box; embedding: one vector per crop.",
+          "enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks", "pose", "mask", "embedding"]
         },
         "box_format": {"enum": ["xyxy", "cxcywh"]},
         "coordinates": {
@@ -108,7 +108,9 @@
       },
       "allOf": [
         {
-          "if": {"properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes", "pose"]}}},
+          "if": {
+            "properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks", "pose"]}}
+          },
           "then": {"required": ["box_format", "coordinates"]}
         },
         {"if": {"properties": {"format": {"const": "raw_boxes"}}}, "then": {"required": ["nms"]}},
@@ -271,7 +273,9 @@
     {
       "if": {"properties": {"kind": {"const": "detector"}}},
       "then": {
-        "properties": {"output": {"properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes"]}}}}
+        "properties": {
+          "output": {"properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks"]}}}
+        }
       }
     },
     {
