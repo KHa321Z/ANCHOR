@@ -1,0 +1,85 @@
+# BOOT-02: Makefile, Linux CI and check_pr.py
+
+Status: done
+Owner: Claude Code session, supervised by KHa321Z
+Pull request: see the BOOT-02 pull request (no GitHub issue existed to link when it was opened; `BOOT-04` creates them)
+Human hours spent: not recorded (planned: 5)
+
+## What was built
+- Root `Makefile` with every target of `AGENTS.md` Section 6, plus `ci-<lane>` for all 15 lanes, `ci-lanes` and `check-pr`. Each recipe is one or two plain commands.
+- Placeholder Python packages, each with one passing test: `ml/` (`anchor_ml`), `server/` (`anchor_server`), `eval/` (`anchor_eval`), `tools/mat/` (`anchor_mat`). Stub entry points: `anchor_ml.export`, `anchor_mat`, `tools/blender/build_assets.py`, `anchor_pyref.replay`.
+- `.github/workflows/ci.yml`: a matrix job per Python lane with tests (`make ci-<lane>`), `ci-core` in the Swift container, and one `ci` job that passes only if all passed. It replaces `core-tests.yml` and `ref-tests.yml`. `ios-build.yml` is unchanged.
+- `scripts/check_pr.py` and `.github/workflows/check-pr.yml`, with 100 tests in `scripts/tests/test_check_pr.py`.
+
+## How to run it
+On Linux, macOS or WSL2:
+
+    make setup          # pinned ruff and pytest, then every package in editable mode
+    make ci-ml          # or any lane: boot ml ref srv ev as core ...
+    make check-pr       # check_pr.py on this branch against origin/main
+
+**On Windows without make**, pick one:
+
+1. Git Bash plus GNU make: `winget install ezwinports.make`, then run `make <target>` from Git Bash (make needs a POSIX `sh`, which Git Bash provides; it does not work from PowerShell or cmd).
+2. WSL2, which the team already needs for Core ML export.
+3. No make at all: `make -n <target>` on any machine prints the commands, and most are one line. The common ones in PowerShell:
+
+        python -m pip install -r requirements-dev.txt
+        python -m pip install -e "./ml[test]"      # likewise pyref, server, eval, tools/mat
+        python -m pytest -q ml/tests              # likewise pyref/tests, server/tests, eval/tests, tools/mat/tests, scripts/tests
+        python -m ruff check scripts ml pyref server eval tools
+        python -m ruff format --check scripts ml pyref server eval tools
+        python scripts/check_pr.py --base origin/main
+
+`make test-core` and `make lint-swift` need a Swift 6.1 toolchain (Swift for Windows works); otherwise CI covers `core/`.
+
+## Results
+None: this task produces no numbers. Local runs, Windows 11, Python 3.12.4 (CI uses 3.11.18): `ci-boot` 100 passed, `ci-ref` 16, and `ci-ml`, `ci-srv`, `ci-ev` and `ci-as` 1 each; ruff clean. `core/` was not built locally (no Swift toolchain); CI builds it.
+
+`check_pr.py` on earlier branches, as a sanity check: the D19 plan branch (#6) and `task/BOOT-04-sync-issues` (#7) pass; `import/pyref-v0` passes with 9 threshold-literal warnings (pyref v0's `config.py`); `task/HW-04-ios-shell` fails, rightly by the rules: it changed `ios/` (IOS lane) from an HW task, and `ARSessionView.swift:60` compares to `0.5` (a frame-rate display window, the kind of line the `allow-literal` comment is for).
+
+## Pinned tool versions
+
+| Tool | Version | Where |
+| --- | --- | --- |
+| Python | 3.11.18 | `ci.yml`, `check-pr.yml`; packages say `>=3.11`, ruff targets `py311` |
+| ruff | 0.17.6 (its default rule set) | `requirements-dev.txt`, settings in `ruff.toml` |
+| pytest | 9.2.0 | `requirements-dev.txt` |
+| Swift image | `swift:6.1.2-noble`, pinned by digest | `ci.yml`. Was `swift:6.0`; 6.1.2 is the compiler in Xcode 16.4, which `ios-build.yml` uses, so Linux and iOS compile `core/` alike |
+| swift-format | the one in the Swift 6.1.2 toolchain | `make lint-swift`, settings in `.swift-format` |
+| Ubuntu runner | `ubuntu-24.04` | both workflows |
+| Actions | `actions/checkout@v7`, `actions/setup-python@v7` | both workflows |
+
+## Decisions
+No ADR. Choices a reviewer should confirm:
+- **Lanes come from `PLAN.md` itself.** `check_pr.py` parses the Section 3 table (longest path prefix wins, so `server/graph_builder/` is GR and the rest of `server/` is SRV) and the Section 8 task IDs, from the base branch. "Repo root" means the files at the top level. `config/` is added to BOOT: the table does not list it, `README.md` gives it to BOOT, and `BOOT-03` writes it.
+- **BOOT may add files in any lane, never edit them.** That is what bootstrapping needs (this task's placeholders), and it protects lanes' existing work.
+- **A `scope-approved` label**, added only by a human, turns out-of-lane paths into notices: contracts and configuration (the lane owner's approval in `AGENTS.md` Section 5) and cross-lane tasks such as HW-04. It never relaxes the data, import or literal rules, and never allows `PLAN.md` or `AGENTS.md` on a task branch.
+- **Plan branches** may change `PLAN.md`, `AGENTS.md`, `CLAUDE.md`, `docs/implementation-plan.md`, `docs/report/` and append to the three shared docs; no note. **Import branches** must stay inside one lane (its paths plus its `<lane>-*.yml` workflows); threshold literals are warnings there, because imported code is kept unchanged. Any other branch name fails.
+- **Threshold literals** are found on added lines of non-test `.py` and `.swift` files: a decimal compared with `<`, `<=`, `>`, `>=` (except 0.0 and 1.0), or a number given to a threshold name (report Table 6.3 names, the keys of `config/anchor.default.json` once it exists, and names with the words thresh, cutoff, heartbeat, stall, cooldown or a leading tau). Comments and strings are ignored. A comment containing `allow-literal` and the reason exempts a line.
+- **Data rule**: anything under `data/`, `weights/` or `runs/`; weights and arrays (`.pt`, `.onnx`, `.npy`, `.pkl` and others); recordings (`.mp4`, `.ply`, Stray Scanner `odometry.csv` and others); archives; `.env` files; images outside `docs/`, `ios/`, `assets/`, `contracts/`, `results/`; PDFs outside `docs/`; any file over 1 MiB outside `docs/report/` and `docs/deliverables/`.
+- **A missing note** is a warning while the pull request is a draft, an error once it is ready for review.
+- **CI runs the base branch's `check_pr.py`**, so a pull request cannot weaken the check for itself.
+
+## Departures from the report or the plan
+None from the report. `pyref/ruff.toml` excludes the eight pyref v0 files from lint, because they fail ruff today; the first REF task that touches each file cleans it and removes it from the list (`pyref/README.md` already planned this).
+
+## What the next task needs to know
+- **Stubs.** `make mat` (AS-01), `make assets` (AS-02), `make replay` (REF-05), `make export` (ML-12), `make ci-gr` (GR-01), `make ci-vlm` (VLM-01) and `make ci-ios` (IOS-01; the app builds in `ios-build.yml`) stop with "not implemented yet: <task ID>". `make ios-gen` works on macOS with XcodeGen and stops elsewhere. `ci-hw`, `ci-data`, `ci-int`, `ci-st` and `ci-doc` succeed with "nothing to check".
+- **A new Python lane joins CI by itself.** GR and VLM: add `server/graph_builder/` (or `server/vlm/`) with a `pyproject.toml` and a `tests/` folder; `make ci-lanes` then lists the lane and `ci.yml` runs it. No BOOT change is needed.
+- `make test-ml` and the `mat`, `replay` and `export` entry points need `make setup` first (editable installs). Placeholder tests also run without it (`pythonpath = ["."]`).
+- Run each package's tests in its own pytest call, as the Makefile does; test files in different lanes may share a name.
+- `.gitignore` ignores a folder named `data`, `weights` or `runs` at any depth, and `check_pr.py` does the same; do not name a Python subpackage `data`.
+- `BOOT-03`: `check_pr.py` reads the keys of `config/anchor.default.json` (leaf keys with number values, three characters or more) as threshold names. Its schema check can be added to `ci-boot` or to its own `boot-contracts.yml`.
+
+## Human checks still needed
+- After merging: in branch protection for `main`, require the checks `ci` and `check_pr`, and remove `swift test on Linux` and `pytest on Python 3.11` (the old workflows) if they were required.
+- Create the `scope-approved` label (or add it to `BOOT-04`'s label list), and agree that only a human adds it.
+
+## Follow-ups proposed
+- `BOOT-04`: add `scope-approved` to the labels `sync_issues.py` manages.
+- IOS lane: run `swift format lint` on `ios/` in `ios-build.yml`; `make lint` covers `core/` only.
+- `AGENTS.md` Section 5 (plan change): name the `scope-approved` label and the BOOT add-only rule, so the written rules match `check_pr.py`.
+
+## Record
+Pinned tool versions: the table above.

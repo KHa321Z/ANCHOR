@@ -1,0 +1,49 @@
+# Runs scripts/check_pr.py on every pull request (BOOT-02, AGENTS.md Sections 5,
+# 7 and 10). It runs the BASE branch's copy of the script, so a pull request cannot
+# relax the rules for itself; a change to check_pr.py takes effect once merged.
+# Label changes re-run it: a human's `scope-approved` label turns approved
+# out-of-lane paths into notices.
+name: check-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
+
+concurrency:
+  group: check-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check_pr
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: ${{ github.head_ref }}
+      LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      DRAFT: ${{ github.event.pull_request.draft }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11.18"
+      - name: Check the pull request against the base branch's rules
+        run: |
+          script="$RUNNER_TEMP/check_pr.py"
+          if git cat-file -e "$BASE_SHA:scripts/check_pr.py" 2>/dev/null; then
+            git show "$BASE_SHA:scripts/check_pr.py" > "$script"
+          else
+            # Only the pull request that adds check_pr.py runs its own copy.
+            cp scripts/check_pr.py "$script"
+          fi
+          draft=
+          if [ "$DRAFT" = true ]; then draft=--draft; fi
+          python "$script" --repo . --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --branch "$BRANCH" --labels "$LABELS" $draft

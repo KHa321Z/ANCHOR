@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import check_pr  # noqa: E402
+import check_pr
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,7 +91,9 @@ class Repo:
 
     def check(self, branch: str | None = None, **kw) -> list[check_pr.Finding]:
         branch = branch or self.git("rev-parse", "--abbrev-ref", "HEAD").strip()
-        return check_pr.check(check_pr.Git(str(self.path)), "main", "HEAD", branch, **kw)
+        return check_pr.check(
+            check_pr.Git(str(self.path)), "main", "HEAD", branch, **kw
+        )
 
 
 @pytest.fixture
@@ -386,7 +388,7 @@ def test_core_imports_foundation_and_own_targets_only(repo):
     repo.write(
         "core/Sources/AnchorCore/Gate.swift",
         "import Foundation\nimport struct Foundation.Date\n"
-        "// import UIKit, only in a comment\nlet s = \"import ARKit\"\n",
+        '// import UIKit, only in a comment\nlet s = "import ARKit"\n',
     )
     repo.write(
         "core/Tests/AnchorCoreTests/GateTests.swift",
@@ -399,7 +401,9 @@ def test_core_imports_foundation_and_own_targets_only(repo):
 @pytest.mark.parametrize("module", ["UIKit", "ARKit", "simd", "CoreML", "Glibc"])
 def test_core_apple_or_platform_imports_fail(repo, module):
     task(repo)
-    repo.write("core/Sources/AnchorCore/Gate.swift", f"import Foundation\nimport {module}\n")
+    repo.write(
+        "core/Sources/AnchorCore/Gate.swift", f"import Foundation\nimport {module}\n"
+    )
     repo.commit()
     found = errors(repo.check(), "core-imports")
     assert [(f.line, module in f.message) for f in found] == [(2, True)]
@@ -460,17 +464,23 @@ def test_ordinary_numbers_are_not_thresholds(line):
 
 def test_config_keys_become_threshold_names():
     names = check_pr.threshold_names(
-        check_pr.config_names('{"gate": {"occ_frac": 0.5, "on": true}, "x": "s"}')
+        check_pr.config_names(
+            '{"gate": {"occ_frac": 0.5, "on": true}, "x": "s", "L": 6, "W5": 0.1}'
+        )
     )
     assert check_pr.find_literals("occ_frac = 0.4", names)
     assert check_pr.find_literals("let occFrac = 0.4", names)
+    assert check_pr.find_literals("L = 6", names) == []
+    assert "W5" not in names
 
 
 def test_comments_and_strings_are_blanked():
     text = 'a = 1  # c_high = 0.6\ns = "if x > 0.5"\nd = """\nc_low = 0.2\n"""\n'
     blanked = check_pr.blank_comments_and_strings(text, "py")
     assert len(blanked) == len(text)
-    assert all(check_pr.find_literals(line, NAMES) == [] for line in blanked.split("\n"))
+    assert all(
+        check_pr.find_literals(line, NAMES) == [] for line in blanked.split("\n")
+    )
     swift = "let a = 1 /* cHigh = 0.6 */\n// tConf = 0.5\n"
     blanked = check_pr.blank_comments_and_strings(swift, "swift")
     assert check_pr.find_literals(blanked, NAMES) == []
@@ -500,7 +510,9 @@ def test_swift_threshold_literal_fails(repo):
     )
     repo.commit()
     found = errors(repo.check(), "threshold-literal")
-    assert [(f.path, f.line) for f in found] == [("core/Sources/AnchorCore/Gate.swift", 3)]
+    assert [(f.path, f.line) for f in found] == [
+        ("core/Sources/AnchorCore/Gate.swift", 3)
+    ]
 
 
 # --- Data, weights and secrets ------------------------------------------------

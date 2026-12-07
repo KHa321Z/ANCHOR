@@ -560,7 +560,8 @@ def config_names(text: str | None) -> set[str]:
                 walk(item)
 
     walk(data)
-    return {n for n in names if re.fullmatch(r"[A-Za-z_]\w*", n)}
+    # Keys of one or two characters (L, W5) are too common as code names.
+    return {n for n in names if re.fullmatch(r"[A-Za-z_]\w{2,}", n)}
 
 
 def threshold_names(extra_names: Iterable[str] = ()) -> frozenset[str]:
@@ -717,13 +718,8 @@ def check(
 
 def report(findings: Sequence[Finding], github: bool = False) -> int:
     for f in findings:
-        where = (
-            f"{f.path}:{f.line}: "
-            if f.path and f.line
-            else f"{f.path}: "
-            if f.path
-            else ""
-        )
+        where = ":".join(str(x) for x in (f.path, f.line) if x)
+        where = f"{where}: " if where else ""
         print(f"{f.level.upper():7} [{f.rule}] {where}{f.message}")
         if github:
             loc = "".join(

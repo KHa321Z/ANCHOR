@@ -1,0 +1,86 @@
+# Linux CI (BOOT-02): `make ci-<lane>` for every lane with code (AGENTS.md
+# Section 6). A Python lane joins the matrix as soon as its tests folder exists
+# (`make ci-lanes`), so a new lane needs no change here. The iOS build is the IOS
+# lane's own workflow, ios-build.yml, on macOS. Branch protection should require
+# the job named "ci", which passes only when every lane passed.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Pinned; change on purpose and record it in the pull request (notes/BOOT-02.md).
+  PYTHON_VERSION: "3.11.18"
+
+jobs:
+  lanes:
+    name: find lanes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.lanes.outputs.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: lanes
+        run: |
+          lanes=$(make -s ci-lanes)
+          echo "Python lanes: $lanes"
+          echo "python=$(echo "$lanes" | jq -cR 'split(" ") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  python:
+    name: ci-${{ matrix.lane }}
+    needs: lanes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.lanes.outputs.python) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            **/pyproject.toml
+      - run: make setup-${{ matrix.lane }}
+      - run: make ci-${{ matrix.lane }}
+
+  core:
+    name: ci-core
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Swift 6.1.2, the compiler in Xcode 16.4 that ios-build.yml uses, pinned by digest.
+    container: swift:6.1.2-noble@sha256:9096456b6dd5f3dcb1f64152601de3d96f40e48ac98354fefa9ffa9abf2dd6bf
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install make
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends make
+      - run: swift --version
+      - run: make ci-core
+
+  all-green:
+    name: ci
+    if: always()
+    needs: [lanes, python, core]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every lane passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done
