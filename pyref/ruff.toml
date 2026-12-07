@@ -1,0 +1,14 @@
+# pyref v0 was imported unchanged from Deliverable III and predates ruff here
+# (pyref/README.md). These files are skipped by lint until the first REF task that
+# touches each one cleans it up and removes it from this list. New files are linted.
+extend = "../ruff.toml"
+extend-exclude = [
+    "anchor_pyref/__init__.py",
+    "anchor_pyref/change_check.py",
+    "anchor_pyref/config.py",
+    "anchor_pyref/gate.py",
+    "anchor_pyref/slots.py",
+    "anchor_pyref/tooltip.py",
+    "tests/test_gate.py",
+    "tests/test_perception.py",
+]
