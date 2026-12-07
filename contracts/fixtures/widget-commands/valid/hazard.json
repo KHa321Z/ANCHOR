@@ -1,0 +1,92 @@
+{
+  "schema_version": "0.1.0",
+  "t": 412.7,
+  "seq": 41,
+  "step": "unplug_battery",
+  "group": 8,
+  "screen_state": "hazard",
+  "widgets": [
+    {
+      "id": "hazard.battery_live",
+      "class": "W5",
+      "origin": "hazard_rule",
+      "anchor": "screen",
+      "confidence": null,
+      "override": true,
+      "dimmed": false,
+      "dismissible": false,
+      "new": true,
+      "content": {
+        "rule": "battery_live",
+        "part": "battery_connector",
+        "text": "Battery connected: unplug it before touching anything inside."
+      }
+    },
+    {
+      "id": "hazard.battery_live.W1",
+      "class": "W1",
+      "origin": "hazard_rule",
+      "anchor": "part",
+      "targets": ["battery_connector"],
+      "confidence": null,
+      "override": true,
+      "for_hazard": "hazard.battery_live",
+      "dimmed": false,
+      "dismissible": false,
+      "new": true,
+      "content": {"shape": "outline"}
+    },
+    {
+      "id": "unplug_battery.W3",
+      "class": "W3",
+      "origin": "step",
+      "step": "unplug_battery",
+      "anchor": "part",
+      "targets": ["battery_connector"],
+      "confidence": 0.77,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["hazard"],
+      "dismissible": false,
+      "new": true,
+      "content": {"tool": "plastic_spudger", "bit": null}
+    },
+    {
+      "id": "unplug_battery.W2",
+      "class": "W2",
+      "origin": "step",
+      "step": "unplug_battery",
+      "anchor": "part",
+      "targets": ["battery_connector"],
+      "confidence": 0.77,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["hazard"],
+      "dismissible": false,
+      "new": true,
+      "content": {
+        "motion": [{"kind": "slide", "direction": "-y"}],
+        "asset": "straight_arrow",
+        "end_cue": true
+      }
+    },
+    {
+      "id": "unplug_battery.W4",
+      "class": "W4",
+      "origin": "step",
+      "step": "unplug_battery",
+      "anchor": "face",
+      "face": "inside",
+      "confidence": 0.77,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["hazard"],
+      "dismissible": false,
+      "new": true,
+      "content": {
+        "kind": "step",
+        "text": "Unplug the battery: lever the connector straight out of its socket."
+      }
+    }
+  ]
+}

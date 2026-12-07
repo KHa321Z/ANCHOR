@@ -172,12 +172,45 @@ def check_classes(doc: Json) -> Iterator[str]:
 
 
 def check_model_card(doc: Json) -> Iterator[str]:
-    """C7: deployment thresholds only for the model's own classes."""
-    if not set(doc.get("deploy_thresholds", {})) <= set(doc.get("classes", [])):
+    """C7: one deployment threshold for each of the model's own classes, and no other (report 7.1.3)."""
+    if set(doc["deploy_thresholds"]) != set(doc["classes"]):
         yield "thresholds_for_own_classes"
 
 
-CHECKS: dict[str, Check] = {"config": check_config, "classes": check_classes, "model_card": check_model_card}
+def check_asset_manifest(doc: Json) -> Iterator[str]:
+    """C8: asset names are unique, since graphs and widgets refer to assets by name."""
+    names = [a["name"] for a in doc["assets"]]
+    if len(names) != len(set(names)):
+        yield "asset_names_unique"
+
+
+def check_widget_commands(doc: Json) -> Iterator[str]:
+    """C10: ids, the W1 that goes with each hazard W5 (report 5.9.1), and the part-anchor limit.
+
+    The limit is C3 `widget_limit` from config/anchor.default.json, so fixtures follow the default.
+    """
+    widgets = doc["widgets"]
+    ids = [w["id"] for w in widgets]
+    if len(ids) != len(set(ids)):
+        yield "widget_ids_unique"
+    w5_ids = {w["id"] for w in widgets if w["class"] == "W5"}
+    if any(w.get("for_hazard") not in w5_ids for w in widgets if "for_hazard" in w):
+        yield "for_hazard_names_a_w5"
+    rule_w5 = {w["id"] for w in widgets if w["class"] == "W5" and w["origin"] == "hazard_rule"}
+    if not rule_w5 <= {w.get("for_hazard") for w in widgets}:
+        yield "hazard_w5_has_its_w1"
+    limit = load(ROOT / "config/anchor.default.json")["widget_limit"]
+    if sum(1 for w in widgets if w["anchor"] == "part") > limit:
+        yield "part_widgets_within_limit"
+
+
+CHECKS: dict[str, Check] = {
+    "config": check_config,
+    "classes": check_classes,
+    "model_card": check_model_card,
+    "asset_manifest": check_asset_manifest,
+    "widget_commands": check_widget_commands,
+}
 
 
 # ---------------------------------------------------------------- one contract
@@ -199,9 +232,7 @@ class Contract:
 
 def validator_for(contract: Contract, base: str, registry: Registry) -> Draft202012Validator:
     uri = base + contract.schema + (("#" + contract.pointer) if contract.pointer else "")
-    return Draft202012Validator(
-        {"$ref": uri}, registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER
-    )
+    return Draft202012Validator({"$ref": uri}, registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
 def errors_of(validator: Draft202012Validator, doc: Json, lines: bool, check: Check | None) -> list[tuple[str, str]]:
@@ -316,14 +347,16 @@ def check_agreement(report: Report) -> None:
     signals = [s["name"] for s in classes["signals"]]
     obs = load(CONTRACTS / "observations.schema.json")
     sources = obs["$defs"]["source"]["enum"]
-    _expect(report, sorted(sources) == sorted(signals),
-            f"C2 reading sources {sources} must equal C9 signals {signals}")
+    _expect(report, sorted(sources) == sorted(signals), f"C2 reading sources {sources} must equal C9 signals {signals}")
 
     manifest = load(CONTRACTS / "fixtures/asset-manifest/valid/fixture-manifest.json")
     tools = {a["name"]: a for a in manifest["assets"] if a["kind"] == "tool"}
     for name, asset in tools.items():
-        _expect(report, asset["detector_class"] in by_detector["tool"],
-                f"C8 fixture: tool {name} maps to {asset['detector_class']}, not a C9 tool class")
+        _expect(
+            report,
+            asset["detector_class"] in by_detector["tool"],
+            f"C8 fixture: tool {name} maps to {asset['detector_class']}, not a C9 tool class",
+        )
 
     for path in sorted((CONTRACTS / "fixtures/model-card/valid").glob("*.json")):
         card = load(path)
@@ -337,12 +370,18 @@ def check_agreement(report: Report) -> None:
         graph = load(path)
         for step in graph["steps"]:
             tool = step["tool"]
-            _expect(report, tool is None or tool in tools,
-                    f"C1 fixture {path.name}: step {step['id']} names tool {tool}, not in the C8 fixture")
+            _expect(
+                report,
+                tool is None or tool in tools,
+                f"C1 fixture {path.name}: step {step['id']} names tool {tool}, not in the C8 fixture",
+            )
         for fact in graph["facts"]:
             pc = fact.get("part_class")
-            _expect(report, pc is None or pc in part_classes,
-                    f"C1 fixture {path.name}: fact {fact['id']} has part class {pc}, not in C9")
+            _expect(
+                report,
+                pc is None or pc in part_classes,
+                f"C1 fixture {path.name}: fact {fact['id']} has part class {pc}, not in C9",
+            )
 
 
 def _expect(report: Report, condition: bool, message: str) -> None:

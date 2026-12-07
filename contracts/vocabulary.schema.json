@@ -11,6 +11,11 @@
       "type": "string",
       "pattern": "^0\\.1\\.[0-9]+$"
     },
+    "session_id": {
+      "description": "Identifier of one guidance session: an opaque code, never a person's name (NFR-07).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{6,64}$"
+    },
     "id": {
       "description": "Identifier of a fact, step, rule, source, fastener group or asset: lower snake case.",
       "type": "string",

@@ -1,0 +1,30 @@
+# Validates the contracts (C1 to C10) and their fixtures. Lane: BOOT. Task: BOOT-03.
+# BOOT-02 folds this into `make ci-boot`.
+name: boot-contracts
+
+on:
+  push:
+    branches: [main]
+    paths: ["contracts/**", "config/**", ".github/workflows/boot-contracts.yml"]
+  pull_request:
+    paths: ["contracts/**", "config/**", ".github/workflows/boot-contracts.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: schemas, fixtures and OpenAPI on Python 3.11
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r contracts/requirements.txt
+      - name: Validate every schema, fixture and invalid case
+        run: python contracts/validate.py
+      - name: Test the validator
+        run: python -m pytest -q contracts/tests

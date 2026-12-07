@@ -1,0 +1,7 @@
+# Validator dependencies (BOOT-03). Licences: jsonschema MIT, PyYAML MIT,
+# referencing MIT, openapi-spec-validator Apache-2.0, pytest MIT.
+jsonschema==4.26.0
+referencing==0.37.0
+PyYAML==6.0.3
+openapi-spec-validator==0.9.0
+pytest==8.4.2

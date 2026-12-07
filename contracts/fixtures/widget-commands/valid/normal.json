@@ -1,0 +1,70 @@
+{
+  "schema_version": "0.1.0",
+  "t": 120.4,
+  "seq": 12,
+  "step": "remove_screw_2",
+  "group": 4,
+  "screen_state": "normal",
+  "widgets": [
+    {
+      "id": "remove_screw_2.W3",
+      "class": "W3",
+      "origin": "step",
+      "step": "remove_screw_2",
+      "anchor": "part",
+      "targets": ["screw_2"],
+      "confidence": 0.82,
+      "override": false,
+      "dimmed": false,
+      "dismissible": false,
+      "new": true,
+      "content": {"tool": "precision_screwdriver", "bit": "PH0"}
+    },
+    {
+      "id": "group4.W1",
+      "class": "W1",
+      "origin": "step",
+      "step": "remove_screw_2",
+      "anchor": "part",
+      "targets": ["screw_1", "screw_2"],
+      "confidence": 0.82,
+      "override": false,
+      "dimmed": false,
+      "dismissible": false,
+      "new": false,
+      "content": {"shape": "ring", "done": ["screw_1"]}
+    },
+    {
+      "id": "remove_screw_2.W2",
+      "class": "W2",
+      "origin": "step",
+      "step": "remove_screw_2",
+      "anchor": "part",
+      "targets": ["screw_2"],
+      "confidence": 0.82,
+      "override": false,
+      "dimmed": false,
+      "dismissible": false,
+      "new": true,
+      "content": {
+        "motion": [{"kind": "rotate", "direction": "counterclockwise"}],
+        "asset": "curved_arrow",
+        "end_cue": false
+      }
+    },
+    {
+      "id": "group4.W4",
+      "class": "W4",
+      "origin": "step",
+      "step": "remove_screw_2",
+      "anchor": "face",
+      "face": "underside",
+      "confidence": 0.82,
+      "override": false,
+      "dimmed": false,
+      "dismissible": false,
+      "new": false,
+      "content": {"kind": "step", "text": "Remove the two cover screws. 1 of 2 removed."}
+    }
+  ]
+}

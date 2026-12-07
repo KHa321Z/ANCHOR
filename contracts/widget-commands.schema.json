@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/widget-commands.schema.json",
+  "title": "Widget commands",
+  "description": "C10. What the trigger policy hands the renderer after each run (report 6.6.1): the whole set of widgets to show, so the renderer never decides what to show, only where (Table 5.14). Each command has passed the policy's threshold, priority and limit steps. A command keeps its id across runs while the step and state are unchanged, so the renderer updates it in place and announces only commands marked new. See ADR-BOOT-03-widget-commands.",
+  "x-contract": "C10",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "t", "seq", "screen_state", "widgets"],
+  "properties": {
+    "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+    "t": {"description": "Seconds since the session started.", "type": "number", "minimum": 0},
+    "seq": {
+      "description": "Run number of the trigger policy; increases by one per run.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "step": {"description": "The current step.", "$ref": "vocabulary.schema.json#/$defs/id"},
+    "group": {"description": "The displayed step (graph plan group).", "type": "integer", "minimum": 1},
+    "screen_state": {
+      "description": "Section 4.8: normal (S4, blue), corrective (S5, amber) while a W6 is shown, hazard (S6, red) while a hazard W5 is shown. A step's own hazard note does not set the hazard state (ADR-BOOT-03-widget-commands).",
+      "enum": ["normal", "corrective", "hazard"]
+    },
+    "widgets": {
+      "description": "In priority order: W5, W6, W3, W1, W2, W4 (invariant 8). The four-widget limit on part anchors (C3 widget_limit) is checked by validate.py, not here.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/command"},
+      "contains": {"$ref": "#/$defs/is_w6"},
+      "minContains": 0,
+      "maxContains": 1
+    }
+  },
+  "allOf": [
+    {
+      "description": "A hazard W5 sets the hazard state (Section 4.8), and every widget but the W5s, the W6 and the W5s' own highlights is dimmed (report 6.6.1 step 6).",
+      "if": {
+        "required": ["widgets"],
+        "properties": {"widgets": {"contains": {"$ref": "#/$defs/is_hazard_w5"}}}
+      },
+      "then": {
+        "properties": {
+          "screen_state": {"const": "hazard"},
+          "widgets": {
+            "items": {
+              "if": {
+                "not": {
+                  "anyOf": [{"properties": {"class": {"enum": ["W5", "W6"]}}}, {"required": ["for_hazard"]}]
+                }
+              },
+              "then": {
+                "properties": {"dimmed": {"const": true}, "dim_reasons": {"contains": {"const": "hazard"}}}
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Otherwise a W6 sets the corrective state, and every widget but the W5s and the W6 is dimmed.",
+      "if": {
+        "required": ["widgets"],
+        "properties": {
+          "widgets": {
+            "not": {"contains": {"$ref": "#/$defs/is_hazard_w5"}},
+            "contains": {"$ref": "#/$defs/is_w6"}
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "screen_state": {"const": "corrective"},
+          "widgets": {
+            "items": {
+              "if": {"not": {"properties": {"class": {"enum": ["W5", "W6"]}}}},
+              "then": {
+                "properties": {
+                  "dimmed": {"const": true},
+                  "dim_reasons": {"contains": {"const": "corrective"}}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "With neither, the state is normal.",
+      "if": {
+        "required": ["widgets"],
+        "properties": {
+          "widgets": {
+            "not": {"contains": {"anyOf": [{"$ref": "#/$defs/is_hazard_w5"}, {"$ref": "#/$defs/is_w6"}]}}
+          }
+        }
+      },
+      "then": {"properties": {"screen_state": {"const": "normal"}}}
+    }
+  ],
+  "$defs": {
+    "is_w6": {"required": ["class"], "properties": {"class": {"const": "W6"}}},
+    "is_hazard_w5": {
+      "description": "A W5 from a hazard rule or the VLM; not a step's own note.",
+      "required": ["class", "origin"],
+      "properties": {"class": {"const": "W5"}, "origin": {"enum": ["hazard_rule", "vlm"]}}
+    },
+    "text": {"type": "string", "minLength": 1, "maxLength": 240},
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "class", "origin", "anchor", "confidence", "override", "dimmed", "dismissible", "new", "content"
+      ],
+      "properties": {
+        "id": {
+          "description": "Stable while the widget stays on screen.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,96}$"
+        },
+        "class": {"$ref": "vocabulary.schema.json#/$defs/widget_class"},
+        "origin": {
+          "description": "The proposal's source (Table 5.11, 5.13): the expected step, a hazard rule, a step's own hazard note, the sequencer, the VLM, the first stall, or the reassembly exception's reminder.",
+          "enum": ["step", "hazard_rule", "step_note", "sequencer", "vlm", "stall", "reassembly_exception"]
+        },
+        "step": {"description": "The step it belongs to.", "$ref": "vocabulary.schema.json#/$defs/id"},
+        "anchor": {
+          "description": "Table 5.14: a part (its slot or tracked outline), the device's face, or the screen.",
+          "enum": ["part", "face", "screen"]
+        },
+        "targets": {
+          "description": "Facts it is drawn on. The markers of one displayed step, such as its screws, are one W1 with several targets (report 6.6.1 step 5).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "face": {"$ref": "vocabulary.schema.json#/$defs/face"},
+        "confidence": {
+          "description": "The widget's p (Table 5.11), or null for a safety override.",
+          "oneOf": [{"$ref": "vocabulary.schema.json#/$defs/unit_interval"}, {"type": "null"}]
+        },
+        "override": {
+          "description": "Shown without a threshold test because its rule holds on an assumed value (report 5.9.3).",
+          "type": "boolean"
+        },
+        "for_hazard": {
+          "description": "On a W1: the id of the W5 it accompanies; it uses the W5 threshold (report 5.9.1).",
+          "type": "string"
+        },
+        "dimmed": {"type": "boolean"},
+        "dim_reasons": {
+          "description": "hazard or corrective: the screen state (6.6.1 step 6); step_note: a step's hazard note is shown and core.step_note_dims_others is on; not_visible: its anchor cannot be seen (Table 5.14); unregistered: registration is not trusted (invariant 10).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["hazard", "corrective", "step_note", "not_visible", "unregistered"]}
+        },
+        "dismissible": {"description": "Only a W6 can be dismissed (invariant 14, FR-11).", "type": "boolean"},
+        "new": {
+          "description": "Announce it; false for a widget kept from the last run (report 6.6.1 step 3).",
+          "type": "boolean"
+        },
+        "content": {"type": "object"}
+      },
+      "allOf": [
+        {"if": {"properties": {"anchor": {"const": "part"}}}, "then": {"required": ["targets"]}},
+        {"if": {"properties": {"anchor": {"const": "face"}}}, "then": {"required": ["face"]}},
+        {"if": {"properties": {"anchor": {"const": "screen"}}}, "then": {"properties": {"face": false}}},
+        {
+          "if": {"properties": {"dimmed": {"const": true}}},
+          "then": {"required": ["dim_reasons"]},
+          "else": {"properties": {"dim_reasons": false}}
+        },
+        {
+          "if": {"properties": {"override": {"const": false}}},
+          "then": {"properties": {"confidence": {"type": "number"}}}
+        },
+        {
+          "if": {"properties": {"override": {"const": true}}},
+          "then": {"properties": {"confidence": {"type": "null"}}}
+        },
+        {
+          "description": "Only a hazard rule's W5, or the W1 that goes with it, can be a safety override.",
+          "if": {
+            "not": {
+              "anyOf": [
+                {"properties": {"class": {"const": "W5"}, "origin": {"const": "hazard_rule"}}},
+                {"required": ["for_hazard"], "properties": {"class": {"const": "W1"}}}
+              ]
+            }
+          },
+          "then": {"properties": {"override": {"const": false}}}
+        },
+        {
+          "if": {"not": {"properties": {"class": {"const": "W1"}}}},
+          "then": {"properties": {"for_hazard": false}}
+        },
+        {
+          "if": {"not": {"properties": {"class": {"const": "W6"}}}},
+          "then": {"properties": {"dismissible": {"const": false}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "W1"}}},
+          "then": {"properties": {"anchor": {"const": "part"}, "content": {"$ref": "#/$defs/highlight"}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "W2"}}},
+          "then": {
+            "properties": {"anchor": {"enum": ["part", "screen"]}, "content": {"$ref": "#/$defs/movement"}}
+          }
+        },
+        {
+          "if": {"properties": {"class": {"const": "W3"}}},
+          "then": {"properties": {"anchor": {"const": "part"}, "content": {"$ref": "#/$defs/tool"}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "W4"}}},
+          "then": {"properties": {"anchor": {"const": "face"}, "content": {"$ref": "#/$defs/information"}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "W5"}}},
+          "then": {
+            "properties": {
+              "anchor": {"const": "screen"},
+              "origin": {"enum": ["hazard_rule", "step_note", "vlm"]},
+              "dimmed": {"const": false},
+              "content": {"$ref": "#/$defs/hazard"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"class": {"const": "W5"}, "origin": {"const": "hazard_rule"}}},
+          "then": {"properties": {"content": {"required": ["rule"]}}}
+        },
+        {
+          "if": {"properties": {"class": {"const": "W6"}}},
+          "then": {
+            "properties": {
+              "anchor": {"const": "face"},
+              "origin": {"enum": ["sequencer", "vlm"]},
+              "dismissible": {"const": true},
+              "content": {"$ref": "#/$defs/corrective"}
+            }
+          }
+        }
+      ]
+    },
+    "highlight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape"],
+      "properties": {
+        "shape": {
+          "description": "outline or mask from segmentation (report 5.10.3); ring or box until it arrives, or for a screw.",
+          "enum": ["outline", "mask", "ring", "box"]
+        },
+        "done": {
+          "description": "Targets whose action is already done; drawn with a tick.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        }
+      }
+    },
+    "movement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["motion", "asset", "end_cue"],
+      "properties": {
+        "motion": {"type": "array", "minItems": 1, "items": {"$ref": "vocabulary.schema.json#/$defs/motion"}},
+        "asset": {"description": "C8 motion asset name.", "$ref": "vocabulary.schema.json#/$defs/id"},
+        "end_cue": {
+          "description": "Draw the faint outline of the expected end position (the step's completion cue).",
+          "type": "boolean"
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool"],
+      "properties": {
+        "tool": {"description": "C8 tool name.", "$ref": "vocabulary.schema.json#/$defs/id"},
+        "bit": {"description": "Screwdriver bit, from the fastener group (C1).", "type": ["string", "null"]},
+        "wrong_tool": {
+          "description": "The C9 tool class seen instead, for a wrong-tool warning.",
+          "$ref": "vocabulary.schema.json#/$defs/class_name"
+        }
+      }
+    },
+    "information": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "text"],
+      "properties": {
+        "kind": {
+          "description": "step: the current step; reminder: such as refit the cover next, or the first-stall reminder; pending: the pending list; screw_map: screw lengths; answer: a VLM reply.",
+          "enum": ["step", "reminder", "pending", "screw_map", "answer"]
+        },
+        "text": {"$ref": "#/$defs/text"},
+        "pending": {"type": "array", "items": {"$ref": "vocabulary.schema.json#/$defs/id"}},
+        "screw_map": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fastener", "length_mm", "targets"],
+            "properties": {
+              "fastener": {"description": "C1 fastener group id.", "$ref": "vocabulary.schema.json#/$defs/id"},
+              "length_mm": {"type": "number", "exclusiveMinimum": 0},
+              "targets": {
+                "type": "array",
+                "minItems": 1,
+                "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "pending"}}}, "then": {"required": ["pending"]}},
+        {"if": {"properties": {"kind": {"const": "screw_map"}}}, "then": {"required": ["screw_map"]}}
+      ]
+    },
+    "hazard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": {"$ref": "#/$defs/text"},
+        "rule": {"description": "C1 hazard rule id.", "$ref": "vocabulary.schema.json#/$defs/id"},
+        "part": {"description": "The fact the warning is about.", "$ref": "vocabulary.schema.json#/$defs/id"}
+      }
+    },
+    "corrective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "text", "fix"],
+      "properties": {
+        "label": {"$ref": "vocabulary.schema.json#/$defs/label"},
+        "mistake": {"$ref": "vocabulary.schema.json#/$defs/mistake_kind"},
+        "text": {"description": "Such as \"Stop: do U first\" (Table 5.13).", "$ref": "#/$defs/text"},
+        "fix": {
+          "description": "The recovery path, as graph step ids; empty when the fix is deferred to reassembly.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "check_damage": {
+          "description": "Parts to check for damage.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+# C5 VlmAnswer invalid cases (report 5.8.3, 5.8.4, Table 4.10).
+
+- rule: Every answer names the model, for the log (Table 4.10)
+  base: valid/hazard-clear.json
+  patch: [{op: remove, path: /model}]
+  expect: ""
+
+- rule: Every answer names the prompt version (report 6.7.3)
+  base: valid/hazard-clear.json
+  patch: [{op: remove, path: /prompt_version}]
+  expect: ""
+
+- rule: Every answer carries its latency (Table 4.10)
+  base: valid/timed-out.json
+  patch: [{op: remove, path: /latency_ms}]
+  expect: ""
+
+- rule: The outcome comes from the fixed list
+  base: valid/hazard-clear.json
+  patch: [{op: replace, path: /outcome, value: refused}]
+  expect: /outcome
+
+- rule: An answered part question gives a result for each value asked
+  base: valid/hazard-clear.json
+  patch: [{op: remove, path: /verify}]
+  expect: ""
+
+- rule: A result is confirmed, rejected or inconclusive; free text is not accepted
+  base: valid/hazard-clear.json
+  patch: [{op: replace, path: /verify/0/result, value: "yes, it looks unplugged"}]
+  expect: /verify/0/result
+
+- rule: A stated confidence lies from 0 to 1
+  base: valid/hazard-clear.json
+  patch: [{op: replace, path: /verify/0/confidence, value: 86}]
+  expect: /verify/0/confidence
+
+- rule: An answered off-graph question gives a mistake kind and a fix (report 5.7.2)
+  base: valid/off-graph.json
+  patch: [{op: remove, path: /fix}]
+  expect: ""
+
+- rule: A mistake kind comes from report Table 5.8
+  base: valid/off-graph.json
+  patch: [{op: replace, path: /mistake, value: misplaced}]
+  expect: /mistake
+
+- rule: A fix step is a graph step or an action type from the fixed vocabulary (invariant 2)
+  base: valid/off-graph.json
+  patch: [{op: replace, path: /fix/0/type, value: wiggle_card}]
+  expect: /fix/0
+
+- rule: The VLM picks widgets from the fixed set; it never draws (report 5.8.3)
+  base: valid/off-graph.json
+  patch: [{op: replace, path: /widgets/0/class, value: W7}]
+  expect: /widgets/0/class
+
+- rule: An answered second stall gives causes (report 5.7.3)
+  base: valid/second-stall.json
+  patch: [{op: remove, path: /causes}]
+  expect: ""
+
+- rule: An answered user question carries the reply
+  base: valid/user-question.json
+  patch: [{op: remove, path: /reply}]
+  expect: ""

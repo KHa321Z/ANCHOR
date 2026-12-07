@@ -1,0 +1,86 @@
+# C7 invalid cases (report 7.1.3; AGENTS.md Sections 10 and 11; invariant 12).
+
+- rule: Every class has its deployment threshold (report 7.1.3)
+  base: valid/fixture-screw-detector.json
+  patch: [{op: remove, path: /deploy_thresholds/screw_hole}]
+  expect: "#thresholds_for_own_classes"
+
+- rule: Thresholds are only for the model's own classes
+  base: valid/fixture-screw-detector.json
+  patch: [{op: add, path: /deploy_thresholds/battery, value: 0.5}]
+  expect: "#thresholds_for_own_classes"
+
+- rule: A threshold lies from 0 to 1
+  base: valid/fixture-tool-detector.json
+  patch: [{op: replace, path: /deploy_thresholds/tweezers, value: 74}]
+  expect: /deploy_thresholds/tweezers
+
+- rule: A detector reads the classes of one C9 detector
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /detector, value: null}]
+  expect: /detector
+
+- rule: A detector has classes
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /classes, value: []}]
+  expect: /classes
+
+- rule: An embedder has no classes
+  base: valid/fixture-crop-embedder.json
+  patch: [{op: replace, path: /classes, value: [screw]}]
+  expect: /classes
+
+- rule: Raw boxes name their NMS settings, so the app decodes them as training did
+  base: valid/fixture-tool-detector.json
+  patch: [{op: remove, path: /output/nms}]
+  expect: /output
+
+- rule: A detector's output is boxes
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /output, value: {format: embedding, embedding_size: 8, distance: cosine}}]
+  expect: /output/format
+
+- rule: An embedder says how embeddings are compared
+  base: valid/fixture-crop-embedder.json
+  patch: [{op: remove, path: /output/distance}]
+  expect: /output
+
+- rule: Input is three channels
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /input/channels, value: 4}]
+  expect: /input/channels
+
+- rule: A letterbox names its padding value
+  base: valid/fixture-screw-detector.json
+  patch: [{op: remove, path: /input/letterbox/pad_value}]
+  expect: /input/letterbox
+
+- rule: A card names at least one exported file
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /export, value: {}}]
+  expect: /export
+
+- rule: A training run's seed is recorded (AGENTS.md Section 7)
+  base: valid/fixture-screw-detector.json
+  patch: [{op: remove, path: /provenance/seed}]
+  expect: /provenance
+
+- rule: The code revision is a git hash
+  base: valid/fixture-screw-detector.json
+  patch: [{op: replace, path: /provenance/code_revision, value: main}]
+  expect: /provenance/code_revision
+
+- rule: Every metric names the committed result file it comes from (AGENTS.md Section 11)
+  base: valid/fixture-screw-detector.json
+  patch: [{op: add, path: /metrics/-, value: {name: AP50, split: test, value: 0.5}}]
+  expect: /metrics/0
+
+- rule: Result files live under results/
+  base: valid/fixture-screw-detector.json
+  patch: [{op: add, path: /metrics/-, value: {name: AP50, split: test, value: 0.5, results: /tmp/eval.json}}]
+  expect: /metrics/0/results
+
+- rule: A metric is from the train, tune or test split; there is no fourth split (AGENTS.md Section 10)
+  base: valid/fixture-screw-detector.json
+  patch: [{op: add, path: /metrics/-, value: {name: AP50, split: val2, value: 0.5, results: results/ML-04-1/eval.json}}]
+  expect: /metrics/0/split

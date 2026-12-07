@@ -1,0 +1,39 @@
+{
+  "schema_version": "0.1.0",
+  "name": "fixture_crop_embedder",
+  "version": "0.1.0",
+  "kind": "embedder",
+  "detector": null,
+  "architecture": "fixture_cnn",
+  "input": {
+    "width": 224,
+    "height": 224,
+    "channels": 3,
+    "colour": "rgb",
+    "scale": 0.00392156862745098,
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225],
+    "letterbox": {"enabled": false}
+  },
+  "classes": [],
+  "output": {"format": "embedding", "embedding_size": 576, "distance": "cosine"},
+  "export": {
+    "coreml": {
+      "file": "embedder/fixture_crop_embedder.mlpackage",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "precision": "fp16",
+      "nms_in_model": false
+    }
+  },
+  "deploy_thresholds": {},
+  "provenance": {
+    "weights_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "data_manifest": null,
+    "data_manifest_hash": null,
+    "code_revision": "f439128",
+    "seed": 42,
+    "base_weights": "fixture: third-party pretrained weights, named in the dataset card"
+  },
+  "license": {"weights": "Apache-2.0", "code": "Apache-2.0"},
+  "metrics": []
+}

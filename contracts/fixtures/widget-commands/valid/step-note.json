@@ -1,0 +1,72 @@
+{
+  "schema_version": "0.1.0",
+  "t": 318.0,
+  "seq": 36,
+  "step": "pry_cover",
+  "group": 6,
+  "screen_state": "normal",
+  "widgets": [
+    {
+      "id": "pry_cover.note",
+      "class": "W5",
+      "origin": "step_note",
+      "step": "pry_cover",
+      "anchor": "screen",
+      "confidence": 0.86,
+      "override": false,
+      "dimmed": false,
+      "dismissible": false,
+      "new": true,
+      "content": {"part": "cover", "text": "Clips crack if forced: work slowly along the edge."}
+    },
+    {
+      "id": "pry_cover.W3",
+      "class": "W3",
+      "origin": "step",
+      "step": "pry_cover",
+      "anchor": "part",
+      "targets": ["cover"],
+      "confidence": 0.86,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["step_note"],
+      "dismissible": false,
+      "new": false,
+      "content": {"tool": "plastic_spudger", "bit": null}
+    },
+    {
+      "id": "pry_cover.W1",
+      "class": "W1",
+      "origin": "step",
+      "step": "pry_cover",
+      "anchor": "part",
+      "targets": ["cover"],
+      "confidence": 0.86,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["step_note"],
+      "dismissible": false,
+      "new": false,
+      "content": {"shape": "outline"}
+    },
+    {
+      "id": "pry_cover.W2",
+      "class": "W2",
+      "origin": "step",
+      "step": "pry_cover",
+      "anchor": "part",
+      "targets": ["cover"],
+      "confidence": 0.86,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["step_note", "not_visible"],
+      "dismissible": false,
+      "new": false,
+      "content": {
+        "motion": [{"kind": "pry", "edge": "front"}, {"kind": "lift"}],
+        "asset": "pry_wedge",
+        "end_cue": true
+      }
+    }
+  ]
+}

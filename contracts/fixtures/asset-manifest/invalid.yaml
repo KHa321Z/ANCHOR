@@ -1,0 +1,56 @@
+# C8 invalid cases. Assets: 0 precision_screwdriver, 1 plastic_spudger, 6 straight_arrow, 10 ring.
+
+- rule: Every tool maps to its detector class, for the wrong-tool check (AGENTS.md Section 7)
+  base: valid/fixture-manifest.json
+  patch: [{op: remove, path: /assets/1/detector_class}]
+  expect: /assets/1
+
+- rule: A tool has its tip offset, so the renderer can place it at the part (AS-02)
+  base: valid/fixture-manifest.json
+  patch: [{op: remove, path: /assets/0/tip_offset_m}]
+  expect: /assets/0
+
+- rule: A tool's axis is +Y (AS-02)
+  base: valid/fixture-manifest.json
+  patch: [{op: replace, path: /assets/0/axis, value: +Z}]
+  expect: /assets/0/axis
+
+- rule: Only a tool has a detector class
+  base: valid/fixture-manifest.json
+  patch: [{op: add, path: /assets/6/detector_class, value: screwdriver}]
+  expect: /assets/6/detector_class
+
+- rule: A motion asset names the motion kinds it draws
+  base: valid/fixture-manifest.json
+  patch: [{op: remove, path: /assets/6/motions}]
+  expect: /assets/6
+
+- rule: Motion kinds come from the closed vocabulary (invariant 2)
+  base: valid/fixture-manifest.json
+  patch: [{op: replace, path: /assets/0/motions/0, value: twist}]
+  expect: /assets/0/motions/0
+
+- rule: Every asset is exported as both USDZ and GLB
+  base: valid/fixture-manifest.json
+  patch: [{op: remove, path: /assets/10/files/glb}]
+  expect: /assets/10/files
+
+- rule: A USDZ file is a .usdz
+  base: valid/fixture-manifest.json
+  patch: [{op: replace, path: /assets/10/files/usdz/path, value: markers/ring.obj}]
+  expect: /assets/10/files/usdz/path
+
+- rule: Every file is named by its hash
+  base: valid/fixture-manifest.json
+  patch: [{op: remove, path: /assets/10/files/usdz/sha256}]
+  expect: /assets/10/files/usdz
+
+- rule: Units are metres
+  base: valid/fixture-manifest.json
+  patch: [{op: replace, path: /units, value: mm}]
+  expect: /units
+
+- rule: Asset names are unique; graphs and widgets refer to assets by name
+  base: valid/fixture-manifest.json
+  patch: [{op: replace, path: /assets/1/name, value: precision_screwdriver}]
+  expect: "#asset_names_unique"

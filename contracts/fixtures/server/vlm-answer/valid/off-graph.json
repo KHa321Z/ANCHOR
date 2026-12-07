@@ -1,0 +1,16 @@
+{
+  "request_id": "req-0012",
+  "reason": "off_graph",
+  "model": "mock-vlm",
+  "prompt_version": "off_graph-0.1.0",
+  "latency_ms": 3020,
+  "outcome": "answered",
+  "mistake": "substitution",
+  "fix": [
+    {"type": "insert_component", "target": "wifi_card", "text": "Press the Wi-Fi card back into its slot."},
+    {"step": "remove_ssd_screw"}
+  ],
+  "widgets": [
+    {"class": "W6", "target": "wifi_card", "confidence": 0.62, "text": "Wrong part: that is the Wi-Fi card."}
+  ]
+}

@@ -1,0 +1,16 @@
+# C5 SegmentReply invalid cases (report 5.10.3, Table 4.10).
+
+- rule: A reply names the model that drew the mask
+  base: valid/ssd.json
+  patch: [{op: remove, path: /model}]
+  expect: ""
+
+- rule: A latency is not negative
+  base: valid/ssd.json
+  patch: [{op: replace, path: /latency_ms, value: -1}]
+  expect: /latency_ms
+
+- rule: A mask is plain base64
+  base: valid/ssd.json
+  patch: [{op: replace, path: /mask, value: "not base64!"}]
+  expect: /mask

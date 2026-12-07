@@ -22,11 +22,11 @@ contracts:
   - {id: C5, name: segmentation reply, schema: server.openapi.yaml, pointer: /components/schemas/SegmentReply, fixtures: fixtures/server/segment-reply}
   - {id: C6, name: session log, schema: log.schema.json, fixtures: fixtures/log}
   - {id: C7, name: model card, schema: model-card.schema.json, fixtures: fixtures/model-card, check: model_card}
-  - {id: C8, name: asset manifest, schema: asset-manifest.schema.json, fixtures: fixtures/asset-manifest}
+  - {id: C8, name: asset manifest, schema: asset-manifest.schema.json, fixtures: fixtures/asset-manifest, check: asset_manifest}
   - id: C9
     name: class sheet
     schema: classes.schema.json
     fixtures: fixtures/classes
     check: classes
     also_valid: [contracts/classes.yaml]
-  - {id: C10, name: widget commands, schema: widget-commands.schema.json, fixtures: fixtures/widget-commands}
+  - {id: C10, name: widget commands, schema: widget-commands.schema.json, fixtures: fixtures/widget-commands, check: widget_commands}

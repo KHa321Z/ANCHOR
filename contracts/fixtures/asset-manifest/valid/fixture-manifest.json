@@ -1,0 +1,272 @@
+{
+  "schema_version": "0.1.0",
+  "units": "m",
+  "generator": {
+    "tool": "blender",
+    "version": "4.2",
+    "script": "tools/blender/build_assets.py",
+    "code_revision": "f439128"
+  },
+  "dimensions": "nominal",
+  "assets": [
+    {
+      "name": "precision_screwdriver",
+      "kind": "tool",
+      "description": "Precision screwdriver with a hex bit holder.",
+      "detector_class": "screwdriver",
+      "files": {
+        "usdz": {
+          "path": "tools/precision_screwdriver.usdz",
+          "sha256": "4c01f6d7f768095e5e641d449997e5129012ac4811c68ba203e4268b6da14763"
+        },
+        "glb": {
+          "path": "tools/precision_screwdriver.glb",
+          "sha256": "66e002d320540168c541d4ef6565a0093da2a34264fe48b07c9286ef882152e1"
+        }
+      },
+      "triangles": 1800,
+      "size_m": {"x": 0.014, "y": 0.16, "z": 0.014},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["rotate"],
+      "bits": ["PH000", "PH00", "PH0", "PH1", "T5"]
+    },
+    {
+      "name": "plastic_spudger",
+      "kind": "tool",
+      "description": "Black nylon spudger, flat and pointed ends.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/plastic_spudger.usdz",
+          "sha256": "7750a95efea3ad9eb5e84b561efb07af5868c37dbd07b17b82cb4bc2d00e92ac"
+        },
+        "glb": {
+          "path": "tools/plastic_spudger.glb",
+          "sha256": "09b17e43e7235b4e0809814bc4a3501487c380d9a472b46bfea20e80123e3d29"
+        }
+      },
+      "triangles": 420,
+      "size_m": {"x": 0.01, "y": 0.135, "z": 0.005},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["pry", "lift", "slide"]
+    },
+    {
+      "name": "opening_pick",
+      "kind": "tool",
+      "description": "Thin plastic opening pick.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/opening_pick.usdz",
+          "sha256": "ee624ec4ccf53e0afe7bdb13076c3d3791153511c364045796e47b314a982232"
+        },
+        "glb": {
+          "path": "tools/opening_pick.glb",
+          "sha256": "a488a7d02745a37450d5ddaaf095ef7b73b15e608e3ba71c7a30e20f42ee8e88"
+        }
+      },
+      "triangles": 120,
+      "size_m": {"x": 0.03, "y": 0.03, "z": 0.0005},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["pry", "slide", "peel"]
+    },
+    {
+      "name": "plastic_pry_bar",
+      "kind": "tool",
+      "description": "Wide plastic pry bar for clips along an edge.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/plastic_pry_bar.usdz",
+          "sha256": "7bd28b06684e83255510e0f419ebead73254c7a149238caa7689d750239c45f3"
+        },
+        "glb": {
+          "path": "tools/plastic_pry_bar.glb",
+          "sha256": "54d16fd9131262998ec05f1d75de921d7e09b7c95ca0c3dfd4871847cfe02db5"
+        }
+      },
+      "triangles": 300,
+      "size_m": {"x": 0.02, "y": 0.12, "z": 0.004},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["pry"]
+    },
+    {
+      "name": "metal_spudger",
+      "kind": "tool",
+      "description": "Thin metal spudger. Not for use near the battery.",
+      "detector_class": "metal_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/metal_spudger.usdz",
+          "sha256": "7ea564f414d01822cb23798894e19deb372ff71f562a535995f03adcf9e06993"
+        },
+        "glb": {
+          "path": "tools/metal_spudger.glb",
+          "sha256": "82c349f4172ae07cc0e25626374fc88913dfce08176e3ed881b97962b80909de"
+        }
+      },
+      "triangles": 380,
+      "size_m": {"x": 0.008, "y": 0.14, "z": 0.002},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["pry", "lift"]
+    },
+    {
+      "name": "tweezers",
+      "kind": "tool",
+      "description": "Angled precision tweezers.",
+      "detector_class": "tweezers",
+      "files": {
+        "usdz": {
+          "path": "tools/tweezers.usdz",
+          "sha256": "c87ecedb7ada813c021b35a57dab3c98244bddb5b7fcc8f0a264b7f493cac757"
+        },
+        "glb": {
+          "path": "tools/tweezers.glb",
+          "sha256": "39ccb2e6382d540a3ad42303b15b0e18e63d24caebdeb91136cd79d7f57a32b5"
+        }
+      },
+      "triangles": 600,
+      "size_m": {"x": 0.01, "y": 0.12, "z": 0.006},
+      "tip_offset_m": [0, 0, 0],
+      "axis": "+Y",
+      "motions": ["lift", "tilt_and_pull", "peel"]
+    },
+    {
+      "name": "straight_arrow",
+      "kind": "motion",
+      "description": "Flat arrow on the face for a slide or pull.",
+      "files": {
+        "usdz": {
+          "path": "motions/straight_arrow.usdz",
+          "sha256": "724caf42bc114caab5a0090b39fd68163e28cdef1fa3e72d9cb6cb9018aae27a"
+        },
+        "glb": {
+          "path": "motions/straight_arrow.glb",
+          "sha256": "0207b836ad95abe0822e646542d0cf0e38429ee5b9c79978f32cdb07d6669048"
+        }
+      },
+      "triangles": 64,
+      "motions": ["slide", "tilt_and_pull"]
+    },
+    {
+      "name": "curved_arrow",
+      "kind": "motion",
+      "description": "Circular arrow around a screw for its turn direction.",
+      "files": {
+        "usdz": {
+          "path": "motions/curved_arrow.usdz",
+          "sha256": "01a3c6fb56e69d6909bfb5f25588d9e93b781999eec3c48e134a98b5bcf23398"
+        },
+        "glb": {
+          "path": "motions/curved_arrow.glb",
+          "sha256": "d671e36a03294a94203d883bd27aa618063ac078ed1670b633d29a785b216fcb"
+        }
+      },
+      "triangles": 256,
+      "motions": ["rotate"]
+    },
+    {
+      "name": "lift_arrow",
+      "kind": "motion",
+      "description": "Arrow off the face for a lift, peel or flip.",
+      "files": {
+        "usdz": {
+          "path": "motions/lift_arrow.usdz",
+          "sha256": "392f4f6548955dcff00f2b8420cfb5601dc3ebcc58fe6caf2053ad0b2378f5c4"
+        },
+        "glb": {
+          "path": "motions/lift_arrow.glb",
+          "sha256": "e07d3bee282696403efd771c600b632707184ff7bf2400c8f33a2b7c6dd58a82"
+        }
+      },
+      "triangles": 96,
+      "motions": ["lift", "peel", "flip", "press"]
+    },
+    {
+      "name": "pry_wedge",
+      "kind": "motion",
+      "description": "Wedge at an edge showing where to insert the pry tool.",
+      "files": {
+        "usdz": {
+          "path": "motions/pry_wedge.usdz",
+          "sha256": "40f9fa0d13c67301484077bc82a8298de3ed3f163b1bda9f8a77007414ee1f34"
+        },
+        "glb": {
+          "path": "motions/pry_wedge.glb",
+          "sha256": "f55cb19491759b06a24ccb021840718f0a0aa44adaae7d9f142c13a16640957e"
+        }
+      },
+      "triangles": 48,
+      "motions": ["pry"]
+    },
+    {
+      "name": "ring",
+      "kind": "marker",
+      "description": "Ring around a screw slot or small part.",
+      "files": {
+        "usdz": {
+          "path": "markers/ring.usdz",
+          "sha256": "aa0caaaf47e50451194dacbd0ab9e0593c93c434b0175fa93f6280c8fbf4dad7"
+        },
+        "glb": {
+          "path": "markers/ring.glb",
+          "sha256": "81494cb7e34e9fc3c27f76355f1a3b79b79298a39e00408950401d7277971596"
+        }
+      },
+      "triangles": 128
+    },
+    {
+      "name": "tick",
+      "kind": "marker",
+      "description": "Checkmark on a part whose action is done.",
+      "files": {
+        "usdz": {
+          "path": "markers/tick.usdz",
+          "sha256": "83bca17aa1de6c2fe6fe8b11de58c466c5362790772bf7b527e1233f0e4eb6fb"
+        },
+        "glb": {
+          "path": "markers/tick.glb",
+          "sha256": "dfd30bc7be04fdb21e5af912bd636b965950d6de8a7a8477566bda5e9a65aa14"
+        }
+      },
+      "triangles": 32
+    },
+    {
+      "name": "badge",
+      "kind": "marker",
+      "description": "Number badge for screw-length groups.",
+      "files": {
+        "usdz": {
+          "path": "markers/badge.usdz",
+          "sha256": "f58773e10997d13d88ea8d35b7ea5a436e78a9ad985b20614d056f8f168232f0"
+        },
+        "glb": {
+          "path": "markers/badge.glb",
+          "sha256": "994d5d2d58d0936b86c02a987b65a465568cf5173bc08f41039c92ed3b20d61d"
+        }
+      },
+      "triangles": 64
+    },
+    {
+      "name": "hazard_glyph",
+      "kind": "marker",
+      "description": "Warning triangle used by the W5 banner and its part.",
+      "files": {
+        "usdz": {
+          "path": "markers/hazard_glyph.usdz",
+          "sha256": "a6f1599a5a180e5c8d7822b818c6a90e2306e7a715218c59ef7bcc4a78770138"
+        },
+        "glb": {
+          "path": "markers/hazard_glyph.glb",
+          "sha256": "bd7874e17c4eb9336f4a9f6c547654e0a7e302ab39a6b1c3c369d3fdb7b1def4"
+        }
+      },
+      "triangles": 24
+    }
+  ]
+}

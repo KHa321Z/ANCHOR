@@ -1,0 +1,50 @@
+{
+  "schema_version": "0.1.0",
+  "name": "fixture_screw_detector",
+  "version": "0.1.0",
+  "kind": "detector",
+  "detector": "screw",
+  "architecture": "yolo26n",
+  "input": {
+    "width": 1280,
+    "height": 1280,
+    "channels": 3,
+    "colour": "rgb",
+    "scale": 0.00392156862745098,
+    "letterbox": {"enabled": true, "pad_value": 114}
+  },
+  "classes": ["screw", "screw_hole"],
+  "output": {
+    "format": "end_to_end_boxes",
+    "box_format": "xyxy",
+    "coordinates": "input_pixels",
+    "max_detections": 300
+  },
+  "export": {
+    "onnx": {
+      "file": "screw/fixture_screw_detector.onnx",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "opset": 17,
+      "dynamic": false
+    },
+    "coreml": {
+      "file": "screw/fixture_screw_detector.mlpackage",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "precision": "fp16",
+      "nms_in_model": false,
+      "minimum_ios": "17"
+    }
+  },
+  "deploy_thresholds": {"screw": 0.3, "screw_hole": 0.435},
+  "provenance": {
+    "weights_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "data_manifest": "data-manifests/fixture-screws.json",
+    "data_manifest_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "code_revision": "f439128",
+    "seed": 42,
+    "base_weights": "yolo26n.pt",
+    "held_out": {"laptops": ["U"], "days": ["2026-11-20"], "operators": ["op2"]}
+  },
+  "license": {"weights": "AGPL-3.0-only", "code": "AGPL-3.0-only", "data": ["fixture: see the dataset card"]},
+  "metrics": []
+}

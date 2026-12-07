@@ -1,0 +1,145 @@
+# C10 invalid cases (report 5.9, 5.10, 6.6.1; invariants 8 and 14). Widgets:
+# normal: 0 W3, 1 W1, 2 W2, 3 W4. hazard: 0 W5 (rule), 1 its W1, 2 W3, 3 W2, 4 W4.
+# corrective: 0 W6, 1 W3, 2 W1. step-note: 0 W5 (step note), 1 W3, 2 W1, 3 W2.
+
+- rule: A hazard warning cannot be dismissed (invariant 14, FR-11)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /widgets/0/dismissible, value: true}]
+  expect: /widgets/0/dismissible
+
+- rule: Only a W6 can be dismissed (FR-11)
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/3/dismissible, value: true}]
+  expect: /widgets/3/dismissible
+
+- rule: A W6 can always be dismissed (FR-11)
+  base: valid/corrective.json
+  patch: [{op: replace, path: /widgets/0/dismissible, value: false}]
+  expect: /widgets/0/dismissible
+
+- rule: The hazard banner is anchored to the screen, so it is never lost (Table 5.14)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /widgets/0/anchor, value: part}, {op: add, path: /widgets/0/targets, value: [battery_connector]}]
+  expect: /widgets/0/anchor
+
+- rule: The hazard banner is never dimmed (Table 5.14)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /widgets/0/dimmed, value: true}, {op: add, path: /widgets/0/dim_reasons, value: [not_visible]}]
+  expect: /widgets/0/dimmed
+
+- rule: A hazard rule's warning puts the screen in the hazard state (Section 4.8)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /screen_state, value: normal}]
+  expect: /screen_state
+
+- rule: A step's own hazard note does not set the hazard state (ADR-BOOT-03-widget-commands)
+  base: valid/step-note.json
+  patch: [{op: replace, path: /screen_state, value: hazard}]
+  expect: /screen_state
+
+- rule: A W6 puts the screen in the corrective state (Section 4.8)
+  base: valid/corrective.json
+  patch: [{op: replace, path: /screen_state, value: normal}]
+  expect: /screen_state
+
+- rule: At most one W6 card at once (report 6.6.1 step 5)
+  base: valid/corrective.json
+  patch: [{op: add, path: /widgets/1, value: {id: attempt.two, class: W6, origin: sequencer, anchor: face, face: underside, confidence: 0.5, override: false, dimmed: false, dismissible: true, new: true, content: {label: out_of_order_attempt, text: Stop., fix: []}}}]
+  expect: /widgets
+
+- rule: In the hazard state the other guidance is dimmed (report 6.6.1 step 6)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /widgets/2/dimmed, value: false}, {op: remove, path: /widgets/2/dim_reasons}]
+  expect: /widgets/2/dimmed
+
+- rule: In the corrective state the other guidance is dimmed (report 6.6.1 step 6)
+  base: valid/corrective.json
+  patch: [{op: replace, path: /widgets/2/dim_reasons, value: [not_visible]}]
+  expect: /widgets/2/dim_reasons
+
+- rule: A dimmed widget says why
+  base: valid/step-note.json
+  patch: [{op: remove, path: /widgets/1/dim_reasons}]
+  expect: /widgets/1
+
+- rule: Only a hazard rule's W5 and its W1 can be safety overrides (report 5.9.3)
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/0/override, value: true}, {op: replace, path: /widgets/0/confidence, value: null}]
+  expect: /widgets/0/override
+
+- rule: A step's hazard note is not a safety override; it passes the W5 threshold (ADR-BOOT-03-widget-commands)
+  base: valid/step-note.json
+  patch: [{op: replace, path: /widgets/0/override, value: true}, {op: replace, path: /widgets/0/confidence, value: null}]
+  expect: /widgets/0/override
+
+- rule: A widget that is not an override carries its confidence p (Table 5.11)
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/1/confidence, value: null}]
+  expect: /widgets/1/confidence
+
+- rule: A safety override has no confidence (report 5.9.3)
+  base: valid/hazard.json
+  patch: [{op: replace, path: /widgets/0/confidence, value: 0.4}]
+  expect: /widgets/0/confidence
+
+- rule: Only a W1 accompanies a hazard warning (report 5.9.1)
+  base: valid/normal.json
+  patch: [{op: add, path: /widgets/0/for_hazard, value: hazard.battery_live}]
+  expect: /widgets/0/for_hazard
+
+- rule: A hazard rule's W5 names its rule
+  base: valid/hazard.json
+  patch: [{op: remove, path: /widgets/0/content/rule}]
+  expect: /widgets/0/content
+
+- rule: A W6 gives the fix, as graph step ids (report 5.7)
+  base: valid/corrective.json
+  patch: [{op: replace, path: /widgets/0/content/fix/0, value: Peel the foot}]
+  expect: /widgets/0/content/fix/0
+
+- rule: A W3 names a tool
+  base: valid/normal.json
+  patch: [{op: remove, path: /widgets/0/content/tool}]
+  expect: /widgets/0/content
+
+- rule: A W1 is drawn on a part (Table 5.14)
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/1/anchor, value: screen}]
+  expect: /widgets/1/anchor
+
+- rule: A part-anchored widget names its targets
+  base: valid/normal.json
+  patch: [{op: remove, path: /widgets/2/targets}]
+  expect: /widgets/2
+
+- rule: Widget classes are W1 to W6
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/3/class, value: W7}]
+  expect: /widgets/3/class
+
+- rule: Motion kinds come from the closed vocabulary (invariant 2)
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/2/content/motion/0/kind, value: twist}]
+  expect: /widgets/2/content/motion/0/kind
+
+- rule: A hazard rule's warning comes with a W1 on its part (report 5.9.1)
+  base: valid/hazard.json
+  patch: [{op: remove, path: /widgets/1}]
+  expect: "#hazard_w5_has_its_w1"
+
+- rule: A hazard W1 names a W5 on screen
+  base: valid/hazard.json
+  patch: [{op: add, path: /widgets/2, value: {id: stray.W1, class: W1, origin: hazard_rule, anchor: part, targets: [cover], confidence: 0.9, override: false, for_hazard: hazard.other, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}]
+  expect: "#for_hazard_names_a_w5"
+
+- rule: Widget ids are unique, so the renderer can update in place
+  base: valid/normal.json
+  patch: [{op: replace, path: /widgets/2/id, value: remove_screw_2.W3}]
+  expect: "#widget_ids_unique"
+
+- rule: At most widget_limit (C3) widgets are anchored to parts (invariant 8)
+  base: valid/normal.json
+  patch:
+    - {op: add, path: /widgets/3, value: {id: extra.W1, class: W1, origin: vlm, anchor: part, targets: [cover], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
+    - {op: add, path: /widgets/3, value: {id: extra2.W1, class: W1, origin: vlm, anchor: part, targets: [ssd], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
+  expect: "#part_widgets_within_limit"
