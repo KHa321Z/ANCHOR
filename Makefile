@@ -119,8 +119,9 @@ lint-python:
 	$(RUFF) check $(PY_LINT_PATHS)
 	$(RUFF) format --check $(PY_LINT_PATHS)
 
+# Sources and tests only: core/Package.swift is the manifest, not guidance logic.
 lint-swift:
-	$(SWIFT) format lint --strict --recursive core
+	$(SWIFT) format lint --strict --recursive core/Sources core/Tests
 
 # --- Lane entry points (stubs until their task lands) -----------------------------
 

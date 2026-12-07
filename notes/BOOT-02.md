@@ -31,10 +31,16 @@ On Linux, macOS or WSL2:
         python -m ruff format --check scripts ml pyref server eval tools
         python scripts/check_pr.py --base origin/main
 
-`make test-core` and `make lint-swift` need a Swift 6.1 toolchain (Swift for Windows works); otherwise CI covers `core/`.
+`make test-core` and `make lint-swift` (which lints `core/Sources` and `core/Tests`) need a Swift 6.1 toolchain (Swift for Windows works); otherwise CI covers `core/`.
 
 ## Results
 None: this task produces no numbers. Local runs, Windows 11, Python 3.12.4 (CI uses 3.11.18): `ci-boot` 100 passed, `ci-ref` 16, and `ci-ml`, `ci-srv`, `ci-ev` and `ci-as` 1 each; ruff clean. `core/` was not built locally (no Swift toolchain); CI builds it.
+
+CI on this pull request (#8): every lane green after one fix. The first run failed `ci-core` only on `swift format lint`, which asked to drop a trailing comma in `core/Package.swift`; Swift lint now covers `core/Sources` and `core/Tests`, not the manifest. Swift 6.1.2 built `core/` and ran its test.
+
+Deliberately bad throwaway branch, `task/CORE-03-throwaway-bad-demo` (PR #9 into this branch, so `check-pr` ran the base branch's copy of the script; closed and deleted afterwards): `check_pr` failed with 7 errors, one or more from each rule: `append-only` (an edited line in `docs/risks.md`), `lane-paths` (`ml/model.py` and `weights/screws.pt` from a CORE task), `note` (no `notes/CORE-03.md`), `data` (`weights/screws.pt`), `core-imports` (`import UIKit`) and `threshold-literal` (`let cHigh: Double = 0.6`). Its `ci-core` failed too, since UIKit does not exist on Linux.
+
+With #7 (`BOOT-04`) merged into this branch locally, `make ci-boot` ran all 130 tests green, but ruff 0.17.6 reports 4 lint errors in `scripts/sync_issues.py` (FURB188 twice, ISC004 twice; two are auto-fixable). Whichever of the two merges second fixes them.
 
 `check_pr.py` on earlier branches, as a sanity check: the D19 plan branch (#6) and `task/BOOT-04-sync-issues` (#7) pass; `import/pyref-v0` passes with 9 threshold-literal warnings (pyref v0's `config.py`); `task/HW-04-ios-shell` fails, rightly by the rules: it changed `ios/` (IOS lane) from an HW task, and `ARSessionView.swift:60` compares to `0.5` (a frame-rate display window, the kind of line the `allow-literal` comment is for).
 
