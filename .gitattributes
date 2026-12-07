@@ -1,0 +1,10 @@
+# Append-only shared docs: parallel pull requests each add lines at the end,
+# and the union rule keeps both sides instead of raising a conflict
+# (PLAN.md Section 11, AGENTS.md Section 5).
+docs/measurements.md merge=union
+docs/report-deltas.md merge=union
+docs/risks.md merge=union
+
+*.pdf binary
+*.png binary
+*.jpg binary

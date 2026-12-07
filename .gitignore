@@ -1,0 +1,38 @@
+# Data, weights, recordings and secrets never enter git (AGENTS.md Section 10).
+# Commit manifests with file hashes under data-manifests/ instead.
+data/
+weights/
+runs/
+*.pt
+*.pth
+*.onnx
+*.mlmodel
+*.mlpackage/
+*.mlmodelc/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# Swift and Xcode. The Xcode project is generated from ios/project.yml.
+.build/
+.swiftpm/
+build/
+DerivedData/
+xcuserdata/
+*.xcodeproj/
+*.xcworkspace/
+*.ipa
+
+# Operating systems
+.DS_Store
+Thumbs.db
