@@ -1,0 +1,25 @@
+# Lane paths and their owners (PLAN.md Section 3).
+# The three roles are placeholders until they are assigned to names. When they are,
+# replace each role below with a GitHub username and remove the leading "# ".
+#
+# Roles: H-SYS (logic, server, graphs, evaluation), H-ML (models, data, reference
+# pipeline), H-APP (iOS, assets, hardware). BOOT, ST and DOC belong to all three.
+#
+# /core/                    H-SYS
+# /server/                  H-SYS
+# /server/graph_builder/    H-SYS
+# /server/vlm/              H-SYS
+# /graphs/                  H-SYS
+# /resources/               H-SYS
+# /eval/                    H-SYS
+# /results/                 H-SYS
+# /ml/                      H-ML
+# /pyref/                   H-ML
+# /docs/recording/          H-ML
+# /data-manifests/          H-ML
+# /ios/                     H-APP
+# /assets/                  H-APP
+# /tools/mat/               H-APP
+# /tools/blender/           H-APP
+# /docs/hardware.md         H-APP
+# /docs/vlm-costs.md        H-APP
