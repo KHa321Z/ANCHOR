@@ -10,7 +10,7 @@ ANCHOR guides a novice through laptop repair with augmented reality on a LiDAR i
 
 The report defines the method. Where an ADR or an entry in `docs/report-deltas.md` names a departure from the report, that entry wins on the point it names. For any other disagreement the higher source wins, and you do not resolve it yourself: stop and raise it on the task's issue.
 
-1. The Deliverable II report, `docs/report/`. It defines the method.
+1. The Deliverable III report, `docs/report/` (`PLAN.md` D19). It defines the method.
 2. `docs/decisions/` (ADRs) and `docs/report-deltas.md`. They record every agreed departure from the report, and override it on those points only.
 3. `contracts/`. The interfaces between lanes.
 4. `PLAN.md`. Tasks, order, acceptance, and the decisions table (Section 2.1).
@@ -134,7 +134,7 @@ These restate the report. Code, prompts and tests must never break them. If a ta
 5. **A tap never clears a hazard.** Battery-connector unplugged must be confirmed by the VLM before the hazard clears.
 6. **Hazard warnings never wait on the network to appear.**
 7. **Thresholds come from configuration.** Starting values: W5 at 0.10, W6 at 0.30, the rest at 0.50, with the safety override for assumed values.
-8. **Widget limits.** Priority W5, W6, W3, W1, W2, W4; at most four part-anchored widgets at once.
+8. **Widget limits.** Priority W5, W6, W3, W1, W2, W4; at most four part-anchored widgets at once, where the markers of one displayed step, such as the rings on its screws, count as one (report 6.6.1).
 9. **No single-frame decisions.** A change counts only when it is clear and has lasted `t_conf`.
 10. **Unknown is not false.** When registration is not trusted, every fact is unknown and widgets dim. Never guess.
 11. **VLM calls are narrow.** One specific question per call, answers restricted to the allowed lists, at most three calls a minute on average, with the cooldown.

@@ -13,6 +13,7 @@ Nov 10, 2026 · @musa
 > - Whether each study laptop is recorded to train its detector (enrolment) is open until component fine-tuning has been tested in depth. A fourth laptop, from another maker, is kept unseen.
 > - 16 Nov 2026 (`PLAN.md` D15 to D17). State reading uses no trained per-state classifiers. Where Sections 5 and 6 describe a crop classifier per screw slot and a classifier per state kind, read instead: change from a stored reference through one shared frozen crop embedder, LiDAR depth, tool-contact events, and a count of screws in a tray zone on the mat. The cover value `released` is not read by the camera.
 > - The models stay separate: screw detector, part detector, tool model and the one crop embedder, with MobileSAM on the server. Whether the tool model outputs masks or keypoints (Section 7) is open and is decided inside `ML-09`.
+> - 8 Dec 2026 (`PLAN.md` D19). The Deliverable III report (`docs/report/F26-151-D3.pdf`, 20 Nov 2026) is the design authority; read "the report" below as Deliverable III. It keeps Deliverable II's section, table, algorithm and requirement numbers, so the citations below still point to the right place. Deliverable II had nine NFRs; NFR-10 (warning latency), used in Sections 13 and 14, is defined in Deliverable III. Items the text below leaves to Deliverable III were either settled there or moved: its Chapter 9 reports the detector results, and its Section 4.4 leaves the evaluation plan, and with it the study design of Section 14, to early FYP-II.
 
 ## 1. Summary
 

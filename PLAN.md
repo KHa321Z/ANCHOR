@@ -2,23 +2,28 @@
 
 This file says what to build, in what order, who can do it, and what each piece of work must leave behind. It holds 102 tasks in 15 lanes, sized at 673 human hours.
 
-- Design authority: the Deliverable II report in `docs/report/`. If this plan and the report disagree, stop and raise it.
+- Design authority: the Deliverable III report in `docs/report/` (D19). If this plan and the report disagree, stop and raise it.
 - Working rules for anyone (human or AI agent) who touches the repo: `AGENTS.md`.
 - Background and reasoning: `docs/implementation-plan.md`. Where it differs from this file, this file wins.
 - This file changes rarely. Live status is in GitHub Issues (one per task) and in `notes/`. Nobody edits this file to mark progress.
 
-Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 to D14; review fixes; `ML-15` added). Revised: 2026-11-16 (D15 to D17: state reading, model split, tool model output; `REF-07` added; D18 proposed).
+Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 to D14; review fixes; `ML-15` added). Revised: 2026-11-16 (D15 to D17: state reading, model split, tool model output; `REF-07` added; D18 proposed). Revised: 2026-12-08 (D19: Deliverable III is the design authority; report citations checked against it; Section 1 brought up to date from it).
 
 ## 1. Where we are
 
+As reported in Deliverable III (20 November 2026). Every number below is the report's, with the section it comes from. All timings are from a desktop workstation; nothing has been timed on the phone.
+
 | Exists | State |
 | --- | --- |
-| Deliverable II report | Complete design: capabilities, requirements, procedure graph, gate, sequencer, recovery, trigger policy, architecture |
-| Concept demo | Click-through HTML over support footage. No perception |
-| Screw detectors | YOLO26n AP50 0.734 on the WEEE test at 1280 px. No laptop screws, no screw-state reader |
-| Component detectors | 0.86 to 0.90 AP50 on the one training laptop, about 0.1 on unseen laptops |
-| Segmenter | MobileSAM chosen for outlines |
-| Everything else | Not started: tools, hands, contacts, registration, tracking, the app, the server, graphs |
+| Deliverable III report | The design authority (D19). Deliverable II's design (capabilities, requirements, procedure graph, gate, sequencer, recovery, trigger policy, architecture), revised, plus the FYP-I implementation (Chapter 7), the detector results (Chapter 9) and the FYP-II plan (Chapter 10) |
+| Screw detector | YOLO26n at 1280 px, classes screw and screw hole. On a Dell laptop bottom cover (120 frames): 0.924 AP50 [0.901, 0.945] for screws, 0.823 for empty holes; 0.728 on the WEEE test. It found no screw on any frame of a silver cover (Table 9.3, Section 9.8) |
+| Component detector | YOLO26n at 640 px, ten classes, trained on images from inside real laptops: 0.929 AP50 [0.890, 0.959] on a combined test of 210 images from four sources. On repair videos of three laptops not in training, judged by eye: precision 0.83, recall about 0.42 (Tables 9.4 and 9.6) |
+| Tool detector | YOLO26n at 640 px: screwdriver, plastic pry tool, metal pry tool, tweezers. 0.810 AP50 [0.767, 0.864] on a combined test of 313 images; tools in use on the unseen videos were mostly missed (Sections 9.6 and 9.8) |
+| Segmenter | MobileSAM: mask IoU 0.655 from exact boxes against 0.651 for SAM ViT-B, at 55 ms against 560 ms per image; not needed for screws, which get rings (Section 9.2) |
+| Speed and export | CPU time through ONNX: 779 ms for the screw model, about 200 ms each for the other two. All three exported to ONNX; Core ML export is pending (Table 9.5, Section 7.1.4) |
+| Reference code | A Python package that reads screw slots from the screw detector's boxes, finds tool tips, skips unchanged frames by SSIM and runs the gate of Algorithm 2, with 15 unit tests and untuned thresholds (Section 7.1.5). It is `pyref/` v0, imported by pull request #5 |
+| Concept demo | Click-through HTML over support footage. No perception (Section 7.1) |
+| Not started | Registration, tracking, hand masks, the sequencer and recovery, the graph builder, the VLM adapter, the server, the app, bench recordings and test cases (Section 10.3) |
 
 ### Architecture in brief
 
@@ -31,7 +36,7 @@ Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 
 
 ### 2.1 Decisions
 
-| # | Decision | Status on 2026-11-16 | What it blocks |
+| # | Decision | Status on 2026-12-08 | What it blocks |
 | --- | --- | --- | --- |
 | D1 | The three study laptops | Open. The team will send the model numbers; an agent then finds the manuals | Every task tagged LAPTOPS; `HW-02` |
 | D2 | LiDAR device | iPhone 13 Pro Max | Nothing; it meets NFR-08 |
@@ -51,6 +56,7 @@ Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 
 | D16 | Models | Decided 2026-11-16: kept separate. Screw detector (1280 px, once per face), part detector (640 px, once per interior face, trained per laptop while D12 is open), tool model (every changed frame), and one shared frozen crop embedder (MobileNetV3 class) for every change check. MobileSAM stays on the server. A merged model would run at 1280 px on every changed frame (about four times the cost), need every class labelled in every image, and tie the retraining of one model to the others | `ML-12`, `IOS-05` |
 | D17 | Tool model output | Open: YOLO26n-seg or YOLO26n-pose (tip and handle keypoints). An ADR inside `ML-09` decides | `ML-09`, `DATA-04` |
 | D18 | Part classes and face detection | Proposed 2026-11-16, not confirmed: add `wifi_card` and `sata_drive` to the part classes; decide which face is up by a rule over detections, not a model. Nothing in Section 8 depends on it yet | `ML-03` |
+| D19 | Design authority | Decided 2026-12-08: the Deliverable III report (`docs/report/F26-151-D3.pdf`, 20 Nov 2026) replaces Deliverable II as the design authority. It keeps Deliverable II's section, table, algorithm and requirement numbers, adds NFR-10 and Chapters 7 to 10, and revises the text; the plan's citations were checked against it. The report deltas were re-checked against it on the same day (`docs/report-deltas.md`) | Nothing |
 
 Laptop criteria for D1: not Apple; two from one maker and one from another; available for the whole project with a spare bottom cover; a public service manual for the exact model number; an internal battery with a connector; between them a memory slot, an M.2 or 2.5-inch drive, and at least one screw hidden under a foot or label. The unseen laptop (D13) also needs a public service manual and an internal battery connector.
 
@@ -516,12 +522,12 @@ Every finished task leaves a note at `notes/<TASK-ID>.md` (template in `AGENTS.m
 | File | What goes in | Who reads it later |
 | --- | --- | --- |
 | `docs/decisions/ADR-<TASK-ID>-title.md` | One decision each: context, options, choice, consequences | Anyone asking why |
-| `docs/measurements.md` | One row per setting in report Table 6.3: provisional value, measured value, the run that produced it | Deliverable III and the final report |
-| `docs/report-deltas.md` | Every place the build departs from Deliverable II | Deliverable III |
+| `docs/measurements.md` | One row per setting in report Table 6.3: provisional value, measured value, the run that produced it | The final report |
+| `docs/report-deltas.md` | Every place the build departs from Deliverable III | The final report |
 | `docs/risks.md` | New risks and surprises, with the task that found them | The team, at each gate |
 | `results/<run>/` | Metric files with the configuration hash and the data manifest hash | Evaluation chapters |
 
-`docs/report-deltas.md` starts with these entries: the 6-DoF mat pose in place of two homographies; movement widgets in 3D; the structured motion field in the graph schema; a 5 mm internal target under NFR-04's 2 cm; rings instead of masks on screws; the optional localisation service; VLM calls routed through the server; the Python reference pipeline as test oracle; tool masks or keypoints, still open (D17; the report uses boxes); hand masks from ARKit or Apple Vision (report Table 6.2 names the detector); component state read as change from a stored reference; no Mac in the build route (report 2.7 and 4.7.1 say development needs one); screws read by change plus contact, not by a three-way classifier (report 5.4.2); the cover value `released` is not read by the camera (report Table 5.3); more facts are recorded as inferred; a screw-tray zone on the mat. Recording each study laptop is added as a delta if D12 keeps it: report 3.5 says ANCHOR needs no recording per laptop.
+`docs/report-deltas.md` starts with these entries: the 6-DoF mat pose in place of two homographies; movement widgets in 3D; the structured motion field in the graph schema; a 5 mm internal target under NFR-04's 2 cm; rings instead of masks on screws; the optional localisation service; VLM calls routed through the server; the Python reference pipeline as test oracle; tool masks or keypoints, still open (D17; the report uses boxes); hand masks from ARKit or Apple Vision (report Table 6.2 names the detector); component state read as change from a stored reference; no Mac in the build route (report 2.7 and 4.7.1 say development needs one); screws read by change plus contact, not by a three-way classifier (report 5.4.2); the cover value `released` is not read by the camera (report Table 5.3); more facts are recorded as inferred; a screw-tray zone on the mat. Recording each study laptop is added as a delta if D12 keeps it: report 3.5 says ANCHOR needs no recording per laptop. On 2026-12-08 (D19) each entry was checked against Deliverable III, and the result is appended to that file.
 
 `docs/measurements.md`, `docs/report-deltas.md` and `docs/risks.md` are append-only and use the union merge rule, so parallel pull requests do not conflict.
 
