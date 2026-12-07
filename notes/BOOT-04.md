@@ -2,7 +2,7 @@
 
 Status: needs-human-check (the script is done; a human must approve and run `--apply` before the Done-when holds)
 Owner: Claude Code session, supervised by KHa321Z
-Pull request: `BOOT-04: sync_issues.py` (number in the pull request's own page)
+Pull request: #7
 Human hours spent: not recorded (planned: 1)
 
 ## What was built
