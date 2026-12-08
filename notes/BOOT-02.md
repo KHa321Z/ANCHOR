@@ -55,7 +55,7 @@ With #7 (`BOOT-04`) merged into this branch locally, `make ci-boot` ran all 130 
 | swift-format | the one in the Swift 6.1.2 toolchain | `make lint-swift`, settings in `.swift-format` |
 | Ubuntu runner | `ubuntu-24.04` | both workflows |
 | Actions | `actions/checkout@v7`, `actions/setup-python@v7` | both workflows |
-| setuptools (build backend) | 84.2.1 | `[build-system]` of `ml/`, `server/`, `eval/`, `tools/mat/` and `pyref/` |
+| setuptools (build backend) | 84.2.1 | `[build-system]` of `ml/`, `server/`, `eval/` and `tools/mat/`. Not `pyref/`: it is a REF-lane file on `main`, which BOOT may not edit, so pinning it belongs to the next REF task |
 
 ## Decisions
 No ADR. Choices a reviewer should confirm:
@@ -86,6 +86,7 @@ None from the report. `pyref/ruff.toml` excludes the eight pyref v0 files from l
 
 ## Follow-ups proposed
 - `BOOT-04`: add `scope-approved` to the labels `sync_issues.py` manages.
+- Next REF task: pin `setuptools==84.2.1` in `pyref/pyproject.toml` (it still says `>=68`), to match the other packages.
 - IOS lane: run `swift format lint` on `ios/` in `ios-build.yml`; `make lint` covers `core/` only.
 - `AGENTS.md` Section 5 (plan change): name the `scope-approved` label and the BOOT add-only rule, so the written rules match `check_pr.py`.
 
