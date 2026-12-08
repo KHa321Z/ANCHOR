@@ -12,6 +12,7 @@ Human hours spent: not recorded (planned: 1)
     python scripts/sync_issues.py                 # dry run: prints what it would do
     python scripts/sync_issues.py --apply         # writes (about 3 minutes: 1 s between writes)
     python scripts/sync_issues.py --check         # exit 1 if anything would change
+    python scripts/sync_issues.py --reworded CORE-03 --apply   # only when a run asks
     make ci-boot                                  # ruff and the tests, scripts/tests included
 
 Python 3.11 or later, standard library only. Needs the `gh` CLI logged in with repo scope. `--repo OWNER/NAME` overrides the repository gh sees from the working directory.
@@ -39,12 +40,17 @@ No ADR. Choices made in the script, each documented in its docstring:
 
 - A task's issue is the one whose body carries the marker `<!-- sync_issues:begin <ID> -->`. A title that starts with `<ID>:` proves nothing on its own, since a bug report may name a task. Such an issue is never taken for the task's issue, and gets a warning only if the task has no marked issue yet (R4). Two marked issues for one ID are reported, both are left alone, and the run exits 1.
 - An open marked issue whose task has left `PLAN.md` loses `ready` and is reported as a problem, so the run and `--check` exit 1 until a person closes it. A closed one only loses `ready`. The script never closes or deletes an issue (R1).
-- A closed marked issue whose block records a different task from the one `PLAN.md` now gives for its ID is reported, not rewritten, and the ID counts as not done (R2). This is the safest choice: rewriting would hand the new task the old one's closed state, so its dependants would turn `ready` before the work exists. Creating a second issue would break the one-issue-per-ID rule. A person settles it. If the ID was reused, they delete the `sync_issues:begin` line from the old issue, and the next run makes a new one. If only the wording changed, they reopen the issue, run the script, and close it again. An open issue whose text changed is simply rewritten, since that is a plan edit.
+- Sometimes `PLAN.md` changes the task text of an ID that something already marks as done: a closed issue (R2), or an open issue with a merged pull request (round 2). The script cannot tell new wording from a reused ID. So it reports the issue, leaves it alone, and counts the ID as not done; its dependants lose `ready` on an `--apply` run. Rewriting the issue would hand a reused ID's new task the old one's done state, so its dependants would turn `ready` before the work exists. Creating a second issue would break the one-issue-per-ID rule. A person settles it in one step:
+  - Only the wording changed: run once with `--reworded <ID>`. The issue takes the new text, keeps its state, and dependants are `ready` again (R8).
+  - The ID was reused: in the old issue, change `sync_issues:begin` to `sync_issues:retired`, and close it if it is open. The next run makes a new issue for the new task (R7).
+  An open issue with no merged pull request whose text changed is simply rewritten, since nothing says it is done.
+- A merged pull request counts as done for the task its title (`<ID>:`) or branch (`task/<ID>-`) names, even if it merged before the task had an issue (`BOOT-01`, `HW-04`). A retired ID is the exception: for it, only a pull request opened after the task's current issue counts, and none counts until that issue exists (R7). GitHub numbers issues and pull requests from one sequence, so "opened after" is a comparison of numbers. The old task's pull requests were all opened before the new issue, so they never count for the new task. This is stricter than "merged after the issue was created", which would let in an old pull request merged late. It is also safer than "refers to the issue": the first run's pull requests refer to no issue, and the rule would rest on how people write `Closes #n`.
+- Round 2 does not lean on a rule that task IDs are never reused. It leans on a person answering one question when a done task's text changes, and on two GitHub facts: issue and pull request numbers share one sequence, and a pull request opened before the new issue existed does not count, even if it is for the new task. That pull request's task still counts as done once its issue is closed.
 - A Needs label the plan has dropped comes off the issues. It is recognised by the description the script gave it, `Needs <TAG>: ...` (R5).
 - Every run warns about a gate that waits for one of its own condition tasks: a task named in the gate's "Passes when" cell, or whose Done-when names the gate (R3). The warning does not change the exit code.
 - Only the marked block of the body is rewritten. Text outside it, comments, assignees and open or closed state are never touched.
 - Managed labels (`lane:*`, `wave:*`, `who:*`, the Needs tags, `ready`) are added and removed to match the plan. Other labels stay. The process labels from `AGENTS.md` (`in-progress`, `blocked`, `needs-human-check`, `gate-passed`) are created if missing, so people can use them, but never put on or taken off an issue.
-- A task is `ready` when its issue is open, it has no merged pull request of its own, every After task's issue is closed or has a merged pull request, and every gate task upstream of it carries `gate-passed`. A pull request belongs to a task by its title (`<ID>:`) or its branch (`task/<ID>-`).
+- A task is `ready` when its issue is open, it has no merged pull request of its own, every After task's issue is closed or has a merged pull request that counts, and every gate task upstream of it carries `gate-passed`.
 - Titles longer than GitHub's 256 characters are cut at a word (5 tasks); the body always holds the full task text.
 - The body names After tasks by ID, not by issue number, so a second run after the first `--apply` changes nothing.
 
@@ -59,7 +65,8 @@ The two differ only when a task after an unpassed gate has been merged anyway. T
 ## What the next task needs to know
 - `make ci-boot` (`BOOT-02`) lints `scripts/` and runs `scripts/tests/`, so the `ci` check covers this script. Code is formatted with the pinned ruff 0.17.6 at 88 columns.
 - No new dependencies. The script uses the standard library only; the tests use pytest (MIT), pinned by `BOOT-02`. The `gh` CLI (MIT) is a tool the person running the script has installed.
-- The script is about 1,110 lines after formatting, with 780 lines of tests, above the 600-line guide in `AGENTS.md` Section 4. Review round 1 added about 140 lines to the script and 210 to the tests. It is one module with one job; splitting it would not make review easier.
+- The script is about 1,180 lines after formatting, with 930 lines of tests, above the 600-line guide in `AGENTS.md` Section 4. Review round 1 added about 140 lines to the script and 210 to the tests; round 2 added about 70 and 150. It is one module with one job; splitting it would not make review easier.
+- `--reworded` is an answer a person gives for one run. A scheduled run must never pass it.
 - Gate conditions are read from backticked task IDs in the gate table's "Passes when" cell. Requirement IDs such as NFR-02 are not in backticks and are skipped.
 - GitHub limits content creation to about 80 writes a minute. `--delay` (default 1 s) keeps the first run under it. If a write fails, the run stops; running it again picks up where it stopped.
 - Run the script again whenever `PLAN.md` changes or a pull request merges, so that `ready` stays current. A scheduled workflow could do it; see Follow-ups.
@@ -71,7 +78,7 @@ The two differ only when a task after an unpassed gate has been merged anyway. T
 
 ## Follow-ups proposed
 - Gate G4 may deadlock. `AGENTS.md` Section 3 names `INT-02` as G4's gate task, so `EV-04`, `EV-05` and `ST-02` wait for `gate-passed` on `INT-02`. But G4 passes only when `EV-05` has reported and the `ST-02` pilot has run (`PLAN.md` Section 7), and `ST-02`'s Done-when is "Gate G4". Either G4's gate task is `ST-02`, or `gate-passed` on `INT-02` means only "configuration frozen". The lane owners should decide; the script follows whatever `PLAN.md` Section 7 says, and warns on every run until the cycle is gone. `EV-04` is not part of the cycle, but it waits for G4 too.
-- Say in `PLAN.md` that a task ID is never reused for a different task. The script reports a reused ID on a closed issue (R2), but cannot see one before the first issue exists.
+- Say in `PLAN.md` that a task ID is never reused for a different task. The script does not depend on it: once a person retires the old issue, a reused ID is handled (R7). But the rule would make that step rare, and it covers the one case the script cannot see. If an ID is reused before its first issue exists, a pull request merged for the old task still counts for the new one.
 - Settle which reading of "gates before a task" is meant (the `--gate-scope` option above) and say it in one place, `PLAN.md` Section 7 or `AGENTS.md` Section 3.
 - A scheduled workflow, `.github/workflows/boot-sync-issues.yml`, that runs `--apply` daily and on pushes to `main` that touch `PLAN.md`, once the first run has been checked by hand. It needs a token with issue write access, and it sits under the gate's CODEOWNERS.
 
