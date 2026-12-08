@@ -1,0 +1,361 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/graph.schema.json",
+  "title": "C1 Procedure graph",
+  "description": "One procedure graph for one laptop model and task: report Section 4.9 (Figure 4.8, Table 4.10), Sections 5.2 and 5.3, plus the structured motion field (report delta). This schema checks shape and vocabulary only; consistency (references, plan order, goal) is Algorithm 1, the validator of CORE-02. Contract version 0.1.0.",
+  "x-contract": "C1",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "graph_id", "model_id", "task", "goal", "built_by", "sources", "confidence", "validated",
+    "plan", "facts", "fasteners", "steps", "hazard_rules", "layout"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "The version of C1 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "graph_id": {
+      "description": "Identifier of this exact version. A rebuilt or corrected graph gets a new one; earlier versions are kept (report 4.9.1, 6.7.3).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "model_id": {
+      "description": "Exact model number from the laptop label (report 5.3.1).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "task": {"$ref": "vocabulary.schema.json#/$defs/task"},
+    "goal": {
+      "description": "Facts that must hold when the task is finished, including replacement: installed (report 5.3.1).",
+      "$ref": "#/$defs/condition"
+    },
+    "built_by": {
+      "description": "Who built the graph. A VLM-built graph names the model and the graph-building prompt version (Table 4.10). A hand-built or hand-reviewed graph is a testing aid only (report 6.7.6, D9) and the session log marks it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method"],
+      "properties": {
+        "method": {"enum": ["vlm", "hand"]},
+        "model": {"type": "string", "minLength": 1},
+        "prompt_version": {"type": "string", "minLength": 1},
+        "hand_reviewed": {"type": "boolean", "default": false}
+      },
+      "if": {"properties": {"method": {"const": "vlm"}}},
+      "then": {"required": ["model", "prompt_version"]}
+    },
+    "created_at": {"$ref": "vocabulary.schema.json#/$defs/timestamp"},
+    "sources": {
+      "description": "Resources the graph was built from (Table 4.10, FR-21).",
+      "type": "array",
+      "items": {"$ref": "#/$defs/resource"}
+    },
+    "confidence": {
+      "description": "`lower` for a graph not built from the exact model's resources alone (FR-03, report 5.3.5).",
+      "enum": ["normal", "lower"]
+    },
+    "validated": {
+      "description": "Set when the graph passes Algorithm 1 (FR-20). Only a validated graph guides (AGENTS.md invariant 4).",
+      "type": "boolean"
+    },
+    "plan": {
+      "description": "The plan order: step groups in order (report 5.2.3). Each step names its group.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "facts": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/fact"}},
+    "fasteners": {
+      "description": "Fastener groups: fasteners that share every detail (Table 4.10 fastener.*). Each fastener fact names its group.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/fastener_group"}
+    },
+    "steps": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/step"}},
+    "hazard_rules": {"type": "array", "items": {"$ref": "#/$defs/hazard_rule"}},
+    "layout": {
+      "description": "Approximate positions of parts on each face, 0 to 1 across its width and depth (report 5.3.3), in the face frame of ADR-BOOT-03-layout-frame. A part found by its appearance, such as the battery connector, has no entry.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/layout_entry"}
+    }
+  },
+  "$defs": {
+    "source_ref": {
+      "description": "Where an element came from: the id of a resource in `sources`, `vlm` for the model's own knowledge, or `system` for what the system adds (report 5.3.1, FR-19).",
+      "$ref": "vocabulary.schema.json#/$defs/id"
+    },
+    "condition": {
+      "description": "Facts and the values each may hold; all must hold. A list allows any of its values, as in `cover: attached or released` (Table 5.4).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/id"},
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {"$ref": "vocabulary.schema.json#/$defs/fact_value"}
+      }
+    },
+    "assignment": {
+      "description": "Facts and the one value each takes.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/id"},
+      "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/fact_value"}
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "model_id"],
+      "properties": {
+        "id": {"allOf": [{"$ref": "vocabulary.schema.json#/$defs/id"}, {"not": {"enum": ["vlm", "system"]}}]},
+        "type": {"enum": ["manual", "guide", "video"]},
+        "model_id": {
+          "description": "The model the resource was written for (FR-21). A related model's resource is supporting evidence only (report 5.3.5).",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {"type": "string"},
+        "url": {"type": "string", "pattern": "^https?://"},
+        "file": {"description": "Path in the resource store.", "type": "string", "minLength": 1}
+      },
+      "anyOf": [{"required": ["url"]}, {"required": ["file"]}]
+    },
+    "fact": {
+      "description": "The state of one part, or of the session (report 5.2.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "initial", "known", "source"],
+      "properties": {
+        "id": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "kind": {"$ref": "vocabulary.schema.json#/$defs/fact_kind"},
+        "name": {"description": "Plain-language name, such as \"screw 3\".", "type": "string"},
+        "initial": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+        "known": {
+          "description": "Observed or assumed at session start. An assumed value starts at the dangerous end (report 5.2.1, invariant 16).",
+          "enum": ["observed", "assumed"]
+        },
+        "inside": {
+          "description": "The part is inside the device. Steps on inside parts get `battery connector unplugged` as a hard precondition (report 5.3.2).",
+          "type": "boolean"
+        },
+        "hazard_role": {
+          "description": "Required on every connector fact: `battery_connector` marks the battery's connector, `none` any other connector. The standard battery hazard rule and the `battery connector unplugged` preconditions on inside steps (report 5.3.2, invariant 3) hang on this marker, not on a detector class, so they hold however INC-04 is settled.",
+          "enum": ["battery_connector", "none"]
+        },
+        "part_class": {
+          "description": "The part's class in contracts/classes.yaml (C9), when it has one: a detection hint only. Code never identifies a fact by it; `battery_connector` is a provisional class (INC-04), and `hazard_role` marks the battery connector.",
+          "$ref": "vocabulary.schema.json#/$defs/class_name"
+        },
+        "fastener": {
+          "description": "The fastener group of a fastener fact.",
+          "$ref": "vocabulary.schema.json#/$defs/id"
+        },
+        "source": {"$ref": "#/$defs/source_ref"}
+      },
+      "allOf": [
+        {"$ref": "vocabulary.schema.json#/$defs/value_for_kind"},
+        {
+          "if": {"properties": {"kind": {"const": "fastener"}}, "required": ["kind"]},
+          "then": {"required": ["fastener", "inside"]},
+          "else": {"not": {"required": ["fastener"]}},
+          "description": "A fastener fact names its fastener group; no other fact does."
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["pending_fixes", "replacement"]}}, "required": ["kind"]},
+          "then": {
+            "not": {
+              "anyOf": [{"required": ["inside"]}, {"required": ["part_class"]}, {"required": ["fastener"]}]
+            }
+          },
+          "else": {"required": ["inside"]},
+          "description": "The two session facts (report 5.2.1) describe no part; every other fact says whether its part is inside the device."
+        },
+        {
+          "description": "Every connector says whether it is the battery's; no other fact carries the marker. The battery connector starts assumed plugged, the dangerous value (invariant 16).",
+          "if": {"properties": {"kind": {"const": "connector"}}, "required": ["kind"]},
+          "then": {
+            "required": ["hazard_role"],
+            "if": {"properties": {"hazard_role": {"const": "battery_connector"}}},
+            "then": {
+              "properties": {
+                "initial": {"const": "plugged"},
+                "known": {"const": "assumed"},
+                "inside": {"const": true}
+              }
+            }
+          },
+          "else": {"not": {"required": ["hazard_role"]}}
+        }
+      ]
+    },
+    "fastener_group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "count", "head", "bit", "hidden", "captive", "source"],
+      "properties": {
+        "id": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "count": {"type": "integer", "minimum": 1},
+        "length_mm": {"type": "number", "exclusiveMinimum": 0},
+        "head": {"enum": ["phillips", "torx", "pentalobe", "tri_wing", "slotted", "hex", "other"]},
+        "bit": {
+          "description": "Screwdriver bit, as W3 names it, such as PH0 or T5.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hidden": {"description": "Under a foot or a label.", "type": "boolean"},
+        "captive": {"description": "Stays in its hole when loosened.", "type": "boolean"},
+        "source": {"$ref": "#/$defs/source_ref"}
+      }
+    },
+    "engagement_cue": {
+      "description": "Hand or tool inside a target region that shows a step has started (report 5.2.2, Table 5.5). `tool` matches any tool, so an unknown tool matches it (Algorithm 3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objects", "region"],
+      "properties": {
+        "objects": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["hand", "tool"]}},
+        "region": {"$ref": "vocabulary.schema.json#/$defs/region"}
+      }
+    },
+    "step": {
+      "description": "One action (report 5.2.2, Tables 4.10 and 5.5).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "text", "type", "target", "pre", "eff", "tool", "motion", "motion_spec", "hazard",
+        "completion_cue", "engagement_cue", "reversal", "expected_s", "group", "phase", "widgets", "source"
+      ],
+      "properties": {
+        "id": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "text": {"description": "Plain-language instruction.", "type": "string", "minLength": 1},
+        "type": {"$ref": "vocabulary.schema.json#/$defs/action_type"},
+        "target": {"description": "The fact the step acts on.", "$ref": "vocabulary.schema.json#/$defs/id"},
+        "pre": {"description": "Hard preconditions pre(a).", "$ref": "#/$defs/condition"},
+        "eff": {
+          "description": "Effects eff(a): final values only (report 5.2.2).",
+          "$ref": "#/$defs/assignment"
+        },
+        "tool": {
+          "description": "Tool name from the asset manifest (C8), or null for a hand or a tap.",
+          "oneOf": [{"$ref": "vocabulary.schema.json#/$defs/id"}, {"type": "null"}]
+        },
+        "motion": {"description": "Free-text movement, as Table 5.5 has it.", "type": "string"},
+        "motion_spec": {
+          "description": "The structured motion field: movements in order, drawn by W2 with no model call.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/motion"}
+        },
+        "hazard": {
+          "description": "Hazard note shown as W5 while the step is under way, or null.",
+          "oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]
+        },
+        "completion_cue": {
+          "description": "What the device looks like once the step is done (W2).",
+          "type": "string"
+        },
+        "engagement_cue": {
+          "description": "The cue that shows the step has started, or null for a step with none. Written as if/then so an error inside the cue is reported at its own place (R4).",
+          "if": {"type": "object"},
+          "then": {"$ref": "#/$defs/engagement_cue"},
+          "else": {"type": "null"}
+        },
+        "reversal": {
+          "description": "The step that undoes this one, or null when there is none (confirm replacement).",
+          "oneOf": [{"$ref": "vocabulary.schema.json#/$defs/id"}, {"type": "null"}]
+        },
+        "expected_s": {
+          "description": "Expected duration in seconds, for the stall timer.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "group": {"type": "integer", "minimum": 1},
+        "phase": {"$ref": "vocabulary.schema.json#/$defs/phase"},
+        "widgets": {
+          "description": "Default widgets of the action type (Table 5.4), added by the system.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"$ref": "vocabulary.schema.json#/$defs/widget_class"}
+        },
+        "source": {"$ref": "#/$defs/source_ref"}
+      },
+      "allOf": [
+        {
+          "description": "Steps started by a tap have no engagement cue and no tool (Table 5.4).",
+          "if": {"properties": {"type": {"enum": ["power_off", "power_on", "confirm_replacement"]}}},
+          "then": {"properties": {"engagement_cue": {"type": "null"}, "tool": {"type": "null"}}}
+        },
+        {
+          "description": "Fastener steps need a screwdriver (Table 5.4), so W3 always has a tool to show.",
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["remove_fastener", "refit_fastener", "loosen_captive_fastener", "tighten_fastener"]
+              }
+            }
+          },
+          "then": {"properties": {"tool": {"$ref": "vocabulary.schema.json#/$defs/id"}}}
+        },
+        {
+          "description": "Every step has a reversal except confirm replacement, which has none (Table 5.4).",
+          "if": {"properties": {"type": {"not": {"const": "confirm_replacement"}}}},
+          "then": {"properties": {"reversal": {"$ref": "vocabulary.schema.json#/$defs/id"}}},
+          "else": {"properties": {"reversal": {"type": "null"}}}
+        }
+      ]
+    },
+    "hazard_rule": {
+      "description": "A condition on facts under which the device is dangerous to work on (report 5.2.4, 5.9.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "when", "part", "text", "reassembly_exception", "source"],
+      "properties": {
+        "id": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "when": {"$ref": "#/$defs/condition"},
+        "part": {
+          "description": "The fact the rule is about, highlighted by W1 with the W5.",
+          "$ref": "vocabulary.schema.json#/$defs/id"
+        },
+        "text": {"description": "The W5 banner text.", "type": "string", "minLength": 1},
+        "reassembly_exception": {
+          "description": "The reassembly step after which the rule shows a W4 reminder instead, under the three conditions of report 5.9.1; null if none.",
+          "oneOf": [{"$ref": "vocabulary.schema.json#/$defs/id"}, {"type": "null"}]
+        },
+        "source": {"$ref": "#/$defs/source_ref"}
+      }
+    },
+    "layout_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fact", "face", "source"],
+      "properties": {
+        "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "face": {"$ref": "vocabulary.schema.json#/$defs/face"},
+        "x": {
+          "description": "0 at the left edge, 1 at the right edge.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "description": "0 at the front edge, 1 at the back (hinge) edge.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "relative_to": {
+          "description": "The part this one lies under, such as a screw under a foot; it takes that part's measured position.",
+          "$ref": "vocabulary.schema.json#/$defs/id"
+        },
+        "source": {"$ref": "#/$defs/source_ref"}
+      },
+      "oneOf": [
+        {"required": ["x", "y"], "not": {"required": ["relative_to"]}},
+        {"required": ["relative_to"], "not": {"anyOf": [{"required": ["x"]}, {"required": ["y"]}]}}
+      ]
+    }
+  }
+}

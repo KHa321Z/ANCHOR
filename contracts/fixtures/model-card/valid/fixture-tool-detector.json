@@ -1,0 +1,45 @@
+{
+  "schema_version": "0.1.0",
+  "name": "fixture_tool_detector",
+  "version": "0.1.0",
+  "kind": "detector",
+  "detector": "tool",
+  "architecture": "yolo26n",
+  "input": {
+    "width": 640,
+    "height": 640,
+    "channels": 3,
+    "colour": "rgb",
+    "scale": 0.00392156862745098,
+    "letterbox": {"enabled": true, "pad_value": 114}
+  },
+  "classes": ["screwdriver", "plastic_pry_tool", "metal_pry_tool", "tweezers"],
+  "output": {
+    "format": "raw_boxes",
+    "box_format": "cxcywh",
+    "coordinates": "input_pixels",
+    "nms": {"iou": 0.7, "class_agnostic": false}
+  },
+  "export": {
+    "onnx": {
+      "file": "tool/fixture_tool_detector.onnx",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "opset": 17
+    }
+  },
+  "deploy_thresholds": {
+    "screwdriver": 0.32,
+    "plastic_pry_tool": 0.59,
+    "metal_pry_tool": 0.78,
+    "tweezers": 0.74
+  },
+  "provenance": {
+    "weights_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "data_manifest": "data-manifests/fixture-tools.json",
+    "data_manifest_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "code_revision": "f439128",
+    "seed": 42
+  },
+  "license": {"weights": "AGPL-3.0-only", "code": "AGPL-3.0-only", "data": ["fixture: see the dataset card"]},
+  "metrics": []
+}

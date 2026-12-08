@@ -1,0 +1,136 @@
+# C6 invalid cases. Paths start with the line number of valid/fixture-session.jsonl:
+# 0 header, 1 session_start, 3 step_done (tap), 5 hazard, 7 vlm_call, 8 warning,
+# 10 vlm_call (hazard_clear),
+# 9 warning_disputed, 13 session_end.
+
+- rule: The header says whether camera frames were stored (NFR-07, Table 4.10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /0/frames_recorded}]
+  expect: /0
+
+- rule: started_at carries its UTC offset (Table 4.10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /0/started_at, value: "2026-12-08T14:02:11"}]
+  expect: /0/started_at
+
+- rule: A session id is an opaque code, never a name (NFR-07)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /0/session_id, value: participant one}]
+  expect: /0/session_id
+
+- rule: The header names the configuration in use, by hash
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /0/config_hash}]
+  expect: /0
+
+- rule: Event types come from the fixed list (Table 4.10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /6/type, value: chat}]
+  expect: /6/type
+
+- rule: Time is seconds since the session started, never negative
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /4/t, value: -1}]
+  expect: /4/t
+
+- rule: A state entry says how its value is known; unknown is never a state value (invariant 10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /4/state/cover/known, value: unknown}]
+  expect: /4/state/cover/known
+
+- rule: A state confidence lies from 0 to 1 (report 5.9.3)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /4/state/cover/confidence, value: 88}]
+  expect: /4/state/cover/confidence
+
+- rule: A state value comes from the closed vocabulary (invariant 2)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /4/state/cover/value, value: off_ish}]
+  expect: /4/state/cover/value
+
+- rule: A vlm call event carries the model, prompt version and latency (Table 4.10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /7/vlm}]
+  expect: /7
+
+- rule: The model of a VLM call is logged
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /7/vlm/model}]
+  expect: /7/vlm
+
+- rule: A hazard event shows W5 (Figure 4.7)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /5/widget, value: W6}]
+  expect: /5/widget
+
+- rule: A hazard warning cannot be disputed; only W6 can be dismissed (invariant 14, FR-11)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /9/widget, value: W5}]
+  expect: /9/widget
+
+- rule: A step done event names the label the sequencer gave it
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /3/label}]
+  expect: /3
+
+- rule: A safety override has no confidence to log (report 5.9.3)
+  base: valid/fixture-session.jsonl
+  patch: [{op: add, path: /5/confidence, value: 0.4}]
+  expect: /5
+
+- rule: A session end says how it ended
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /13/outcome}]
+  expect: /13
+
+- rule: The state's sources are the C9 signals
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /3/state/power/sources/0, value: button}]
+  expect: /3/state/power/sources/0
+
+- rule: The prompt version of a VLM call is logged (Table 4.10, report 6.7.3)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /10/vlm/prompt_version}]
+  expect: /10/vlm
+
+- rule: The latency of a VLM call is logged (Table 4.10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /10/vlm/latency_ms}]
+  expect: /10/vlm
+
+- rule: The provider called is logged, so a provider swap shows in the log (NFR-06)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /10/vlm/provider}]
+  expect: /10/vlm
+
+- rule: An answered hazard-clear call logs its result per value (report 5.8.1)
+  base: valid/fixture-session.jsonl
+  patch: [{op: remove, path: /10/vlm/results}]
+  expect: /10/vlm
+
+- rule: A VLM result is confirmed, rejected or inconclusive
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /10/vlm/results/0/result, value: probably}]
+  expect: /10/vlm/results/0/result
+
+- rule: The log never holds the API key or other extra fields (AGENTS.md Section 10)
+  base: valid/fixture-session.jsonl
+  patch: [{op: add, path: /10/vlm/api_key, value: not-a-key}]
+  expect: /10/vlm
+
+# Only a tap sets loosened (D20, INC-02). valid/captive-screws.jsonl: 2 step_done after the tap.
+
+- rule: A detector reading never logs loosened; only a tap does (D20)
+  base: valid/captive-screws.jsonl
+  patch: [{op: replace, path: /2/state/cover_screw_1/sources, value: [detector]}]
+  expect: /2/state/cover_screw_1/sources
+
+- rule: A loosened value names its tap source
+  base: valid/captive-screws.jsonl
+  patch: [{op: remove, path: /2/state/cover_screw_1/sources}]
+  expect: /2/state/cover_screw_1
+
+- rule: A VLM result never confirms loosened (D20)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /10/vlm/results/0/value, value: loosened}]
+  expect: /10/vlm/results/0/value

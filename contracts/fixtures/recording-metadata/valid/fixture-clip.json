@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1.0",
+  "clip_id": "fixture-clip-001",
+  "recorded_at": "2026-12-08T09:30:00+05:00",
+  "recorder": {"app": "stray_scanner", "version": "fixture", "converted_by": "pyref stray converter, fixture"},
+  "device": "iPhone 13 Pro Max, iOS 17",
+  "operator": "op1",
+  "consent": {"frames_stored": true, "form": "consent/fixture"},
+  "laptop": {"model_id": "FIXTURE-1000", "study_id": "L1"},
+  "set": "A",
+  "task": "replace_storage",
+  "graph_id": "fixture-1000-replace_storage-v1",
+  "mat": "mat-a2-v1",
+  "rgb": {"width": 1920, "height": 1440, "fps": 30},
+  "depth": {"width": 256, "height": 192, "unit": "mm"},
+  "frames": 5400,
+  "occluder": {"resolution": "depth", "source": "height above the face plane"},
+  "notes": "Fixture only; not a real clip."
+}

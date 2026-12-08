@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/recording-metadata.schema.json",
+  "title": "C4 Recording metadata",
+  "description": "metadata.json of a clip folder (contracts/recording.md). Contract version 0.1.0.",
+  "x-contract": "C4",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "clip_id", "recorded_at", "recorder", "device", "operator", "consent", "rgb", "depth",
+    "frames"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "The version of C4 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "clip_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "recorded_at": {"$ref": "vocabulary.schema.json#/$defs/timestamp"},
+    "recorder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app", "version"],
+      "properties": {
+        "app": {"enum": ["stray_scanner", "anchor"]},
+        "version": {"type": "string", "minLength": 1},
+        "converted_by": {
+          "description": "Converter and its code revision, for a Stray Scanner clip (REF-01).",
+          "type": "string"
+        }
+      }
+    },
+    "device": {
+      "description": "Phone model and iOS version, such as \"iPhone 13 Pro Max, iOS 17.6\".",
+      "type": "string",
+      "minLength": 1
+    },
+    "operator": {
+      "description": "A pseudonym, never a name (report 6.7.5).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$"
+    },
+    "consent": {
+      "description": "Frames are stored only with consent (NFR-07).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frames_stored"],
+      "properties": {
+        "frames_stored": {"const": true},
+        "form": {
+          "description": "Reference to the signed consent form in the team's private storage.",
+          "type": "string"
+        }
+      }
+    },
+    "laptop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id"],
+      "properties": {
+        "model_id": {"description": "Exact model number (report 5.3.1).", "type": "string", "minLength": 1},
+        "study_id": {
+          "description": "The laptop's place in the study, such as L1, or U for the unseen laptop (D13).",
+          "type": "string",
+          "pattern": "^(L[1-3]|U)$"
+        }
+      }
+    },
+    "set": {"description": "Recording set of the protocol (DATA-01).", "type": "string", "pattern": "^[A-E]$"},
+    "task": {"$ref": "vocabulary.schema.json#/$defs/task"},
+    "graph_id": {"description": "Graph the take followed, if any (C1).", "type": "string"},
+    "mat": {"description": "Marker map of the mat in view (AS-01), by name and version.", "type": "string"},
+    "rgb": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "fps": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "depth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "unit"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "unit": {"const": "mm"}
+      }
+    },
+    "frames": {"description": "Number of frames in frames.csv.", "type": "integer", "minimum": 1},
+    "occluder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resolution", "source"],
+      "properties": {
+        "resolution": {"enum": ["rgb", "depth"]},
+        "source": {
+          "description": "How the masks were made; named by the ADR of REF-04.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "notes": {"description": "Lighting, camera height, anything that went wrong (DATA-02).", "type": "string"}
+  }
+}

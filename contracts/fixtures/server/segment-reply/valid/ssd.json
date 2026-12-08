@@ -1,0 +1,6 @@
+{
+  "mask": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP6DwABBQECz6AuzQAAAABJRU5ErkJggg==",
+  "box": [14, 9, 217, 94],
+  "model": "mobile_sam",
+  "latency_ms": 184.5
+}

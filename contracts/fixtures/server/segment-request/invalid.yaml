@@ -1,0 +1,16 @@
+# C5 SegmentRequest invalid cases (report 5.10.3, 6.6.2).
+
+- rule: A box has four numbers, x1 y1 x2 y2
+  base: valid/ssd.json
+  patch: [{op: remove, path: /box/3}]
+  expect: /box
+
+- rule: Pixel coordinates are not negative
+  base: valid/ssd.json
+  patch: [{op: replace, path: /box/0, value: -4}]
+  expect: /box/0
+
+- rule: A request sends the crop
+  base: valid/ssd.json
+  patch: [{op: remove, path: /image}]
+  expect: ""

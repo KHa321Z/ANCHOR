@@ -1,0 +1,32 @@
+# C4 events invalid cases. Lines of valid/fixture-events.jsonl: 0 state, 1 step_visible,
+# 2 wrong_action_start, 3 hazard_start, 6 note.
+
+- rule: A scripted state names the fact and its value
+  base: valid/fixture-events.jsonl
+  patch: [{op: remove, path: /0/value}]
+  expect: /0
+
+- rule: A staged wrong action names its kind of mistake, for NFR-10 and Table 5.8
+  base: valid/fixture-events.jsonl
+  patch: [{op: remove, path: /2/mistake}]
+  expect: /2
+
+- rule: Kinds of mistake come from report Table 5.8
+  base: valid/fixture-events.jsonl
+  patch: [{op: replace, path: /2/mistake, value: slip}]
+  expect: /2/mistake
+
+- rule: A hazard moment names its rule, for NFR-01
+  base: valid/fixture-events.jsonl
+  patch: [{op: remove, path: /3/rule}]
+  expect: /3
+
+- rule: Event types come from the closed list
+  base: valid/fixture-events.jsonl
+  patch: [{op: replace, path: /1/type, value: step_done}]
+  expect: /1/type
+
+- rule: Every event says who set it
+  base: valid/fixture-events.jsonl
+  patch: [{op: remove, path: /6/by}]
+  expect: /6

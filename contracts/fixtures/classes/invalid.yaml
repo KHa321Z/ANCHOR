@@ -1,0 +1,73 @@
+# C9 invalid cases, each a change to contracts/classes.yaml.
+# detectors.screw.classes: 0 screw, 1 screw_hole. detectors.part.classes: 1 battery_connector.
+# signals: 0 change, 1 contact, 2 depth, 3 tray, 4 detector, 5 crop, 6 vlm, 7 tap.
+
+- rule: No state classifier; the only detectors are screw, part and tool (D15, D16)
+  base: ../../classes.yaml
+  patch:
+    - op: add
+      path: /detectors/screw_state
+      value:
+        use: Three-way crop classifier on each slot, as report 5.4.2 has it.
+        classes: [{name: screw_head, definition: A screw head seen in a slot crop, role: landmark}]
+  expect: /detectors
+
+- rule: Covered is low visibility, not a screw state (D20, INC-02)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_covered}]
+  expect: /detectors/screw/classes/0/name
+
+- rule: Loosened is set by tap only; no class reads it (D20)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_loosened}]
+  expect: /detectors/screw/classes/0/name
+
+- rule: A provisional class is marked true or not at all (INC-04)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/1/provisional, value: false}]
+  expect: /detectors/part/classes/1/provisional
+
+- rule: A class is a thing, never a state of one (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_present}]
+  expect: /detectors/screw/classes/0/name
+
+- rule: Every class has one definition (report 7.1.2)
+  base: ../../classes.yaml
+  patch: [{op: remove, path: /detectors/tool/classes/0/definition}]
+  expect: /detectors/tool/classes/0
+
+- rule: Signals come from the closed list of D15 and D20
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /signals/0/name, value: classifier}]
+  expect: /signals/0/name
+
+- rule: A signal reads fact kinds from the closed list (Table 5.3)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /signals/0/kinds/0, value: screw}]
+  expect: /signals/0/kinds/0
+
+- rule: Class names are unique across the detectors
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/0/name, value: screw}]
+  expect: "#class_names_unique"
+
+- rule: Signal names are unique
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /signals/5/name, value: detector}]
+  expect: "#signal_names_unique"
+
+- rule: A class name ends in no fact value, such as out (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/1/name, value: ssd_out}]
+  expect: /detectors/part/classes/1/name
+
+- rule: A class name ends in no fact value, such as peeled (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/1/name, value: foot_peeled}]
+  expect: /detectors/part/classes/1/name
+
+- rule: Occluded is low visibility, not a class (D20, invariant 15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_occluded}]
+  expect: /detectors/screw/classes/0/name

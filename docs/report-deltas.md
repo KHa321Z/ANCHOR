@@ -277,3 +277,24 @@ The first entries of this file and the re-check above record these already. They
 - **Plan:** D12: open, with enrolment as the working path.
 - **Answer:** Open, decided by `ML-07`, `ML-10` and `ML-11` (D12).
 - **Final report:** 3.5 and Chapter 10 agree with the outcome.
+
+### Corrections, 2026-12-08
+
+#### INC-28: The names of τ and θ in the configuration (replaces INC-14's naming, and corrects INC-10's)
+
+- **Report:** Equation 5.1, Table 5.10, 6.6.1 step 2 and Table 6.3 name the per-class widget thresholds τ_c (τ_W5, τ_W6, τ for W1 to W4). 5.6.3, Algorithm 3 and Table 6.3 name the share of a step's effects that must be seen θ.
+- **Plan:** The first draft of `BOOT-03` (#10) swapped them. It stored the class thresholds as `theta` and the matching share as `tau`. INC-10 quotes `theta.W5` and INC-14 quotes "θ 1.0" from that draft.
+- **Answer:** Fixed in `BOOT-03` (#10), review round 1 (R1).
+  - `config/anchor.default.json` stores the class thresholds as `tau.W1` to `tau.W6` and the matching share as `theta`.
+  - Read INC-10's `theta.W5` as `tau.W5`. INC-14's placeholder "θ 1.0" is the key `theta`, value 1.0 (exact matching).
+  - The values are unchanged, and both entries otherwise stand.
+- **Final report:** No change. The report's own names are the ones used.
+
+## Contracts v0 (BOOT-03), 2026-12-08
+
+- The contracts add to the report's data formats.
+  - **C2 readings.** Each fact reading names its source. A screw slot's reading is as D20 has it (INC-02): present and absent evidence, the hidden share, and the source `detector` or `crop`, with either route allowed while INC-01 is open. Taps and VLM answers are lines of their own.
+  - **C6 session log.** The header gains the graph's origin, the configuration hash, the app version and a replay marker. The log gains the event types `step_shown` and `session_end`, and each in-session VLM call records provider, model, prompt version, latency, outcome, results and token use (report Table 4.10, INC-06).
+  - **C3 configuration.** `core.unknown_frame` and `core.step_note_dims_others` cover two points the report leaves open (INC-10, INC-11). `ml.deploy_thresholds` holds report 7.1.3's per-class values.
+  - **C9 class sheet.** `battery_connector` is a provisional part class (INC-04).
+  - See the `ADR-BOOT-03-*` records.

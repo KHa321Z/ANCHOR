@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/recording-events.schema.json",
+  "title": "C4 Recording events",
+  "description": "One line of events.jsonl in a clip folder (contracts/recording.md): ground truth for the evaluation. state sets a scripted fact value from time t; step_visible marks a completed step first clearly visible (NFR-02, NFR-03); wrong_action_start marks the start of a staged wrong action (NFR-10); hazard_start and hazard_end bound a staged hazard moment (NFR-01); marker is the recorder's event button, not yet labelled; note is free text. Contract version 0.1.0.",
+  "x-contract": "C4",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["t", "type", "by"],
+  "properties": {
+    "t": {"description": "Seconds on the clip's clock (frames.csv).", "type": "number", "minimum": 0},
+    "type": {
+      "enum": ["state", "step_visible", "wrong_action_start", "hazard_start", "hazard_end", "marker", "note"]
+    },
+    "by": {
+      "description": "Who set the event: an annotator's pseudonym, or the recorder's button.",
+      "type": "string",
+      "pattern": "^(button|[A-Za-z0-9_-]{1,32})$"
+    },
+    "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+    "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+    "step": {"$ref": "vocabulary.schema.json#/$defs/id"},
+    "mistake": {"$ref": "vocabulary.schema.json#/$defs/mistake_kind"},
+    "rule": {"description": "Hazard rule id (C1).", "$ref": "vocabulary.schema.json#/$defs/id"},
+    "text": {"type": "string"}
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "state"}}}, "then": {"required": ["fact", "value"]}},
+    {"if": {"properties": {"type": {"const": "step_visible"}}}, "then": {"required": ["step"]}},
+    {
+      "if": {"properties": {"type": {"const": "wrong_action_start"}}},
+      "then": {"required": ["step", "mistake"]}
+    },
+    {"if": {"properties": {"type": {"enum": ["hazard_start", "hazard_end"]}}}, "then": {"required": ["rule"]}},
+    {"if": {"properties": {"type": {"const": "note"}}}, "then": {"required": ["text"]}}
+  ]
+}

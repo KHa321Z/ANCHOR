@@ -1,0 +1,298 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/model-card.schema.json",
+  "title": "Model card",
+  "description": "C7. Written by the export command (ML-12) beside every exported model, and read by pyref and the app so that a model file can be swapped by configuration alone (invariant 12, NFR-06): input size, classes, output decoding, export settings, per-class deployment thresholds (report 7.1.3) and provenance. Weights stay out of git; the card names them by hash.",
+  "x-contract": "C7",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "name", "version", "kind", "detector", "architecture", "input", "classes", "output",
+    "export", "deploy_thresholds", "provenance", "license", "metrics"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "The version of C7 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "name": {
+      "description": "The name C3 `models.*` uses to select this model.",
+      "$ref": "vocabulary.schema.json#/$defs/id"
+    },
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "kind": {
+      "description": "detector: boxes with classes; pose: boxes with keypoints, such as a tool tip; segmenter: a mask for a box; embedder: a vector per crop (the crop-change check).",
+      "enum": ["detector", "pose", "segmenter", "embedder"]
+    },
+    "detector": {
+      "description": "Which C9 detector's classes it reads, or null for a model without classes.",
+      "enum": ["screw", "part", "tool", null]
+    },
+    "architecture": {"description": "Such as yolo26n (report 7.1.3).", "type": "string", "minLength": 1},
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "channels", "colour", "scale", "letterbox"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "channels": {"const": 3},
+        "colour": {"enum": ["rgb", "bgr"]},
+        "scale": {
+          "description": "Pixel values are multiplied by this first, such as 1/255.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "mean": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+        "std": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {"type": "number", "exclusiveMinimum": 0}
+        },
+        "letterbox": {
+          "description": "Resize keeping the aspect ratio and pad to the input size. Box coordinates are undone through it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "pad_value": {"type": "integer", "minimum": 0, "maximum": 255}
+          },
+          "if": {"properties": {"enabled": {"const": true}}},
+          "then": {"required": ["pad_value"]}
+        }
+      },
+      "dependentRequired": {"mean": ["std"], "std": ["mean"]}
+    },
+    "classes": {
+      "description": "C9 class names in the model's output index order. Empty for a model without classes.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "vocabulary.schema.json#/$defs/class_name"}
+    },
+    "output": {
+      "description": "How to decode the raw output (ML-12 Record: decode steps per model).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format"],
+      "properties": {
+        "format": {
+          "description": "end_to_end_boxes: N x 6 rows of x1 y1 x2 y2 score class, no NMS needed; raw_boxes: (4 + classes) x N, needs NMS; boxes_and_masks: boxes with mask coefficients plus prototype masks (YOLO-seg, D17); pose: boxes then keypoints; mask: one mask per box; embedding: one vector per crop.",
+          "enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks", "pose", "mask", "embedding"]
+        },
+        "box_format": {"enum": ["xyxy", "cxcywh"]},
+        "coordinates": {
+          "description": "Box units before the letterbox is undone.",
+          "enum": ["input_pixels", "normalised"]
+        },
+        "max_detections": {"type": "integer", "minimum": 1},
+        "nms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["iou", "class_agnostic"],
+          "properties": {
+            "iou": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+            "class_agnostic": {"type": "boolean"}
+          }
+        },
+        "keypoints": {
+          "description": "For pose: keypoint names in output order, such as tip and handle_end.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "embedding_size": {"type": "integer", "minimum": 1},
+        "distance": {
+          "description": "For an embedder: how two embeddings are compared.",
+          "enum": ["cosine", "euclidean"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks", "pose"]}}
+          },
+          "then": {"required": ["box_format", "coordinates"]}
+        },
+        {"if": {"properties": {"format": {"const": "raw_boxes"}}}, "then": {"required": ["nms"]}},
+        {"if": {"properties": {"format": {"const": "pose"}}}, "then": {"required": ["keypoints"]}},
+        {
+          "if": {"properties": {"format": {"const": "embedding"}}},
+          "then": {"required": ["embedding_size", "distance"]}
+        }
+      ]
+    },
+    "export": {
+      "description": "Exported files, relative to weights/. At least one of ONNX and Core ML.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "onnx": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "sha256", "opset"],
+          "properties": {
+            "file": {"type": "string", "pattern": "\\.onnx$"},
+            "sha256": {"$ref": "vocabulary.schema.json#/$defs/sha256"},
+            "opset": {"type": "integer", "minimum": 7},
+            "dynamic": {"type": "boolean"}
+          }
+        },
+        "coreml": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "sha256", "precision", "nms_in_model"],
+          "properties": {
+            "file": {"type": "string", "pattern": "\\.(mlpackage|mlmodel)$"},
+            "sha256": {
+              "description": "Of the zipped package.",
+              "$ref": "vocabulary.schema.json#/$defs/sha256"
+            },
+            "precision": {"enum": ["fp16", "fp32", "int8"]},
+            "nms_in_model": {"type": "boolean"},
+            "minimum_ios": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$"}
+          }
+        }
+      }
+    },
+    "deploy_thresholds": {
+      "description": "Per-class deployment thresholds this training run found: the confidence of highest F1 on the validation split, never the test split (report 7.1.3). One per class. This is the record; code reads the values in use from C3 `ml.deploy_thresholds`, which the export task updates from this card (invariant 7, ADR-BOOT-03-configuration).",
+      "type": "object",
+      "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+      "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+    },
+    "calibration": {
+      "description": "Temperature scaling of the scores (report 5.9.4), once fitted on bench recordings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "temperature", "fitted_on"],
+      "properties": {
+        "method": {"const": "temperature"},
+        "temperature": {"type": "number", "exclusiveMinimum": 0},
+        "fitted_on": {
+          "description": "Data manifest of the recordings used.",
+          "type": "string",
+          "pattern": "^data-manifests/"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weights_sha256", "data_manifest", "data_manifest_hash", "code_revision", "seed"],
+      "properties": {
+        "weights_sha256": {
+          "description": "Of the PyTorch weights the export started from.",
+          "$ref": "vocabulary.schema.json#/$defs/sha256"
+        },
+        "data_manifest": {"type": ["string", "null"], "pattern": "^data-manifests/"},
+        "data_manifest_hash": {"oneOf": [{"$ref": "vocabulary.schema.json#/$defs/sha256"}, {"type": "null"}]},
+        "code_revision": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"},
+        "seed": {"type": "integer"},
+        "config_hash": {"$ref": "vocabulary.schema.json#/$defs/sha256"},
+        "base_weights": {
+          "description": "Pretrained weights it started from, such as yolo26n.pt, or a source for third-party weights.",
+          "type": "string"
+        },
+        "held_out": {
+          "description": "What was kept out of training (AGENTS.md Section 10).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "laptops": {"type": "array", "items": {"type": "string", "pattern": "^(L[1-3]|U)$"}},
+            "days": {"type": "array", "items": {"type": "string", "format": "date"}},
+            "operators": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$"}}
+          }
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["weights", "code"],
+      "properties": {
+        "weights": {
+          "description": "SPDX identifier, such as AGPL-3.0-only.",
+          "type": "string",
+          "minLength": 1
+        },
+        "code": {"type": "string", "minLength": 1},
+        "data": {
+          "description": "Licences of the training datasets, from their dataset cards.",
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    },
+    "metrics": {
+      "description": "Each number comes from a committed result file (AGENTS.md Section 11).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "split", "value", "results"],
+        "properties": {
+          "name": {
+            "description": "Such as AP50, or AP50 for one class as AP50/screw.",
+            "type": "string",
+            "minLength": 1
+          },
+          "split": {"enum": ["train", "tune", "test"]},
+          "value": {"type": "number"},
+          "interval": {
+            "description": "95% bootstrap interval (report 7.1.3).",
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {"type": "number"}
+          },
+          "results": {
+            "description": "The result file the number comes from.",
+            "type": "string",
+            "pattern": "^results/[A-Za-z0-9._/-]+$"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"enum": ["detector", "pose"]}}},
+      "then": {"properties": {"detector": {"enum": ["screw", "part", "tool"]}, "classes": {"minItems": 1}}}
+    },
+    {
+      "if": {"properties": {"kind": {"enum": ["segmenter", "embedder"]}}},
+      "then": {
+        "properties": {
+          "detector": {"const": null},
+          "classes": {"maxItems": 0},
+          "deploy_thresholds": {"maxProperties": 0}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "detector"}}},
+      "then": {
+        "properties": {
+          "output": {"properties": {"format": {"enum": ["end_to_end_boxes", "raw_boxes", "boxes_and_masks"]}}}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "pose"}}},
+      "then": {"properties": {"output": {"properties": {"format": {"const": "pose"}}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "segmenter"}}},
+      "then": {"properties": {"output": {"properties": {"format": {"const": "mask"}}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "embedder"}}},
+      "then": {"properties": {"output": {"properties": {"format": {"const": "embedding"}}}}}
+    }
+  ]
+}

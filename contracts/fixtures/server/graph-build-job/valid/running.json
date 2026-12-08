@@ -1,0 +1,9 @@
+{
+  "job_id": "job-0004",
+  "model_id": "FIXTURE-1000",
+  "task": "replace_memory",
+  "status": "running",
+  "stage": "correcting",
+  "attempts": 2,
+  "errors": ["step remove_ram: precondition battery_connector=unplugged missing"]
+}
