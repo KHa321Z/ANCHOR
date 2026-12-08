@@ -77,20 +77,37 @@ def pull(number, title, head, merged=True):
     }
 
 
+def label_items(labels):
+    """Repository labels as the API gives them, from names or (name, description)."""
+    items = []
+    for label in labels:
+        name, description = (label, "") if isinstance(label, str) else label
+        items.append({"name": name, "description": description})
+    return items
+
+
 def state_of(issues=(), pulls=(), labels=()):
-    return sync.RepoState.from_api(
-        list(issues), list(pulls), [{"name": n} for n in labels]
+    return sync.RepoState.from_api(list(issues), list(pulls), label_items(labels))
+
+
+def snapshot(fake):
+    """What a run leaves on GitHub, independent of issue numbers."""
+    issues = sorted(
+        (i["title"], i["body"], i["state"], sorted(x["name"] for x in i["labels"]))
+        for i in fake.issues.values()
     )
+    return issues, sorted(label["name"] for label in fake.labels)
 
 
 class FakeGh:
     """Answers the `gh api` calls the script makes, from an in-memory repository."""
 
-    def __init__(self, issues=(), pulls=(), labels=()):
+    def __init__(self, issues=(), pulls=(), labels=(), fail_at=None):
         self.issues: dict[int, dict] = {item["number"]: dict(item) for item in issues}
         self.pulls = list(pulls)
-        self.labels = [{"name": name} for name in labels]
+        self.labels = label_items(labels)
         self.calls: list[list[str]] = []
+        self.fail_at = fail_at  # The write (1-based) that fails, as GitHub might.
         self.next_number = (
             max([0, *self.issues, *(p["number"] for p in self.pulls)]) + 1
         )
@@ -113,11 +130,15 @@ class FakeGh:
                 "labels": self.labels,
             }
             return json.dumps([items[path]])
+        if self.fail_at is not None and len(self.writes) == self.fail_at:
+            raise sync.GhError("gh api: HTTP 502: Server Error")
         method = args[args.index("-X") + 1]
         path = args[args.index("-X") + 2].removeprefix("repos/o/r/")
         payload = json.loads(stdin) if stdin else {}
         if method == "POST" and path == "labels":
-            self.labels.append({"name": payload["name"]})
+            self.labels.append(
+                {"name": payload["name"], "description": payload["description"]}
+            )
             return "{}"
         if method == "POST" and path == "issues":
             number = self.next_number
@@ -379,8 +400,8 @@ def test_mixed_fixture_diff():
         "ready", "blocked", "needs-human-check", "gate-passed",
     ]  # fmt: skip
 
-    # AA-01 (#1, closed): new title, block put above the hand-written text,
-    # wave and who added, ready removed, the human's "bug" label kept.
+    # AA-01 (#1, closed, same task): new title and block, the hand-written text
+    # kept, wave and who added, ready removed, the human's "bug" label kept.
     edit = next(a for a in by_kind["edit-issue"] if a.task_id == "AA-01")
     assert edit.number == 1 and edit.title == "AA-01: Start the lane"
     assert edit.body.startswith("<!-- sync_issues:begin AA-01 -->")
@@ -391,16 +412,32 @@ def test_mixed_fixture_diff():
     assert remove.labels == ("ready",)
     assert result.final_labels["AA-01"] == {"lane:AA", "wave:1", "who:Pair", "bug"}
 
-    # AA-02 has two issues: reported, and neither is touched.
-    assert any("AA-02 has 2 issues (#2, #3)" in p for p in result.problems)
-    assert not [a for a in result.actions if a.task_id == "AA-02"]
+    # R4: #3 is titled AA-02 but has no marker. It is not AA-02's issue: no
+    # duplicate, and #2 is updated as usual.
+    assert not [p for p in result.problems if "AA-02" in p]
+    assert [a.kind for a in result.actions if a.task_id == "AA-02"] == [
+        "edit-issue",
+        "add-labels",
+        "remove-labels",
+    ]
+    assert all(a.number == 2 for a in result.actions if a.task_id == "AA-02")
 
-    # ZZ-01 left the plan: a warning, no action. #5 is a pull request; #6 is no task.
-    assert any("#4 names ZZ-01" in w for w in result.warnings)
-    assert not [a for a in result.actions if a.number in (4, 5, 6)]
+    # R1: ZZ-01 left the plan. Its open issue loses ready and fails the run;
+    # it is not closed or edited.
+    assert [(a.kind, a.labels) for a in result.actions if a.number == 4] == [
+        ("remove-labels", ("ready",))
+    ]
+    assert any("#4" in p and "ZZ-01" in p for p in result.problems)
+
+    # BB-02 has two marked issues: reported, and neither is touched.
+    assert any("BB-02 has 2 issues (#11, #12)" in p for p in result.problems)
+    assert not [a for a in result.actions if a.task_id == "BB-02"]
+
+    # #5 is a pull request; #6 is no task; #3 is not a task issue.
+    assert not [a for a in result.actions if a.number in (3, 5, 6)]
 
     # AA-03 is merged (PR #5) and has no issue: created, not ready, flagged for closing.
-    assert [a.task_id for a in by_kind["create-issue"]] == ["AA-03", "BB-01", "BB-02"]
+    assert [a.task_id for a in by_kind["create-issue"]] == ["AA-03", "BB-01"]
     assert ("AA-03", 5) in result.merged_open
     # BB-01 follows gate AA-03, which has no issue yet, so no gate-passed: not ready.
     assert result.ready == ["AA-02"]
@@ -409,9 +446,7 @@ def test_mixed_fixture_diff():
 def test_edit_keeps_text_outside_the_block():
     plan = small_plan()
     raw = mixed_raw()
-    raw["issues"] = [
-        i for i in raw["issues"] if i["number"] in (1, 2)
-    ]  # Drop the duplicate.
+    raw["issues"] = [i for i in raw["issues"] if i["number"] in (1, 2)]
     state = sync.RepoState.from_api(raw["issues"], raw["pulls"], raw["labels"])
     result = sync.plan_sync(plan, state)
     mine = [a for a in result.actions if a.task_id == "AA-02"]
@@ -579,4 +614,168 @@ def test_duplicates_make_the_run_fail(capsys):
         ["--plan", str(FIXTURES / "plan_small.md"), "--repo", "o/r"], run=fake
     )
     assert code == 1
-    assert "AA-02 has 2 issues" in capsys.readouterr().out
+    assert "BB-02 has 2 issues" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------
+# Review round 1
+
+
+def test_open_orphan_loses_ready_and_fails_check():
+    # R1: a task that left PLAN.md must not keep inviting work.
+    plan_path = str(FIXTURES / "plan_small.md")
+    orphan = issue(
+        9,
+        "ZZ-01: gone",
+        labels=["lane:ZZ", "ready", "bug"],
+        body="<!-- sync_issues:begin ZZ-01 -->\nold\n<!-- sync_issues:end -->",
+    )
+    fake = FakeGh(issues=[orphan])
+    args = ["--plan", plan_path, "--repo", "o/r", "--delay", "0"]
+    assert sync.main([*args, "--apply"], run=fake) == 1
+    after = fake.issues[9]
+    assert [label["name"] for label in after["labels"]] == ["lane:ZZ", "bug"]
+    assert after["state"] == "open" and after["title"] == "ZZ-01: gone"
+    assert after["body"] == orphan["body"]
+    assert sync.main([*args, "--check"], run=fake) == 1  # Until a human closes it.
+    fake.issues[9]["state"] = "closed"
+    assert sync.main([*args, "--check"], run=fake) == 0
+
+
+def test_closed_orphan_loses_ready_without_a_problem():
+    plan = small_plan()
+    body = "<!-- sync_issues:begin ZZ-01 -->\nold\n<!-- sync_issues:end -->"
+    closed = issue(9, "ZZ-01: gone", "closed", labels=["ready"], body=body)
+    result = sync.plan_sync(plan, state_of([closed]))
+    assert [(a.kind, a.labels) for a in result.actions if a.number == 9] == [
+        ("remove-labels", ("ready",))
+    ]
+    assert result.problems == []
+
+
+def test_reused_id_on_a_closed_issue_is_reported_not_rewritten():
+    # R2: the closed issue records another task under the same ID.
+    plan = small_plan()
+    old = sync.Task(**{**plan.tasks["AA-01"].__dict__, "task": "An older task"})
+    closed = issue(
+        1, "AA-01: An older task", "closed", body=sync.issue_block(old, plan)
+    )
+    old_pull = pull(9, "AA-01: the older task", "task/AA-01-older")
+    result = sync.plan_sync(plan, state_of([closed], pulls=[old_pull]))
+    assert not [a for a in result.actions if a.task_id == "AA-01"]
+    assert any("#1" in p and "AA-01" in p for p in result.problems)
+    # The new AA-01 is not done, so AA-02 is not ready.
+    assert "AA-02" not in result.ready
+
+
+def test_changed_task_text_on_an_open_issue_is_a_plain_update():
+    plan = small_plan()
+    old = sync.Task(**{**plan.tasks["AA-01"].__dict__, "task": "Old wording"})
+    open_issue = issue(1, "AA-01: Old wording", body=sync.issue_block(old, plan))
+    result = sync.plan_sync(plan, state_of([open_issue]))
+    edit = next(a for a in result.actions if a.kind == "edit-issue")
+    assert edit.title == "AA-01: Start the lane" and "Start the lane" in edit.body
+    assert result.problems == []
+
+
+def _small_plan_with_a_gate_cycle():
+    text = (FIXTURES / "plan_small.md").read_text(encoding="utf-8")
+    old = "| BB-01, AA-01 | 1 | Works | - |"
+    assert old in text
+    return text.replace(old, "| BB-01, AA-01 | 1 | Gate GX | - |")
+
+
+@pytest.mark.parametrize(("scope", "warned"), [("ancestors", True), ("after", False)])
+def test_gate_cycle_is_warned(scope, warned):
+    # R3: BB-02's Done-when is gate GX, but BB-02 waits for GX's gate task AA-03.
+    # Under "after", BB-02 does not wait for AA-03's gate-passed, so no cycle.
+    plan = sync.parse_plan(_small_plan_with_a_gate_cycle())
+    result = sync.plan_sync(plan, state_of(), scope)
+    cycle = [w for w in result.warnings if "GX" in w]
+    assert bool(cycle) is warned
+    if warned:
+        assert "AA-03" in cycle[0] and "BB-02" in cycle[0]
+    assert not [w for w in sync.plan_sync(small_plan(), state_of(), scope).warnings]
+
+
+@pytest.mark.parametrize("scope", sync.GATE_SCOPES)
+def test_real_plan_warns_about_the_g4_cycle(scope):
+    result = sync.plan_sync(real_plan(), state_of(), scope)
+    cycles = [w for w in result.warnings if "gate" in w.casefold()]
+    assert len(cycles) == 1
+    assert "G4" in cycles[0] and "INT-02" in cycles[0]
+    assert "EV-05" in cycles[0] and "ST-02" in cycles[0]
+
+
+def test_dry_run_prints_the_gate_cycle(tmp_path, capsys):
+    plan_file = tmp_path / "PLAN.md"
+    plan_file.write_text(_small_plan_with_a_gate_cycle(), encoding="utf-8")
+    code = sync.main(["--plan", str(plan_file), "--repo", "o/r"], run=FakeGh())
+    assert code == 0  # A warning, not a problem.
+    out = capsys.readouterr().out
+    assert "Warnings:" in out and "GX" in out
+
+
+def test_title_only_issue_is_not_a_task_issue():
+    # R4: a bug report titled with a task ID is neither a duplicate nor adopted.
+    plan = small_plan()
+    real = task_issue(plan, 1, "AA-01", labels=["lane:AA", "wave:1", "who:Pair"])
+    bug = issue(2, "AA-01: crash on empty input", labels=["bug"])
+    result = sync.plan_sync(plan, state_of([real, bug]))
+    assert result.problems == []
+    assert not [a for a in result.actions if a.number == 2]
+    assert not [
+        a for a in result.actions if a.kind == "create-issue" and a.task_id == "AA-01"
+    ]
+
+
+def test_title_only_issue_without_a_task_issue_gets_a_warning():
+    plan = small_plan()
+    by_hand = issue(2, "AA-01: made by hand", body="Notes")
+    result = sync.plan_sync(plan, state_of([by_hand]))
+    assert not [a for a in result.actions if a.number == 2]
+    assert (
+        next(a.task_id for a in result.actions if a.kind == "create-issue") == "AA-01"
+    )
+    assert any("#2" in w and "AA-01" in w for w in result.warnings)
+
+
+def test_retired_needs_label_comes_off():
+    # R5: PHONE is no longer a Needs tag in the plan; the script made the label.
+    text = (FIXTURES / "plan_small.md").read_text(encoding="utf-8")
+    text = text.replace("| PHONE | The iPhone in hand |\n", "")
+    text = text.replace("| Pair | GPU PHONE | AA-02 |", "| Pair | GPU | AA-02 |")
+    plan = sync.parse_plan(text)
+    assert "PHONE" not in plan.needs_tags
+    labels = ["lane:AA", "wave:3", "GPU", "PHONE", "who:Pair", "URGENT"]
+    state = state_of(
+        [task_issue(plan, 3, "AA-03", labels=labels)],
+        labels=[
+            ("PHONE", "Needs PHONE: The iPhone in hand"),
+            ("URGENT", "Look at this first"),
+        ],
+    )
+    result = sync.plan_sync(plan, state)
+    removed = [a.labels for a in result.actions if a.kind == "remove-labels"]
+    assert removed == [("PHONE",)]  # URGENT is not the script's: it stays.
+
+
+@pytest.mark.parametrize("fail_at", [10, 19])
+def test_apply_stops_on_a_failed_write_and_a_rerun_finishes(capsys, fail_at):
+    # R6: write 10 creates a label, write 19 the second issue.
+    args = ["--plan", str(FIXTURES / "plan_small.md"), "--repo", "o/r", "--delay", "0"]
+    clean = FakeGh()
+    assert sync.main([*args, "--apply"], run=clean) == 0
+
+    broken = FakeGh(fail_at=fail_at)
+    assert sync.main([*args, "--apply"], run=broken) == 1
+    err = capsys.readouterr().err
+    assert "HTTP 502" in err
+    assert "Running the script again picks up where it stopped." in err
+    assert len(broken.writes) == fail_at  # Nothing was tried after the failure.
+    assert snapshot(broken) != snapshot(clean)
+
+    broken.fail_at = None
+    assert sync.main([*args, "--apply"], run=broken) == 0
+    assert snapshot(broken) == snapshot(clean)
+    assert sync.main([*args, "--check"], run=broken) == 0

@@ -4,7 +4,7 @@
     {
       "number": 1,
       "title": "AA-01: an old title",
-      "body": "Written by hand before the script existed.",
+      "body": "<!-- sync_issues:begin AA-01 -->\n**Task:** Start the lane\n\nan old block\n<!-- sync_issues:end -->\n\nWritten by hand before the script existed.",
       "state": "closed",
       "labels": [{"name": "lane:AA"}, {"name": "ready"}, {"name": "bug"}]
     },
@@ -17,17 +17,17 @@
     },
     {
       "number": 3,
-      "title": "AA-02: Second step, on the GPU",
-      "body": "",
+      "title": "AA-02: a bug report that names the task, not the task's issue",
+      "body": "Steps to reproduce.",
       "state": "open",
-      "labels": []
+      "labels": [{"name": "bug"}]
     },
     {
       "number": 4,
       "title": "ZZ-01: a task that left the plan",
-      "body": "",
+      "body": "<!-- sync_issues:begin ZZ-01 -->\n**Task:** a task that left the plan\n<!-- sync_issues:end -->",
       "state": "open",
-      "labels": []
+      "labels": [{"name": "lane:ZZ"}, {"name": "ready"}]
     },
     {
       "number": 5,
@@ -43,6 +43,20 @@
       "body": "",
       "state": "open",
       "labels": [{"name": "question"}]
+    },
+    {
+      "number": 11,
+      "title": "BB-02: Two steps after the gate",
+      "body": "<!-- sync_issues:begin BB-02 -->\n**Task:** Two steps after the gate\n<!-- sync_issues:end -->",
+      "state": "open",
+      "labels": []
+    },
+    {
+      "number": 12,
+      "title": "BB-02: Two steps after the gate",
+      "body": "<!-- sync_issues:begin BB-02 -->\n**Task:** Two steps after the gate\n<!-- sync_issues:end -->",
+      "state": "open",
+      "labels": []
     }
   ],
   "pulls": [
@@ -50,5 +64,10 @@
     {"number": 7, "title": "Untitled", "head": {"ref": "task/BB-01-first"}, "merged_at": null},
     {"number": 8, "title": "PLAN: a revision", "head": {"ref": "plan/x"}, "merged_at": "2026-12-02T00:00:00Z"}
   ],
-  "labels": [{"name": "bug"}, {"name": "question"}, {"name": "LANE:AA"}, {"name": "in-progress"}]
+  "labels": [
+    {"name": "bug", "description": "Something isn't working"},
+    {"name": "question", "description": "Further information is requested"},
+    {"name": "LANE:AA", "description": "Lane AA: First lane (PLAN.md Section 3)"},
+    {"name": "in-progress", "description": "Claimed: someone is working on this task (AGENTS.md Section 4)"}
+  ]
 }
