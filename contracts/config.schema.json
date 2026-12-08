@@ -144,12 +144,12 @@
       "required": ["unknown_frame", "step_note_dims_others"],
       "properties": {
         "unknown_frame": {
-          "description": "What an unknown reading does to a gate run (report Table 5.15, open). ends_run is Algorithm 2 as written; pauses_run keeps the candidate and the clear time it has, and unknown frames add no time (ADR-BOOT-03-configuration).",
+          "description": "What an unknown reading does to a gate run (report Table 5.15, open; INC-11, a default not yet confirmed). ends_run is Algorithm 2 as written; pauses_run keeps the candidate and the clear time it has, and unknown frames add no time (ADR-BOOT-03-configuration).",
           "x-origin": "report",
           "enum": ["ends_run", "pauses_run"]
         },
         "step_note_dims_others": {
-          "description": "Whether a step's hazard note, shown as W5 (report 5.9.1), dims the other widgets as a hazard rule's W5 does (6.6.1). true is the literal reading (BOOT-03 open question on point 1).",
+          "description": "Whether a step's hazard note, shown as W5 (report 5.9.1), dims the other widgets as a hazard rule's W5 does (6.6.1). true is the literal reading (INC-10, a default not yet confirmed).",
           "x-origin": "report",
           "type": "boolean"
         }

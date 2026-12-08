@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/observations.schema.json",
   "title": "C2 Observations",
-  "description": "One line of an observation stream (JSON Lines): what perception reports per frame (report 5.4, Table 6.1), plus the user's taps and the VLM's answers about facts, so that anchor-replay can run a clip without a device. The first line is a header. Every fact reading names the signals it came from (D15); there is no detector source. Holds no images, so streams may be committed as test fixtures (AGENTS.md Section 10). Contract version 0.1.0.",
+  "description": "One line of an observation stream (JSON Lines): what perception reports per frame (report 5.4, Table 6.1), plus the user's taps and the VLM's answers about facts, so that anchor-replay can run a clip without a device. The first line is a header. Every fact reading names the signals it came from (D15); a screw slot's reading is as D20 defines it, from the detector or a crop (INC-01, INC-02). Holds no images, so streams may be committed as test fixtures (AGENTS.md Section 10). Contract version 0.1.0.",
   "x-contract": "C2",
   "x-version": "0.1.0",
   "type": "object",
