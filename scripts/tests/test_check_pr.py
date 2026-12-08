@@ -114,10 +114,18 @@ def label_event(
     }
 
 
+PUSHED = "2026-06-01T00:00:00Z"  # GitHub's record of the head's push
+
+
+def suite(when: str = PUSHED) -> dict:
+    return {"id": 1, "head_sha": "abc", "created_at": when, "app": {"slug": "x"}}
+
+
 APPROVED = {
     "labels": ["scope-approved"],
     "label_events": [label_event(REVIEWER)],
     "author": AUTHOR,
+    "check_suites": [suite()],
 }
 
 
@@ -730,8 +738,16 @@ def contract_change(repo):
     repo.commit()
 
 
-def approval(repo, events, labels=("scope-approved",), author=AUTHOR):
-    found = repo.check(labels=list(labels), label_events=events, author=author)
+def approval(
+    repo, events, labels=("scope-approved",), author=AUTHOR, suites=None, action=None
+):
+    found = repo.check(
+        labels=list(labels),
+        label_events=events,
+        author=author,
+        check_suites=[suite()] if suites is None else suites,
+        action=action,
+    )
     return {f.level for f in found if f.rule == "lane-paths"}, [
         f for f in found if f.rule == "scope-label"
     ]
@@ -761,7 +777,7 @@ def test_label_from_a_bot_is_ignored(repo):
 
 
 def test_label_added_before_the_latest_push_is_ignored(repo):
-    contract_change(repo)  # committed now, long after LONG_AGO
+    contract_change(repo)
     levels, why = approval(repo, [label_event(REVIEWER, LONG_AGO)])
     assert levels == {"error"} and "before the latest push" in why[0].message
 
@@ -904,8 +920,11 @@ def test_main_reads_author_and_label_events(repo, tmp_path, capsys, monkeypatch)
     contract_change(repo)
     events = tmp_path / "events.json"
     events.write_text(json.dumps([label_event(REVIEWER)]), encoding="utf-8")
+    suites = tmp_path / "suites.json"
+    suites.write_text(json.dumps({"check_suites": [suite()]}), encoding="utf-8")
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     args = ["--repo", str(repo.path), "--base", "main", "--labels", "scope-approved"]
+    args += ["--check-suites", str(suites)]
     assert (
         check_pr.main([*args, "--author", AUTHOR, "--label-events", str(events)]) == 0
     )
@@ -913,3 +932,120 @@ def test_main_reads_author_and_label_events(repo, tmp_path, capsys, monkeypatch)
     assert (
         check_pr.main([*args, "--author", REVIEWER, "--label-events", str(events)]) == 1
     )
+
+
+# --- R9: GitHub's push time, reopen, failed removal ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("label_at", "counts"),
+    [
+        ("2026-05-31T23:59:59Z", False),
+        (PUSHED, False),
+        ("2026-06-01T00:00:01Z", True),
+    ],
+)
+def test_label_against_githubs_push_time(repo, label_at, counts):
+    contract_change(repo)
+    levels, _ = approval(repo, [label_event(REVIEWER, label_at)])
+    assert levels == ({"notice"} if counts else {"error"})
+
+
+def test_the_earliest_check_suite_is_the_push_time(repo):
+    contract_change(repo)
+    # A suite created after the label (another app, a re-run) does not hide the
+    # push: the label came after the first suite, so it counts.
+    suites = [suite("2026-07-01T00:00:00Z"), suite(PUSHED)]
+    events = [label_event(REVIEWER, "2026-06-15T00:00:00Z")]
+    assert approval(repo, events, suites=suites)[0] == {"notice"}
+
+
+def test_commit_dates_are_never_the_push_time(repo):
+    # The commit is made now; a label after it but before GitHub saw the push
+    # (the reviewer's case (a)) must not count.
+    contract_change(repo)
+    events = [label_event(REVIEWER, "2998-01-01T00:00:00Z")]
+    levels, _ = approval(repo, events, suites=[suite("2998-06-01T00:00:00Z")])
+    assert levels == {"error"}
+
+
+@pytest.mark.parametrize("suites", [[], [{"id": 1}], [{"created_at": ""}]])
+def test_missing_push_time_ignores_the_label(repo, suites):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event(REVIEWER)], suites=suites)
+    assert levels == {"error"} and "no push time" in why[0].message
+
+
+def test_no_check_suites_given_ignores_the_label(repo):
+    contract_change(repo)
+    found = repo.check(
+        labels=["scope-approved"], label_events=[label_event(REVIEWER)], author=AUTHOR
+    )
+    assert {f.level for f in found if f.rule == "lane-paths"} == {"error"}
+
+
+@pytest.mark.parametrize(
+    ("action", "counts"),
+    [
+        ("synchronize", False),
+        ("reopened", False),
+        ("labeled", True),
+        ("edited", True),
+        (None, True),
+    ],
+)
+def test_runs_for_a_push_or_reopen_ignore_the_label(repo, action, counts):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event(REVIEWER)], action=action)
+    assert levels == ({"notice"} if counts else {"error"})
+    if not counts:
+        assert action in why[0].message
+
+
+def test_parse_check_suites():
+    pages = (
+        '{"total_count": 3, "check_suites": [{"created_at": "a"}, {"created_at": "b"}]}'
+        '\n{"total_count": 3, "check_suites": [{"created_at": "c"}]}\n'
+    )
+    found = check_pr.parse_events(pages, key="check_suites")
+    assert [c["created_at"] for c in found] == ["a", "b", "c"]
+    assert (
+        check_pr.parse_events(
+            '{"total_count": 0, "check_suites": []}', key="check_suites"
+        )
+        == []
+    )
+    assert check_pr.parse_events('{"check_suites": null}', key="check_suites") == []
+
+
+def test_main_reads_check_suites_and_action(repo, tmp_path, capsys, monkeypatch):
+    contract_change(repo)
+    events = tmp_path / "events.json"
+    events.write_text(json.dumps([label_event(REVIEWER)]), encoding="utf-8")
+    suites = tmp_path / "suites.json"
+    suites.write_text(json.dumps({"check_suites": [suite()]}), encoding="utf-8")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    args = [
+        "--repo",
+        str(repo.path),
+        "--base",
+        "main",
+        "--labels",
+        "scope-approved",
+        "--author",
+        AUTHOR,
+        "--label-events",
+        str(events),
+    ]
+    assert check_pr.main([*args, "--check-suites", str(suites)]) == 0
+    assert check_pr.main([*args]) == 1
+    capsys.readouterr()
+    assert (
+        check_pr.main([*args, "--check-suites", str(suites), "--action", "reopened"])
+        == 1
+    )
+    assert "'reopened'" in capsys.readouterr().out
+
+
+def test_void_approval_is_a_gate_file():
+    assert check_pr.is_gate("scripts/void_approval.py")

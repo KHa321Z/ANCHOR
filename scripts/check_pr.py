@@ -69,7 +69,15 @@ SCOPE_LABEL = "scope-approved"
 # scope-approved label never approves them; only a BOOT task changes them, as its
 # own lane. A lane's own .github/workflows/<lane>-*.yml stays the lane's (AGENTS.md
 # Section 5), but the label cannot approve another lane's.
-GATE_FILES = (".github/CODEOWNERS", "scripts/check_pr.py", "Makefile")
+GATE_FILES = (
+    ".github/CODEOWNERS",
+    "scripts/check_pr.py",
+    "scripts/void_approval.py",
+    "Makefile",
+)
+# Runs for these pull request actions never count the label (check-pr.yml removes
+# it then): new code arrived, or may have while the pull request was closed.
+VOID_ACTIONS = ("synchronize", "reopened")
 GATE_DIRS = (".github/workflows/",)
 
 TASK_BRANCH = re.compile(r"^task/(?P<id>[A-Z]+-\d+)(?:-[A-Za-z0-9._-]+)?$")
@@ -241,11 +249,6 @@ class Git:
 
     def merge_base(self, base: str, head: str) -> str:
         return self.run("merge-base", base, head).strip()
-
-    def committed_at(self, rev: str) -> datetime:
-        return datetime.fromisoformat(
-            self.run("show", "-s", "--format=%cI", rev).strip()
-        )
 
     def current_branch(self) -> str:
         return self.run("rev-parse", "--abbrev-ref", "HEAD").strip()
@@ -715,11 +718,12 @@ def _when(value: str) -> datetime:
     return datetime.fromisoformat(value)  # 3.11 reads the trailing Z
 
 
-def parse_events(text: str) -> list[dict]:
-    """Issue events as the GitHub REST API gives them (``issues/<n>/events``).
+def parse_events(text: str, key: str | None = None) -> list[dict]:
+    """Objects from a GitHub REST listing, as ``gh api --paginate`` prints it.
 
-    Accepts one JSON array, or several (``gh api --paginate`` prints one per page),
-    and keeps only objects.
+    Accepts one JSON value or several (one per page), flattens arrays, and keeps
+    only objects. With ``key``, an object that has that key contributes the items
+    of its array instead (``check_suites`` in ``commits/<sha>/check-suites``).
     """
     decoder, pos, out = json.JSONDecoder(), 0, []
     text = text.strip()
@@ -732,6 +736,8 @@ def parse_events(text: str) -> list[dict]:
             v = stack.pop(0)
             if isinstance(v, list):
                 stack[:0] = v
+            elif isinstance(v, dict) and key is not None and key in v:
+                stack[:0] = v[key] if isinstance(v[key], list) else []
             elif isinstance(v, dict):
                 out.append(v)
     return out
@@ -742,14 +748,17 @@ def scope_approval(
     events: Sequence[dict] | None,
     author: str | None,
     pushed_at: datetime | None,
+    action: str | None = None,
 ) -> tuple[bool, Finding | None]:
     """Whether the scope-approved label counts, and a finding that says why.
 
     It counts only if its latest ``labeled`` event came from a user other than
     the pull request's author, and after the latest push to the head
-    (``pushed_at``). Every pull request goes out under the author's account, and
-    agents act through it too, so "a person approved it" can only mean "another
-    account did". CI also removes the label on every push (check-pr.yml).
+    (``pushed_at``, from GitHub; None means unknown, and the label does not count).
+    Every pull request goes out under the author's account, and agents act through
+    it too, so "a person approved it" can only mean "another account did". A run
+    for a push or a reopen (``action``) never counts it: CI removes the label then
+    (check-pr.yml, scripts/void_approval.py).
     """
     if SCOPE_LABEL not in labels:
         return False, None
@@ -759,6 +768,8 @@ def scope_approval(
             "warning", "scope-label", f"the {SCOPE_LABEL} label is ignored: {why}"
         )
 
+    if action in VOID_ACTIONS:
+        return ignored(f"this run is for '{action}', which removes it")
     if events is None or not author:
         return ignored("no label events or author were given (CI passes them)")
     mine = [
@@ -780,7 +791,9 @@ def scope_approval(
     if who.lower() == author.lower():
         return ignored(f"it was added by the pull request's author, {who}")
     added = _when(last["created_at"])
-    if pushed_at is not None and added <= pushed_at:
+    if pushed_at is None:
+        return ignored("GitHub reports no push time for the head (no check suite yet)")
+    if added <= pushed_at:
         return ignored(
             f"{who} added it at {last['created_at']}, before the latest push "
             f"({pushed_at.isoformat()}); a push voids it"
@@ -788,19 +801,25 @@ def scope_approval(
     return True, Finding("notice", "scope-label", f"scope approved by {who}")
 
 
-def latest_push(git: Git, head: str, events: Sequence[dict] | None) -> datetime:
-    """The latest push we can see: the head's committer date or a force push.
+def latest_push(
+    check_suites: Sequence[dict] | None, events: Sequence[dict] | None
+) -> datetime | None:
+    """When the head was pushed, by GitHub's clock, or None if GitHub has no record.
 
-    The committer date is a floor, not the push time, which GitHub does not
-    expose; the removal of the label on every push in CI covers the rest.
+    GitHub does not report the time of an ordinary push. The nearest record it
+    keeps is the head commit's check suites, created when the commit reaches the
+    repository; the earliest one is taken. A later force push (issue events)
+    counts too. The commit's own dates are never used: the pusher sets them.
     """
-    times = [git.committed_at(head)]
-    times += [
+    suites = [_when(c["created_at"]) for c in check_suites or () if c.get("created_at")]
+    if not suites:
+        return None
+    forced = [
         _when(e["created_at"])
         for e in events or ()
         if e.get("event") == "head_ref_force_pushed" and e.get("created_at")
     ]
-    return max(times)
+    return max([min(suites), *forced])
 
 
 # --- Driver -----------------------------------------------------------------------
@@ -817,19 +836,26 @@ def check(
     title: str | None = None,
     label_events: Sequence[dict] | None = None,
     author: str | None = None,
+    check_suites: Sequence[dict] | None = None,
+    action: str | None = None,
 ) -> list[Finding]:
     """Check ``head`` against ``base``. The lane rules come from the base only.
 
     ``title`` is the pull request title; on a task branch it must start with the
     branch's task ID (AGENTS.md Section 4). None skips that check (local runs).
     ``label_events`` (the pull request's issue events) and ``author`` (its
-    author's login) decide whether the scope-approved label counts.
+    author's login) decide whether the scope-approved label counts, with
+    ``check_suites`` (the head's, for the push time) and ``action`` (the event).
     """
     labels = set(labels)
     merge_base = git.merge_base(base, head)
     findings: list[Finding] = []
     approved, why = scope_approval(
-        labels, label_events, author, latest_push(git, head, label_events)
+        labels,
+        label_events,
+        author,
+        latest_push(check_suites, label_events),
+        action,
     )
     if why:
         findings.append(why)
@@ -926,11 +952,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--label-events",
         help="file with the pull request's issue events as JSON (CI fetches it)",
     )
+    ap.add_argument(
+        "--check-suites",
+        help="file with the head commit's check suites as JSON (CI fetches it)",
+    )
+    ap.add_argument("--action", help="the pull request event's action (CI passes it)")
     args = ap.parse_args(argv)
-    events = None
+    events = suites = None
     if args.label_events:
         with open(args.label_events, encoding="utf-8") as f:
             events = parse_events(f.read())
+    if args.check_suites:
+        with open(args.check_suites, encoding="utf-8") as f:
+            suites = parse_events(f.read(), key="check_suites")
     git = Git(args.repo)
     branch = args.branch or git.current_branch()
     findings = check(
@@ -943,6 +977,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         title=args.title,
         label_events=events,
         author=args.author,
+        check_suites=suites,
+        action=args.action,
     )
     return report(findings, github=os.environ.get("GITHUB_ACTIONS") == "true")
 
