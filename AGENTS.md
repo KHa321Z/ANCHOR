@@ -120,6 +120,7 @@ Run the tests for your lane before every push. CI runs all Linux targets on ever
 **Commits and pull requests**
 
 - Commit subject: `<ID>: imperative summary`. The pull request body lists the paths touched, the test evidence, and the note file.
+- No AI attribution, from any agent or tool: no `Co-Authored-By` trailer for an AI in a commit, and no "Generated with ..." line or session link in a pull request description.
 
 **Dependencies**
 

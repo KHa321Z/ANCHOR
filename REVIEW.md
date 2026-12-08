@@ -2,7 +2,9 @@
 
 How a pull request in this repository is reviewed, by a person or by an agent (Claude, ChatGPT or another). `AGENTS.md` says how to change the repository; this file says how to check a change and how to report what you found. A one-line prompt is enough to start a review:
 
-> Review PR #N of KHa321Z/ANCHOR following REVIEW.md. Kind: code. Effort: medium.
+> Review PR #N of KHa321Z/ANCHOR following REVIEW.md at the repo root. Kind: <kind>. Effort: <effort>.
+
+Until the pull request that adds this file merges, read it from the `plan/2026-12-08-review-protocol` branch.
 
 ## 1. Rules for the reviewer
 
@@ -27,28 +29,11 @@ Read these before you write a finding. List what you read in the scope line.
 
 Run what you can: the lane's tests (`make test-core`, `make test-ml`, `make test-server`, `make ci-<lane>`) and, once it is on `main`, `python scripts/check_pr.py --branch <head branch>` on a local checkout of the head (`gh pr checkout N`). CI results (`gh pr checks N --repo KHa321Z/ANCHOR`) count as evidence; say which you ran yourself and which you read.
 
-### 2.1 Reviewers without repository access
+### 2.1 Reviewers that cannot run commands
 
-A reviewer that cannot run `gh` or `git` (for example ChatGPT without a GitHub connector) works from a bundle the human makes. The human runs this in Git Bash (not Windows PowerShell 5.1, whose `>` writes UTF-16), from a clone of the repository, with `N` and `ID` set:
+ChatGPT, through the team's GitHub connector, reads `REVIEW.md`, the pull request, the diff and the files above itself, but runs nothing. Its scope line says "read via connector", and "Not checked" lists the tests, builds, dry runs and `check_pr.py`; CI results it can read count as evidence.
 
-```bash
-N=7; ID=BOOT-04; R=KHa321Z/ANCHOR; out=review-$N.md
-git fetch origin main "pull/$N/head:review-$N"
-{
-  echo "# Bundle for PR #$N, head $(git rev-parse review-$N)"
-  echo "## PR";        gh pr view "$N" --repo "$R" --json title,headRefName,baseRefName,labels,body,files
-  echo "## Checks";    gh pr checks "$N" --repo "$R"
-  echo "## Diff";      echo '```diff'; gh pr diff "$N" --repo "$R"; echo '```'
-  echo "## Task row";  git show "review-$N:PLAN.md" | grep -F "| \`$ID\` |"
-  echo "## Note";      git show "review-$N:notes/$ID.md"
-  echo "## Register";  git show origin/main:docs/report-deltas.md | sed -n '/^## Register of inconsistencies/,$p'
-  echo "## AGENTS.md"; git show origin/main:AGENTS.md
-} > "$out" 2>&1
-```
-
-Attach `review-$N.md` and `REVIEW.md` to the conversation. Add any contract or source file the reviewer asks for with `git show review-$N:<path> > <file>`. If the diff is too long for one message, send it in parts by file (`gh pr diff N --name-only` lists them) and tell the reviewer how many parts there are.
-
-A reviewer working from a bundle ran nothing. Its scope line says "bundle only", and "Not checked" lists every input above that was missing and every command it could not run, at least the tests and `check_pr.py`.
+Fallback, for a reviewer with no repository access at all: the human attaches `REVIEW.md`, `gh pr view N --repo KHa321Z/ANCHOR` and `gh pr diff N --repo KHa321Z/ANCHOR` (saved from Git Bash, not Windows PowerShell 5.1, whose `>` writes UTF-16), plus any file the reviewer asks for (`git show <head>:<path>`). Its scope line says "attachments only", and "Not checked" lists every input above that it did not get.
 
 ## 3. Review kinds and checklists
 
@@ -145,13 +130,15 @@ Declining a blocker or a major finding needs the lane owner's agreement in the t
 
 **Claude Code** (repository access, `gh` available):
 
-> Review PR #N of KHa321Z/ANCHOR following REVIEW.md. Kind: code. Effort: medium.
+> Review PR #N of KHa321Z/ANCHOR following REVIEW.md at the repo root. Kind: code. Effort: medium.
 
 Claude Code may run `/code-review <effort> <N>` as its first pass, without `--comment` or `--fix`. It then checks the kind's checklist, verifies each finding, and rewrites the result in the format of Section 5 before posting.
 
-**ChatGPT** (bundle attached, Section 2.1; with a GitHub connector it reads the repository instead and says so in the scope line):
+**ChatGPT** (GitHub connector, reads only; Section 2.1):
 
-> Review PR #N of KHa321Z/ANCHOR following the attached REVIEW.md, using the attached bundle review-N.md. Kind: code. Effort: medium. You cannot run anything: list under "Not checked" what you could not verify. Output only the report.
+> Review PR #N of KHa321Z/ANCHOR following REVIEW.md at the repo root. Kind: code. Effort: medium.
+
+It cannot post, so the human posts its report as the comment.
 
 ## 8. Example
 
