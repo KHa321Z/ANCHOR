@@ -39,6 +39,8 @@ One task, one branch, one pull request.
 6. **Finish.** Add `notes/<ID>.md` from the template in Section 15, make CI green, link the issue with `Closes #n` (or `Refs #n` if the task waits for a human check, Section 12), and request review from the lane's human owner.
 7. **Merge.** A human merges. Agents do not merge their own pull requests.
 
+Reviews, by a person or an agent, follow `REVIEW.md`: what to read, a checklist per kind of change, and one fixed report format. Fill in the template's Review field when you open the pull request.
+
 If an issue is assigned and its branch has had no push for three days, the lane owner may reassign it.
 
 Choosing the next task: take one with the `ready` label. Prefer a task on the longest chain (`PLAN.md` Section 10), then the lowest wave.
