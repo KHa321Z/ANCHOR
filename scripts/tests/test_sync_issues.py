@@ -779,3 +779,151 @@ def test_apply_stops_on_a_failed_write_and_a_rerun_finishes(capsys, fail_at):
     assert sync.main([*args, "--apply"], run=broken) == 0
     assert snapshot(broken) == snapshot(clean)
     assert sync.main([*args, "--check"], run=broken) == 0
+
+
+# --------------------------------------------------------------------------
+# Review round 2
+
+
+def _old_block(plan, task_id, text):
+    """The block the script wrote when PLAN.md gave `task_id` another task."""
+    old = sync.Task(**{**plan.tasks[task_id].__dict__, "task": text})
+    return sync.issue_block(old, plan)
+
+
+def _labels(fake, number):
+    return [label["name"] for label in fake.issues[number]["labels"]]
+
+
+def _number_of(fake, title):
+    return next(n for n, i in fake.issues.items() if i["title"] == title)
+
+
+def test_old_merged_pull_does_not_count_once_the_old_issue_is_retired(capsys):
+    # R7: the old AA-01 closed as #1, with PR #2. PLAN.md now gives AA-01 another
+    # task. After a person retires #1, PR #2 must not make the new AA-01 done.
+    args = ["--plan", str(FIXTURES / "plan_small.md"), "--repo", "o/r", "--delay", "0"]
+    plan = small_plan()
+    old = issue(
+        1,
+        "AA-01: An older task",
+        "closed",
+        body=_old_block(plan, "AA-01", "An older task"),
+    )
+    old_pull = pull(2, "AA-01: An older task", "task/AA-01-older")
+    fake = FakeGh(issues=[old], pulls=[old_pull])
+
+    assert sync.main([*args, "--apply"], run=fake) == 1  # R2: reported, not rewritten.
+    out = capsys.readouterr().out
+    assert "sync_issues:retired" in out and "--reworded AA-01" in out
+    aa02 = _number_of(fake, "AA-02: Second step, on the GPU")
+    assert "ready" not in _labels(fake, aa02)
+
+    fake.issues[1]["body"] = old["body"].replace(
+        "sync_issues:begin", "sync_issues:retired"
+    )
+    assert sync.main([*args, "--apply"], run=fake) == 0
+    out = capsys.readouterr().out
+    new = _number_of(fake, "AA-01: Start the lane")
+    assert new not in (1, 2)
+    assert "ready" not in _labels(fake, aa02)  # The new AA-01 is not done.
+    assert "AA-01 #2" not in out and "PR #2" not in out
+    assert "#1 is titled" not in out  # A retired issue is not a stray one.
+    assert fake.issues[1]["body"] == old["body"].replace(
+        "sync_issues:begin", "sync_issues:retired"
+    )
+    assert fake.issues[1]["state"] == "closed"
+    assert sync.main([*args, "--check"], run=fake) == 0
+
+    # A pull request for the new task, opened after its issue, does count.
+    fake.pulls.append(pull(fake.next_number, "AA-01: Start the lane", "task/AA-01"))
+    fake.next_number += 1
+    assert sync.main([*args, "--apply"], run=fake) == 0
+    assert "ready" in _labels(fake, aa02)
+
+
+def test_old_merged_pull_does_not_count_before_the_new_issue_exists():
+    # R7: the run right after the retirement, before the new issue is made.
+    plan = small_plan()
+    body = _old_block(plan, "AA-01", "An older task")
+    retired = issue(
+        1,
+        "AA-01: An older task",
+        "closed",
+        body=body.replace("sync_issues:begin", "sync_issues:retired"),
+    )
+    state = state_of([retired], pulls=[pull(2, "AA-01: An older task", "x")])
+    assert sync.merged_tasks(state) == {}
+    result = sync.plan_sync(plan, state)
+    assert "AA-02" not in result.ready
+    assert result.merged_open == []
+    assert not [w for w in result.warnings if "#1" in w]
+
+
+def test_pull_merged_before_its_issue_existed_still_counts():
+    # R7's rule must not undo the first run: BOOT-01 and HW-04 merged before
+    # any issue existed, and nothing about them was retired.
+    plan = small_plan()
+    state = state_of(
+        [task_issue(plan, 5, "AA-01")],
+        pulls=[pull(2, "AA-01: Start the lane", "task/AA-01-start")],
+    )
+    result = sync.plan_sync(plan, state)
+    assert "AA-02" in result.ready
+    assert result.merged_open == [("AA-01", 2)]
+
+
+def test_changed_text_on_an_open_issue_with_a_merged_pull_is_asked():
+    # R7 by another door: rewriting the open issue as the new task would let the
+    # old task's merged pull request make the new one done.
+    plan = small_plan()
+    open_issue = issue(
+        1, "AA-01: An older task", body=_old_block(plan, "AA-01", "An older task")
+    )
+    state = state_of([open_issue], pulls=[pull(2, "AA-01: An older task", "x")])
+    result = sync.plan_sync(plan, state)
+    assert not [a for a in result.actions if a.task_id == "AA-01"]
+    assert any("#1" in p and "AA-01" in p for p in result.problems)
+    assert "AA-02" not in result.ready
+
+
+def test_reworded_closed_task_is_settled_by_one_flagged_run():
+    # R8: only the wording of AA-01 changed. One run with --reworded updates the
+    # closed issue's block, leaves it closed, and AA-02 keeps ready.
+    args = ["--plan", str(FIXTURES / "plan_small.md"), "--repo", "o/r", "--delay", "0"]
+    plan = small_plan()
+    closed = issue(
+        1,
+        "AA-01: Begin the lane",
+        "closed",
+        labels=["lane:AA", "wave:1", "who:Pair"],
+        body=_old_block(plan, "AA-01", "Begin the lane"),
+    )
+    aa02 = task_issue(
+        plan, 2, "AA-02", labels=["lane:AA", "wave:2", "who:Agent", "GPU", "ready"]
+    )
+
+    result = sync.plan_sync(
+        plan, state_of([closed, aa02]), reworded=frozenset({"AA-01"})
+    )
+    assert result.problems == []
+    assert "AA-02" in result.ready
+    assert not [a for a in result.actions if a.number == 2]
+    edit = next(a for a in result.actions if a.number == 1)
+    assert edit.kind == "edit-issue" and edit.title == "AA-01: Start the lane"
+
+    fake = FakeGh(issues=[closed, aa02])
+    assert sync.main([*args, "--reworded", "AA-01", "--apply"], run=fake) == 0
+    assert fake.issues[1]["state"] == "closed"
+    assert fake.issues[1]["title"] == "AA-01: Start the lane"
+    assert "ready" in _labels(fake, 2)
+    assert sync.main([*args, "--check"], run=fake) == 0  # No flag needed again.
+
+
+def test_reworded_with_nothing_to_settle_is_warned():
+    plan = small_plan()
+    state = state_of([task_issue(plan, 1, "AA-01", "closed")])
+    result = sync.plan_sync(plan, state, reworded=frozenset({"AA-01", "ZZ-09"}))
+    assert result.problems == []
+    for task_id in ("AA-01", "ZZ-09"):
+        assert any(task_id in w and "--reworded" in w for w in result.warnings)
