@@ -46,6 +46,10 @@ def mixed_state():
     return sync.RepoState.from_api(raw["issues"], raw["pulls"], raw["labels"])
 
 
+CLOSED_AT = "2026-12-02T00:00:00Z"  # After MERGED_AT, as when a PR closes it.
+MERGED_AT = "2026-12-01T00:00:00Z"
+
+
 def issue(number, title, state="open", labels=(), body=""):
     return {
         "number": number,
@@ -53,6 +57,7 @@ def issue(number, title, state="open", labels=(), body=""):
         "body": body,
         "state": state,
         "labels": [{"name": name} for name in labels],
+        "closed_at": CLOSED_AT if state == "closed" else None,
     }
 
 
@@ -68,12 +73,12 @@ def task_issue(plan, number, task_id, state="open", labels=()):
     )
 
 
-def pull(number, title, head, merged=True):
+def pull(number, title, head, merged=True, merged_at=MERGED_AT):
     return {
         "number": number,
         "title": title,
         "head": {"ref": head},
-        "merged_at": "2026-12-01T00:00:00Z" if merged else None,
+        "merged_at": merged_at if merged else None,
     }
 
 
@@ -927,3 +932,66 @@ def test_reworded_with_nothing_to_settle_is_warned():
     assert result.problems == []
     for task_id in ("AA-01", "ZZ-09"):
         assert any(task_id in w and "--reworded" in w for w in result.warnings)
+
+
+# --------------------------------------------------------------------------
+# Review round 3
+
+
+def _retired(plan, number, task_id, text):
+    body = _old_block(plan, task_id, text)
+    retired = body.replace("sync_issues:begin", "sync_issues:retired")
+    return issue(number, f"{task_id}: {text}", "closed", body=retired)
+
+
+@pytest.mark.parametrize("new_issue", [True, False])
+def test_early_pull_for_a_retired_id_is_warned(new_issue):
+    # R9: #3 was opened for the new AA-01 before the sync made its issue, so the
+    # number rule skips it. That must be said, not silent. The old task's #2,
+    # merged before its issue #1 closed, is skipped without a word.
+    plan = small_plan()
+    issues = [_retired(plan, 1, "AA-01", "An older task")]
+    if new_issue:
+        issues.append(task_issue(plan, 4, "AA-01"))
+    pulls = [
+        pull(2, "AA-01: An older task", "task/AA-01-older"),
+        pull(
+            3, "AA-01: Start the lane", "task/AA-01", merged_at="2026-12-05T00:00:00Z"
+        ),
+    ]
+    result = sync.plan_sync(plan, state_of(issues, pulls))
+    assert "AA-01" not in sync.merged_tasks(state_of(issues, pulls))
+    assert "AA-02" not in result.ready  # Still errs towards not done.
+    warned = [w for w in result.warnings if "#3" in w]
+    assert len(warned) == 1
+    assert "AA-01" in warned[0] and "close" in warned[0]
+    assert ("#4" in warned[0]) is new_issue
+    assert not [w for w in result.warnings if "#2 " in w or "#2," in w]
+
+
+def test_early_pull_is_not_warned_once_the_new_issue_is_closed():
+    plan = small_plan()
+    issues = [
+        _retired(plan, 1, "AA-01", "An older task"),
+        task_issue(plan, 4, "AA-01", "closed"),
+    ]
+    late = pull(
+        3, "AA-01: Start the lane", "task/AA-01", merged_at="2026-12-05T00:00:00Z"
+    )
+    result = sync.plan_sync(plan, state_of(issues, [late]))
+    assert not [w for w in result.warnings if "#3" in w]
+    assert "AA-02" in result.ready  # Closing the issue by hand settles it.
+
+
+def test_retire_advice_says_to_sync_before_the_new_pull_request():
+    # R9, part 2: the problem text heads the early pull request off.
+    plan = small_plan()
+    old = issue(
+        1,
+        "AA-01: An older task",
+        "closed",
+        body=_old_block(plan, "AA-01", "An older task"),
+    )
+    (problem,) = sync.plan_sync(plan, state_of([old])).problems
+    assert "sync_issues:retired" in problem
+    assert "before opening" in problem and "pull request" in problem
