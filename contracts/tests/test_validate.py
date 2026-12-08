@@ -73,7 +73,13 @@ def _config_contract(tmp_path: Path, cases: list[dict]) -> validate.Contract:
     (tmp_path / "valid").mkdir()
     shutil.copy(ROOT / "config/anchor.default.json", tmp_path / "valid/default.json")
     (tmp_path / "invalid.yaml").write_text(json.dumps(cases), encoding="utf-8")
-    return validate.Contract(id="C3", name="config", schema="config.schema.json", fixtures=tmp_path, check="config")
+    return validate.Contract(
+        id="C3",
+        name="config",
+        schema="config.schema.json",
+        fixtures=tmp_path,
+        check="config",
+    )
 
 
 def _run(contract: validate.Contract) -> validate.Report:

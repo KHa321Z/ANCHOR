@@ -65,10 +65,14 @@ def build_registry(base: str) -> Registry:
     resources = []
     for path in sorted(CONTRACTS.glob("*.schema.json")):
         doc = load(path)
-        resources.append((doc["$id"], Resource.from_contents(doc, default_specification=DRAFT202012)))
+        resources.append(
+            (doc["$id"], Resource.from_contents(doc, default_specification=DRAFT202012))
+        )
     for path in sorted(CONTRACTS.glob("*.openapi.yaml")):
         doc = load(path)
-        resources.append((base + path.name, Resource(contents=doc, specification=DRAFT202012)))
+        resources.append(
+            (base + path.name, Resource(contents=doc, specification=DRAFT202012))
+        )
     return Registry().with_resources(resources)
 
 
@@ -169,20 +173,26 @@ def check_config(doc: Json) -> Iterator[str]:
 def check_graph(doc: Json) -> Iterator[str]:
     """C1: one battery connector, marked by hazard_role, carries the hazard rule and
     the unplugged precondition of every inside step (invariant 3, INC-04)."""
-    battery = [f["id"] for f in doc["facts"] if f.get("hazard_role") == "battery_connector"]
+    battery = [
+        f["id"] for f in doc["facts"] if f.get("hazard_role") == "battery_connector"
+    ]
     if len(battery) != 1:
         yield "one_battery_connector"
         return
-    rules = [r for r in doc["hazard_rules"] if r["source"] == "system" and r["part"] == battery[0]]
+    rules = [
+        r
+        for r in doc["hazard_rules"]
+        if r["source"] == "system" and r["part"] == battery[0]
+    ]
     if not any(r["when"].get(battery[0]) == ["plugged"] for r in rules):
         yield "battery_hazard_rule_on_marked_fact"
     inside = {f["id"] for f in doc["facts"] if f.get("inside")}
-    for step in doc["steps"]:
-        target = step["target"]
-        if target in inside and target != battery[0]:
-            if step["pre"].get(battery[0]) != ["unplugged"]:
-                yield "inside_steps_need_battery_unplugged"
-                return
+    # The unplug step and its reversal target the connector itself.
+    needs_unplugged = [
+        s for s in doc["steps"] if s["target"] in inside and s["target"] != battery[0]
+    ]
+    if any(s["pre"].get(battery[0]) != ["unplugged"] for s in needs_unplugged):
+        yield "inside_steps_need_battery_unplugged"
 
 
 def check_classes(doc: Json) -> Iterator[str]:
@@ -224,7 +234,9 @@ def check_widget_commands(doc: Json) -> Iterator[str]:
     w5_ids = {w["id"] for w in widgets if w["class"] == "W5"}
     if any(w.get("for_hazard") not in w5_ids for w in widgets if "for_hazard" in w):
         yield "for_hazard_names_a_w5"
-    rule_w5 = {w["id"] for w in widgets if w["class"] == "W5" and w["origin"] == "hazard_rule"}
+    rule_w5 = {
+        w["id"] for w in widgets if w["class"] == "W5" and w["origin"] == "hazard_rule"
+    }
     if not rule_w5 <= {w.get("for_hazard") for w in widgets}:
         yield "hazard_w5_has_its_w1"
     limit = load(ROOT / "config/anchor.default.json")["widget_limit"]
@@ -262,20 +274,35 @@ class Contract:
         return f"{self.id} {self.name}"
 
 
-def validator_for(contract: Contract, base: str, registry: Registry) -> Draft202012Validator:
-    uri = base + contract.schema + (("#" + contract.pointer) if contract.pointer else "")
-    return Draft202012Validator({"$ref": uri}, registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER)
+def validator_for(
+    contract: Contract, base: str, registry: Registry
+) -> Draft202012Validator:
+    uri = (
+        base + contract.schema + (("#" + contract.pointer) if contract.pointer else "")
+    )
+    return Draft202012Validator(
+        {"$ref": uri},
+        registry=registry,
+        format_checker=Draft202012Validator.FORMAT_CHECKER,
+    )
 
 
-def errors_of(validator: Draft202012Validator, doc: Json, lines: bool, check: Check | None) -> list[tuple[str, str]]:
+def errors_of(
+    validator: Draft202012Validator, doc: Json, lines: bool, check: Check | None
+) -> list[tuple[str, str]]:
     """(place, message) for every error; a JSON Lines document is validated line by line."""
     found: list[tuple[str, str]] = []
     items = list(enumerate(doc)) if lines else [(None, doc)]
     for index, item in items:
         prefix = "" if index is None else f"/{index}"
-        item_errors = [(prefix + pointer(_place(e, item)), _message(e)) for e in validator.iter_errors(item)]
+        item_errors = [
+            (prefix + pointer(_place(e, item)), _message(e))
+            for e in validator.iter_errors(item)
+        ]
         if check is not None and not item_errors:
-            item_errors = [(f"{prefix}#{name}", f"check {name} failed") for name in check(item)]
+            item_errors = [
+                (f"{prefix}#{name}", f"check {name} failed") for name in check(item)
+            ]
         found.extend(item_errors)
     return found
 
@@ -302,27 +329,38 @@ def _message(error: ValidationError) -> str:
     return text if len(text) < 160 else text[:157] + "..."
 
 
-def run_contract(contract: Contract, base: str, registry: Registry, report: Report) -> None:
+def run_contract(
+    contract: Contract, base: str, registry: Registry, report: Report
+) -> None:
     validator = validator_for(contract, base, registry)
     check = CHECKS.get(contract.check) if contract.check else None
     valid_dir = contract.fixtures / "valid"
-    files = sorted(p for p in valid_dir.glob("*") if p.suffix in FORMATS) + contract.also_valid
+    files = (
+        sorted(p for p in valid_dir.glob("*") if p.suffix in FORMATS)
+        + contract.also_valid
+    )
     if not files:
-        report.fail(f"{contract.label()}: no valid fixtures in {valid_dir.relative_to(ROOT)}")
+        report.fail(
+            f"{contract.label()}: no valid fixtures in {valid_dir.relative_to(ROOT)}"
+        )
     for path in files:
         doc = load(path)
         lines = FORMATS[path.suffix] == "jsonl"
         errors = errors_of(validator, doc, lines, check)
         if errors:
             for place, message in errors[:5]:
-                report.fail(f"{contract.label()}: {path.relative_to(ROOT)} {place or '/'}: {message}")
+                report.fail(
+                    f"{contract.label()}: {path.relative_to(ROOT)} {place or '/'}: {message}"
+                )
         else:
             report.ok()
 
     cases_file = contract.fixtures / "invalid.yaml"
     cases = load(cases_file) if cases_file.exists() else []
     if not cases:
-        report.fail(f"{contract.label()}: no invalid cases in {cases_file.relative_to(ROOT)}")
+        report.fail(
+            f"{contract.label()}: no invalid cases in {cases_file.relative_to(ROOT)}"
+        )
     for case in cases:
         rule = case["rule"]
         if "file" in case:
@@ -392,11 +430,18 @@ def check_schemas(base: str, report: Report, wanted: set[str] | None) -> None:
 def check_agreement(report: Report) -> None:
     """Rules that span two contracts (AGENTS.md Section 7, Identifiers)."""
     classes = load(CONTRACTS / "classes.yaml")
-    by_detector = {name: {c["name"] for c in det["classes"]} for name, det in classes["detectors"].items()}
+    by_detector = {
+        name: {c["name"] for c in det["classes"]}
+        for name, det in classes["detectors"].items()
+    }
     signals = [s["name"] for s in classes["signals"]]
     obs = load(CONTRACTS / "observations.schema.json")
     sources = obs["$defs"]["source"]["enum"]
-    _expect(report, sorted(sources) == sorted(signals), f"C2 reading sources {sources} must equal C9 signals {signals}")
+    _expect(
+        report,
+        sorted(sources) == sorted(signals),
+        f"C2 reading sources {sources} must equal C9 signals {signals}",
+    )
     for path in sorted(CONTRACTS.glob("*.schema.json")):
         schema = load(path)
         version = schema.get("properties", {}).get("schema_version")
@@ -409,20 +454,43 @@ def check_agreement(report: Report) -> None:
 
     signal_kinds = {s["name"]: s["kinds"] for s in classes["signals"]}
     vocabulary = load(CONTRACTS / "vocabulary.schema.json")
-    state_words = set(vocabulary["$defs"]["fact_value"]["enum"]) | {"covered", "occluded", "hidden", "visible"}
-    name_rule = load(CONTRACTS / "classes.schema.json")["$defs"]["detector"]["properties"]["classes"]["items"]
+    state_words = set(vocabulary["$defs"]["fact_value"]["enum"]) | {
+        "covered",
+        "occluded",
+        "hidden",
+        "visible",
+    }
+    name_rule = load(CONTRACTS / "classes.schema.json")["$defs"]["detector"][
+        "properties"
+    ]["classes"]["items"]
     pattern = name_rule["properties"]["name"]["allOf"][1]["not"]["pattern"]
     banned = set(pattern.removeprefix("(^|_)(").removesuffix(")$").split("|"))
     _expect(
-        report, state_words <= banned, f"C9 class-name rule must ban every state word; missing {sorted(state_words - banned)}"
+        report,
+        state_words <= banned,
+        f"C9 class-name rule must ban every state word; missing {sorted(state_words - banned)}",
     )
     rules = obs["$defs"]["source_kinds"]["allOf"]
-    schema_map = {r["if"]["properties"]["sources"]["contains"]["const"]: r["then"]["properties"]["kind"]["enum"] for r in rules}
+    schema_map = {
+        r["if"]["properties"]["sources"]["contains"]["const"]: r["then"]["properties"][
+            "kind"
+        ]["enum"]
+        for r in rules
+    }
     perception = obs["$defs"]["perception_source"]["enum"]
     wanted = {name: signal_kinds[name] for name in perception}
-    _expect(report, schema_map == wanted, f"C2 source_kinds {schema_map} must equal C9's map for {perception}: {wanted}")
+    _expect(
+        report,
+        schema_map == wanted,
+        f"C2 source_kinds {schema_map} must equal C9's map for {perception}: {wanted}",
+    )
 
-    graphs = {g["graph_id"]: g for g in (load(p) for p in sorted((CONTRACTS / "fixtures/graph/valid").glob("*.json")))}
+    graphs = {
+        g["graph_id"]: g
+        for g in (
+            load(p) for p in sorted((CONTRACTS / "fixtures/graph/valid").glob("*.json"))
+        )
+    }
     for path in sorted((CONTRACTS / "fixtures/log/valid").glob("*.jsonl")):
         lines = load(path)
         graph = graphs.get(lines[0].get("graph_id"))
@@ -452,18 +520,31 @@ def check_agreement(report: Report) -> None:
         if card["detector"] is None:
             continue
         unknown = set(card["classes"]) - by_detector[card["detector"]]
-        _expect(report, not unknown, f"C7 fixture {path.name}: classes {sorted(unknown)} are not in C9")
+        _expect(
+            report,
+            not unknown,
+            f"C7 fixture {path.name}: classes {sorted(unknown)} are not in C9",
+        )
 
     config = load(ROOT / "config/anchor.default.json")
     for detector, thresholds in config["ml"]["deploy_thresholds"].items():
         unknown = set(thresholds) - by_detector[detector]
         _expect(
-            report, not unknown, f"C3 ml.deploy_thresholds.{detector}: {sorted(unknown)} are not C9 {detector} classes"
+            report,
+            not unknown,
+            f"C3 ml.deploy_thresholds.{detector}: {sorted(unknown)} are not C9 {detector} classes",
         )
-    for detector in ("screw", "tool"):  # deployed detectors; the part detector waits on D12
-        missing = by_detector[detector] - set(config["ml"]["deploy_thresholds"].get(detector, {}))
+    for detector in (
+        "screw",
+        "tool",
+    ):  # deployed detectors; the part detector waits on D12
+        missing = by_detector[detector] - set(
+            config["ml"]["deploy_thresholds"].get(detector, {})
+        )
         _expect(
-            report, not missing, f"C3 ml.deploy_thresholds.{detector}: no threshold for C9 classes {sorted(missing)}"
+            report,
+            not missing,
+            f"C3 ml.deploy_thresholds.{detector}: no threshold for C9 classes {sorted(missing)}",
         )
 
     check_widget_fixtures(report, graphs["fixture-1000-replace_storage-v1"])
@@ -496,13 +577,25 @@ def check_widget_fixtures(report: Report, graph: Json) -> None:
         doc = load(path)
         step = steps.get(doc.get("step"))
         where = f"C10 fixture {path.name}"
-        _expect(report, step is not None, f"{where}: step {doc.get('step')} is not in the C1 fixture")
+        _expect(
+            report,
+            step is not None,
+            f"{where}: step {doc.get('step')} is not in the C1 fixture",
+        )
         if step is None:
             continue
-        _expect(report, doc.get("group") == step["group"], f"{where}: group {doc.get('group')}, the graph says {step['group']}")
+        _expect(
+            report,
+            doc.get("group") == step["group"],
+            f"{where}: group {doc.get('group')}, the graph says {step['group']}",
+        )
         for w in doc["widgets"]:
             here = f"{where} {w['id']}"
-            _expect(report, set(w.get("targets", [])) <= facts, f"{here}: targets {w.get('targets')} are not all C1 facts")
+            _expect(
+                report,
+                set(w.get("targets", [])) <= facts,
+                f"{here}: targets {w.get('targets')} are not all C1 facts",
+            )
             if w["origin"] == "step":
                 own = steps.get(w["step"])
                 _expect(
@@ -511,7 +604,11 @@ def check_widget_fixtures(report: Report, graph: Json) -> None:
                     f"{here}: {w['class']} is not among step {w['step']}'s widgets",
                 )
                 if own is not None and w["class"] == "W3":
-                    _expect(report, w["content"]["tool"] == own["tool"], f"{here}: tool is not step {w['step']}'s tool")
+                    _expect(
+                        report,
+                        w["content"]["tool"] == own["tool"],
+                        f"{here}: tool is not step {w['step']}'s tool",
+                    )
             if w["origin"] == "step_note":
                 own = steps.get(w["step"])
                 _expect(
@@ -523,7 +620,9 @@ def check_widget_fixtures(report: Report, graph: Json) -> None:
                 rule = rules.get(w["content"]["rule"])
                 _expect(
                     report,
-                    rule is not None and w["content"]["text"] == rule["text"] and w["content"]["part"] == rule["part"],
+                    rule is not None
+                    and w["content"]["text"] == rule["text"]
+                    and w["content"]["part"] == rule["part"],
                     f"{here}: rule, part or text differ from the C1 hazard rule",
                 )
 
@@ -558,7 +657,9 @@ def read_manifest() -> tuple[str, list[Contract]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--only", action="append", help="contract id to check, such as C1; repeatable")
+    parser.add_argument(
+        "--only", action="append", help="contract id to check, such as C1; repeatable"
+    )
     args = parser.parse_args(argv)
     wanted = set(args.only) if args.only else None
 
