@@ -8,9 +8,9 @@ ANCHOR guides a novice through laptop repair with augmented reality on a LiDAR i
 
 ## 2. Sources of truth
 
-The report defines the method. Where an ADR or an entry in `docs/report-deltas.md` names a departure from the report, that entry wins on the point it names. For any other disagreement the higher source wins, and you do not resolve it yourself: stop and raise it on the task's issue.
+The report defines the method. Where an ADR or an entry in `docs/report-deltas.md` names a departure from the report, that entry wins on the point it names. For any other disagreement, first look it up in the register of inconsistencies at the end of `docs/report-deltas.md`. An entry with an answer settles the point; an open or unconfirmed one says what will decide it. Cite the entry's ID (`INC-nn`) in your code comment or note. If the point is not in the register, the higher source wins, and you do not resolve it yourself: stop and raise it on the task's issue.
 
-1. The Deliverable II report, `docs/report/`. It defines the method.
+1. The Deliverable III report, `docs/report/` (`PLAN.md` D19). It defines the method.
 2. `docs/decisions/` (ADRs) and `docs/report-deltas.md`. They record every agreed departure from the report, and override it on those points only.
 3. `contracts/`. The interfaces between lanes.
 4. `PLAN.md`. Tasks, order, acceptance, and the decisions table (Section 2.1).
@@ -134,14 +134,14 @@ These restate the report. Code, prompts and tests must never break them. If a ta
 5. **A tap never clears a hazard.** Battery-connector unplugged must be confirmed by the VLM before the hazard clears.
 6. **Hazard warnings never wait on the network to appear.**
 7. **Thresholds come from configuration.** Starting values: W5 at 0.10, W6 at 0.30, the rest at 0.50, with the safety override for assumed values.
-8. **Widget limits.** Priority W5, W6, W3, W1, W2, W4; at most four part-anchored widgets at once.
+8. **Widget limits.** Priority W5, W6, W3, W1, W2, W4; at most four part-anchored widgets at once, where the markers of one displayed step, such as the rings on its screws, count as one (report 6.6.1).
 9. **No single-frame decisions.** A change counts only when it is clear and has lasted `t_conf`.
 10. **Unknown is not false.** When registration is not trusted, every fact is unknown and widgets dim. Never guess.
 11. **VLM calls are narrow.** One specific question per call, answers restricted to the allowed lists, at most three calls a minute on average, with the cooldown.
 12. **Swap by configuration.** Changing a detector file or the VLM provider needs no code change (NFR-06).
 13. **Privacy.** Camera frames are stored only with consent, off by default (NFR-07).
 14. **A hazard warning cannot be dismissed.** W5 clears only on evidence. Only W6 can be dismissed (FR-11).
-15. **A missing detection is never evidence.** A slot or part counts as changed only when its crop clearly differs from its stored reference while nothing covers it. Glare, blur and a hand over the part read as unknown. A screw is absent only when the signals of `PLAN.md` D15 agree; when they disagree, the VLM is asked, then the user.
+15. **A missing detection is never evidence.** A screw slot reads present or absent, nothing else (`PLAN.md` D20, proposed). A screw is absent only on positive evidence of an empty hole in its slot (report 5.4.2), never because its head was not detected. A hand or tool over a slot lowers its visible fraction: that is no evidence either way, not a state. A captive screw never shows an empty hole, so only the user's tap marks it loosened. A part counts as changed only when its crop clearly differs from its stored reference while nothing covers it. Glare, blur and a hand over the part read as unknown. When the signals disagree, the VLM is asked, then the user.
 16. **Assumed values start at the dangerous value.** The battery connector starts as plugged.
 17. **No borrowed procedure.** A graph is never made by adapting another device's procedure. A related model's resources are supporting evidence only, never the base or the only source (report 5.3.5, FR-03).
 
@@ -156,6 +156,7 @@ These restate the report. Code, prompts and tests must never break them. If a ta
 ## 10. Data, models, secrets
 
 - Never commit datasets, recordings, model weights, manuals or API keys. `data/`, `weights/` and `.env` are ignored; commit manifests with file hashes instead. Observation files (C2) hold no images and may be committed as test fixtures.
+- The app calls the hosted VLM directly (`PLAN.md` D10). Its API key is entered on the phone and stored in the Keychain. The key never enters the repository and is never built into the app (`.ipa`): Actions artifacts on this public repository can be downloaded by any logged-in GitHub user. No workflow, build setting or bundled file may carry it.
 - Never split by frame. Every split has three parts: train, tune and test.
 - For a model trained on the study laptops, keep one recording day and one operator out of training. For any claim about laptops not in training, keep that laptop out entirely. The unseen laptop (`PLAN.md` D13) is never recorded for training or tuning.
 - The test split is run once, with a frozen configuration. Do not tune on it and do not look at its failures to change the method. Ablation settings are listed in the freeze and run in the same pass.
@@ -196,7 +197,7 @@ There is no Mac. iOS changes are verified by the macOS CI build, which is free o
 ## 14. When you are blocked or unsure
 
 - **Blocked by another task or by hardware:** comment on the issue with what is missing, label it `blocked`, unassign yourself if you cannot continue, and take another ready task.
-- **The report is ambiguous:** implement the most literal reading behind a named option, add a test for each reading, and record the question in your note and in the issue. Do not pick silently.
+- **The report is ambiguous:** check the register of inconsistencies in `docs/report-deltas.md` first. If the point is not there, implement the most literal reading behind a named option, add a test for each reading, and record the question in your note and in the issue. Do not pick silently. Append the point to the register as an open entry, with the next free ID (the one entry Section 5 allows). If two open pull requests take the same ID, the one that merges second renumbers its entry.
 - **Your result misses the acceptance target:** hand off anyway, with the numbers and what you tried. Do not keep tuning past the task's hours without telling the lane owner.
 - **You found something outside your task:** open an issue. Do not fix it in your branch.
 - **A gate did not pass:** only a human decides what happens next. Do not start a task that sits after the gate.
