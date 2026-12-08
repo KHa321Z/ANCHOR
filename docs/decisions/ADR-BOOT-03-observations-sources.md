@@ -1,22 +1,34 @@
-# ADR-BOOT-03: Every reading names its sources; taps and VLM answers are lines of their own
+# ADR-BOOT-03: Every reading names its source; a screw reading is as D20 defines it
 
 Status: proposed
-Date: 2026-12-08
+Date: 2026-12-08 (revised after D20 and the register of inconsistencies)
 Task: BOOT-03
 
 ## Context
 
-D15 replaces trained per-state classifiers with change signals: a crop's change from its stored reference, a tool contact (tip in the slot, then lift), LiDAR depth, and a count in the mat's screw tray. The VLM and the user's tap also confirm values. D3 (report 5.4.2, Table 6.2, 7.1.5.1, Table 7.3) still reads screws from the screw detector's `screw` and `screw_hole` boxes. The gate (CORE-03), the sequencer and the evaluation need to know where each reading came from, and REF and iOS must emit the same thing.
+- **How screws are read is open** (INC-01).
+  - The detector route reads each slot from the screw detector's `screw` and `screw_hole` boxes (report 7.1.5.1). It is being tried first.
+  - The crop route reads the slot's crop against its stored reference, plus a tool contact (D15). It is the fallback.
+- **What a screw reading is** has been proposed as D20 (INC-02). The fastener fact is present or absent. Each slot gets one reading per frame, with the evidence for each value, the visible fraction and the source (`detector` or `crop`). "Covered" means low visibility. `loosened` is set only by the user's tap, for captive screws.
+- **Other parts** are read by crop change, contact and depth (D15, INC-22, INC-26).
 
 ## Decision
 
-- C9 (`contracts/classes.yaml`) lists six signals: `change`, `contact`, `depth`, `tray`, `vlm`, `tap`. C2's `source` enum is the same list; `validate.py` checks they agree.
-- A C2 frame reading carries `sources`, a non-empty set drawn from the four perception signals. There is no `detector` source: a detection is evidence of where a part is, not of its state, and a missing detection is never evidence (invariant 15).
-- A tap (`mark_done`, `confirm_value`, `dismiss_warning`) and a VLM answer are their own line types in C2, with their own time stamps. They are never folded into a frame's readings, so a replay can drop or swap them.
-- C9 keeps `screw_hole` and the empty-slot classes as landmark classes (role `landmark`): registration and slot finding use them, but state does not.
-- C6 state entries may carry the same `sources`, so the log says what confirmed each value.
+- **Signals.** C9 (`contracts/classes.yaml`) lists eight signals: `change`, `contact`, `depth`, `tray`, `detector`, `crop`, `vlm` and `tap`. C2's `source` enum is the same list, and `validate.py` checks that the two agree.
+- **Screw slot readings.** A C2 reading for a screw slot (kind `fastener`) names `detector` or `crop`. The schema accepts either, so the contracts assume neither route until INC-01 is decided.
+  - Its scores are `present` and `absent` only.
+  - A covered slot has both scores at 0 and a high `hidden` share. There is no `covered` value or class.
+  - Detector-route evidence (`screw_box`, `hole_box`) and crop-route evidence (`change_distance`, `contact_lift`) are optional debug fields.
+- **Other readings** name `change`, `contact` or `depth`.
+  - The camera never scores `loosened` (D20) or the cover's `released` (D15, INC-23).
+  - The tray count is a frame field (`tray`), not a reading source (INC-25).
+- **One field for visibility.** D20's visible fraction is written as `hidden` = 1 − visible, for every reading. One field means `occ_share` (report 5.5.2) and pyref's gate (`gate.py`, `slots.py`) apply unchanged.
+- **Taps and VLM answers.** A tap (`mark_done`, `confirm_value`, `dismiss_warning`) and a VLM answer are their own line types in C2, never folded into a frame's readings. `confirm_value` is the only way to set a captive screw's `loosened`.
+- **The class sheet.**
+  - C9 has no state classes. `screw` (a head) and `screw_hole` (an empty hole) are things, and the class-name rule rejects names ending in a state word, `covered` and `loosened` included.
+  - Whether the screw detector runs once per face (D16) or on changed frames depends on INC-01. C9 says so and does not decide it.
 
 ## Consequences
 
-- D15 wins over D3 on screws for now. The conflict is listed as open question 1 in the BOOT-03 pull request; if the team reverts to D3's detector reading, `detector` is added as a perception source with a contract bump.
-- Orientation (lid up or underside up) is read by registration, which none of the six signals names. C2 reports it through `registration.face`; whether `registration` should become a seventh source is open question 4.
+- REF-04 and ML-15 can implement either route without a contract change. The route that wins in INC-01 is recorded by its own task. If the loser is dropped, its source name stays in C9 unused, or is removed by a contract change.
+- Orientation is still read by registration (`registration.face`), which none of the eight signals names (INC-13, still open).

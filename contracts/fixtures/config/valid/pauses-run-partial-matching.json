@@ -26,5 +26,12 @@
     "tool_model": null,
     "crop_embedder": null
   },
-  "vlm": {"in_session": "mock", "graph_build": "mock"}
+  "vlm": {"in_session": "mock", "graph_build": "mock"},
+  "ml": {
+    "deploy_thresholds": {
+      "screw": {"screw": 0.3, "screw_hole": 0.4},
+      "part": {"battery": 0.5, "ssd": 0.45},
+      "tool": {"screwdriver": 0.35}
+    }
+  }
 }

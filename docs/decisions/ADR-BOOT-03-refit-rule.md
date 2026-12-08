@@ -1,12 +1,12 @@
 # ADR-BOOT-03: "Every step before the cover refit is done" is a sequencer rule
 
 Status: proposed
-Date: 2026-12-08
+Date: 2026-12-08 (revised: register ID cited)
 Task: BOOT-03
 
 ## Context
 
-Report 5.2.3 requires every step before the cover refit to be done before the cover goes back on. `PLAN.md` Section 5 point 3 asks whether that is a precondition in the graph or a rule in the sequencer.
+Report 5.2.3 requires every step before the cover refit to be done before the cover goes back on. `PLAN.md` Section 5 point 3 asks whether that is a precondition in the graph or a rule in the sequencer. The answer below is a default proposed in BOOT-03, not yet confirmed (INC-12).
 
 ## Decision
 

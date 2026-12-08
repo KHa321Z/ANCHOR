@@ -22,5 +22,12 @@
   "widget_limit": 4,
   "core": {"unknown_frame": "ends_run", "step_note_dims_others": true},
   "models": {"screw_detector": null, "part_detector": null, "tool_model": null, "crop_embedder": null},
-  "vlm": {"in_session": "mock", "graph_build": "mock"}
+  "vlm": {"in_session": "mock", "graph_build": "mock"},
+  "ml": {
+    "deploy_thresholds": {
+      "screw": {"screw": 0.3, "screw_hole": 0.435},
+      "part": {},
+      "tool": {"screwdriver": 0.32, "plastic_pry_tool": 0.59, "metal_pry_tool": 0.78, "tweezers": 0.74}
+    }
+  }
 }

@@ -177,11 +177,13 @@
         },
         {
           "if": {"properties": {"kind": {"const": "fastener"}}, "required": ["kind"]},
-          "then": {"properties": {"scores": {"propertyNames": {"enum": ["present", "absent", "loosened"]}}}}
+          "then": {"properties": {"scores": {"propertyNames": {"enum": ["present", "absent"]}}}},
+          "description": "D20 (INC-02): the camera reads a screw as present or absent only. `loosened` is set by the user's tap alone, for captive screws, and `covered` is low visibility, not a value."
         },
         {
           "if": {"properties": {"kind": {"const": "cover"}}, "required": ["kind"]},
-          "then": {"properties": {"scores": {"propertyNames": {"enum": ["attached", "released", "removed"]}}}}
+          "then": {"properties": {"scores": {"propertyNames": {"enum": ["attached", "removed"]}}}},
+          "description": "D15 (INC-23): the camera does not read `released`."
         },
         {
           "if": {"properties": {"kind": {"const": "connector"}}, "required": ["kind"]},

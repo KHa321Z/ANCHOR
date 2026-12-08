@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/classes.schema.json",
   "title": "C9 Class sheet",
-  "description": "Shape of contracts/classes.yaml: the classes of the three detectors of D16, one definition each, and the change signals of D15. There is no place for a state classifier: the only detectors are screw, part and tool (D15: no screw-state classes). Contract version 0.1.0.",
+  "description": "Shape of contracts/classes.yaml: the classes of the three detectors of D16, one definition each, and the signals that read facts (D15, D20). There is no place for a state classifier: the only detectors are screw, part and tool, and a screw is present or absent and nothing else (D20). Contract version 0.1.0.",
   "x-contract": "C9",
   "x-version": "0.1.0",
   "type": "object",
@@ -28,7 +28,7 @@
         "additionalProperties": false,
         "required": ["name", "definition", "kinds"],
         "properties": {
-          "name": {"enum": ["change", "contact", "depth", "tray", "vlm", "tap"]},
+          "name": {"enum": ["change", "contact", "depth", "tray", "detector", "crop", "vlm", "tap"]},
           "definition": {"type": "string", "minLength": 20},
           "kinds": {
             "description": "The fact kinds this signal can read.",
@@ -61,14 +61,24 @@
                   {"$ref": "vocabulary.schema.json#/$defs/class_name"},
                   {
                     "description": "A class is a thing, never a state of one (D15).",
-                    "not": {"pattern": "(^|_)(present|absent|loosened|plugged|unplugged|seated|raised|removed|released|covered|open|closed)$"}
+                    "not": {
+                      "pattern": "(^|_)(present|absent|loosened|plugged|unplugged|seated|raised|removed|released|covered|open|closed)$"
+                    }
                   }
                 ]
               },
-              "definition": {"description": "One definition, used for every source (report 7.1.2).", "type": "string", "minLength": 20},
+              "definition": {
+                "description": "One definition, used for every source (report 7.1.2).",
+                "type": "string",
+                "minLength": 20
+              },
               "role": {
                 "description": "part: something a step acts on; landmark: used to register a face or find a slot; tool: a tool in the kit.",
                 "enum": ["part", "landmark", "tool"]
+              },
+              "provisional": {
+                "description": "Not in report Table 7.2 and not yet confirmed (INC-04). Code must not depend on it being detected.",
+                "const": true
               }
             }
           }

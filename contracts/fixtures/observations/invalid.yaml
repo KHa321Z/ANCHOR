@@ -2,10 +2,35 @@
 # valid/fixture-stream.jsonl: 1 processed frame, 2 skipped frame, 3 frame with a
 # hand contact, 5 dismissal tap, 7 VLM answer, 8 mark-done tap.
 
-- rule: A reading's sources come from the D15 signals; there is no detector source (D15, open question 1)
+- rule: A screw slot's reading comes from the detector or a crop (D20, INC-02)
   base: valid/fixture-stream.jsonl
-  patch: [{op: replace, path: /1/readings/0/sources/0, value: detector}]
+  patch: [{op: replace, path: /1/readings/0/sources/0, value: change}]
   expect: /1/readings/0/sources/0
+
+- rule: Only a screw slot's reading names detector or crop (D20)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: replace, path: /6/readings/1/sources/0, value: crop}]
+  expect: /6/readings/1/sources/0
+
+- rule: The tray count is a frame field, never a slot reading's source (D15, INC-25)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /3/readings/0/sources/-, value: tray}]
+  expect: /3/readings/0/sources/1
+
+- rule: The camera never scores loosened; only a tap sets it (D20, report 5.4.5)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /1/readings/0/scores/loosened, value: 0.2}]
+  expect: /1/readings/0/scores
+
+- rule: Covered is low visibility, not a value (D20)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /3/readings/1/scores/covered, value: 0.9}]
+  expect: /3/readings/1/scores
+
+- rule: The camera does not read the cover's released (D15, INC-23)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /6/readings/0/scores/released, value: 0.05}]
+  expect: /6/readings/0/scores
 
 - rule: Taps and VLM answers are lines of their own, not frame readings (report 5.5)
   base: valid/fixture-stream.jsonl

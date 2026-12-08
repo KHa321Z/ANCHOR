@@ -6,13 +6,13 @@ info:
   description: |
     The team server on the active GPU PC (D7), reached over Tailscale HTTPS. It builds and
     stores procedure graphs (report 5.3, 6.4.3), keeps the resource store (FR-21), returns
-    part outlines (report 5.10.3), serves the configuration, and proxies every VLM call so
-    that no VLM key ships in the app (D10, ADR-BOOT-03-vlm-through-server). No service holds
-    session state (report 6.3.1). Messages are JSON; images are base64 JPEG crops and masks
-    are base64 PNG (report 6.6.2). Every route needs the API key (PLAN.md 2.3).
+    part outlines (report 5.10.3) and serves the configuration. No service holds session
+    state (report 6.3.1). Messages are JSON; images are base64 JPEG crops and masks are base64
+    PNG (report 6.6.2). Every route needs the server's API key (PLAN.md 2.3).
 
-    A VLM answer carries the model, the prompt version and the latency, so the app can log
-    them (report Table 4.10, 6.7.3). Contract version 0.1.0.
+    In-session VLM calls do not pass through this server: the app calls the hosted VLM
+    directly, as report 6.3 and Table 6.1 have it (D10 rejected, INC-06). The server calls
+    the VLM only to build graphs. Contract version 0.1.0.
   x-contract: C5
   x-version: 0.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
@@ -27,7 +27,6 @@ tags:
   - {name: graphs}
   - {name: resources}
   - {name: segmentation}
-  - {name: vlm}
 
 paths:
   /health:
@@ -211,46 +210,16 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorised"}
         "422": {$ref: "#/components/responses/Invalid"}
 
-  /v1/vlm/ask:
-    post:
-      tags: [vlm]
-      operationId: askVlm
-      summary: One narrow in-session question to the hosted VLM, for one reason of report Table 5.9 (invariant 11).
-      description: |
-        The app decides when to ask (CORE-07: cooldown, calls per minute, urgency order); the
-        server holds the keys, calls the provider configured in `vlm.in_session` (C3), and
-        refuses calls beyond its budget with 429. A call that the provider does not answer in
-        time returns outcome `timed_out` with status 200, so the app follows report 5.8.4.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: "#/components/schemas/VlmRequest"}
-      responses:
-        "200":
-          description: The answer, checked against the allowed lists.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/VlmAnswer"}
-        "401": {$ref: "#/components/responses/Unauthorised"}
-        "422": {$ref: "#/components/responses/Invalid"}
-        "429":
-          description: Over the call budget (docs/vlm-costs.md) or the rate limit.
-          headers:
-            Retry-After:
-              description: Seconds to wait.
-              schema: {type: integer, minimum: 0}
-          content:
-            application/problem+json:
-              schema: {$ref: "#/components/schemas/Problem"}
-
 components:
   securitySchemes:
     apiKey:
       type: apiKey
       in: header
       name: X-API-Key
-      description: The server's key, from its .env. It is not a VLM provider key.
+      description: >-
+        The server's own key, from its .env on the server. It is not a VLM provider key. The app's copy
+        is handled like the VLM key (AGENTS.md Section 10): entered on the phone and kept in the Keychain,
+        never in the repository or the app build.
 
   parameters:
     ModelId:
@@ -301,7 +270,7 @@ components:
         status: {const: ok}
         version: {description: Server code revision., type: string}
         contracts: {description: Contract version the server follows., $ref: "./vocabulary.schema.json#/$defs/schema_version"}
-        vlm: {description: "Providers in use (C3 `vlm`).", type: object, additionalProperties: {type: string}}
+        graph_build_vlm: {description: "The provider the graph builder calls (C3 `vlm.graph_build`).", type: string}
 
     Image:
       description: A base64 JPEG (report 6.6.2).
@@ -386,165 +355,3 @@ components:
         box: {$ref: "#/components/schemas/Box"}
         model: {type: string, minLength: 1}
         latency_ms: {type: number, minimum: 0}
-
-    FactValue:
-      type: object
-      additionalProperties: false
-      required: [fact, value]
-      properties:
-        fact: {$ref: "./vocabulary.schema.json#/$defs/id"}
-        value: {$ref: "./vocabulary.schema.json#/$defs/fact_value"}
-
-    VlmRequest:
-      description: |
-        One question for one reason of report Table 5.9, with only what it needs (report
-        5.8.3): crops of the parts it is about, or the whole frame for a scene question
-        (heartbeat, second stall, user question); a short text summary of what perception saw;
-        the task context; and the allowed answers.
-      type: object
-      additionalProperties: false
-      required: [request_id, session_id, graph_id, reason, summary, context, allowed]
-      properties:
-        request_id: {type: string, minLength: 1}
-        session_id: {$ref: "./vocabulary.schema.json#/$defs/session_id"}
-        graph_id: {type: string, minLength: 1}
-        reason: {$ref: "./vocabulary.schema.json#/$defs/vlm_reason"}
-        crops:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [image, fact]
-            properties:
-              image: {$ref: "#/components/schemas/Image"}
-              fact: {$ref: "./vocabulary.schema.json#/$defs/id"}
-        frame: {$ref: "#/components/schemas/Image"}
-        summary: {description: "Such as \"slot 5 hidden by a hand for 2 s\".", type: string}
-        context:
-          type: object
-          additionalProperties: false
-          required: [state, expected_steps]
-          properties:
-            state:
-              description: The relevant facts in the state, with how each is known.
-              type: array
-              items:
-                type: object
-                additionalProperties: false
-                required: [fact, value, known]
-                properties:
-                  fact: {$ref: "./vocabulary.schema.json#/$defs/id"}
-                  value: {$ref: "./vocabulary.schema.json#/$defs/fact_value"}
-                  known: {$ref: "./vocabulary.schema.json#/$defs/known"}
-            expected_steps: {type: array, items: {$ref: "./vocabulary.schema.json#/$defs/id"}}
-            current_step: {$ref: "./vocabulary.schema.json#/$defs/id"}
-            target_untouched: {description: "For off_graph: whether the expected step's target is untouched (report 5.7.2).", type: boolean}
-            verify: {description: The values to confirm., type: array, minItems: 1, items: {$ref: "#/components/schemas/FactValue"}}
-        allowed:
-          description: The allowed answers (report 5.8.3); the answer is checked against them.
-          type: object
-          additionalProperties: false
-          required: [widget_classes, step_ids, mistake_kinds]
-          properties:
-            widget_classes: {type: array, items: {$ref: "./vocabulary.schema.json#/$defs/widget_class"}}
-            step_ids: {type: array, items: {$ref: "./vocabulary.schema.json#/$defs/id"}}
-            mistake_kinds: {type: array, items: {$ref: "./vocabulary.schema.json#/$defs/mistake_kind"}}
-        question: {description: The user's own question (UC-06)., type: string, minLength: 1}
-      allOf:
-        - if: {properties: {reason: {enum: [verify, hazard_clear, fine_state]}}}
-          then:
-            required: [crops]
-            properties:
-              crops: {minItems: 1}
-              context: {required: [verify]}
-        - if: {properties: {reason: {enum: [heartbeat, second_stall, user_question]}}}
-          then: {required: [frame]}
-        - if: {properties: {reason: {const: user_question}}}
-          then: {required: [question]}
-
-    VlmAnswer:
-      description: |
-        The VLM's answer (report 5.8.3), with what the session log needs (Table 4.10). Stated
-        confidences are the model's own; the app calibrates them (report 5.9.4). The VLM never
-        draws: widgets are chosen from the fixed set and pass the trigger policy.
-      type: object
-      additionalProperties: false
-      required: [request_id, reason, model, prompt_version, latency_ms, outcome]
-      properties:
-        request_id: {type: string, minLength: 1}
-        reason: {$ref: "./vocabulary.schema.json#/$defs/vlm_reason"}
-        model: {description: The provider's model name., type: string, minLength: 1}
-        prompt_version: {description: Version of the prompt file used (report 6.7.3)., type: string, minLength: 1}
-        latency_ms: {type: number, minimum: 0}
-        outcome:
-          description: "`inconclusive`: the VLM cannot see the part; `timed_out`: no answer in time (report 5.8.4)."
-          enum: [answered, inconclusive, timed_out]
-        verify:
-          type: array
-          minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [fact, value, result, confidence]
-            properties:
-              fact: {$ref: "./vocabulary.schema.json#/$defs/id"}
-              value: {$ref: "./vocabulary.schema.json#/$defs/fact_value"}
-              result: {enum: [confirmed, rejected, inconclusive]}
-              confidence: {$ref: "./vocabulary.schema.json#/$defs/unit_interval"}
-        mistake: {$ref: "./vocabulary.schema.json#/$defs/mistake_kind"}
-        fix:
-          description: Steps, each a graph step by id or a new step in the fixed vocabulary; simulated against the graph before it is shown (report 5.8.4).
-          type: array
-          items:
-            oneOf:
-              - type: object
-                additionalProperties: false
-                required: [step]
-                properties:
-                  step: {$ref: "./vocabulary.schema.json#/$defs/id"}
-              - type: object
-                additionalProperties: false
-                required: [type, target]
-                properties:
-                  type: {$ref: "./vocabulary.schema.json#/$defs/action_type"}
-                  target: {$ref: "./vocabulary.schema.json#/$defs/id"}
-                  text: {type: string}
-        causes:
-          description: "Second stall: likely causes, most likely first (report 5.7.3)."
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [cause, confidence]
-            properties:
-              cause: {enum: [unknown_fastener, clip, adhesive, prying_direction]}
-              where: {description: Where to look, in words., type: string}
-              confidence: {$ref: "./vocabulary.schema.json#/$defs/unit_interval"}
-        widgets:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required: [class, target, confidence]
-            properties:
-              class: {$ref: "./vocabulary.schema.json#/$defs/widget_class"}
-              target: {$ref: "./vocabulary.schema.json#/$defs/id"}
-              confidence: {$ref: "./vocabulary.schema.json#/$defs/unit_interval"}
-              text: {type: string}
-        reply: {description: A short reply to a user question., type: string, minLength: 1}
-      allOf:
-        - if:
-            properties: {reason: {enum: [verify, hazard_clear, fine_state]}, outcome: {const: answered}}
-          then: {required: [verify]}
-        - if:
-            properties: {reason: {const: off_graph}, outcome: {const: answered}}
-          then: {required: [mistake, fix]}
-        - if:
-            properties: {reason: {const: no_recovery_path}, outcome: {const: answered}}
-          then: {required: [fix]}
-        - if:
-            properties: {reason: {const: second_stall}, outcome: {const: answered}}
-          then: {required: [causes]}
-        - if:
-            properties: {reason: {const: user_question}, outcome: {const: answered}}
-          then: {required: [reply]}

@@ -10,7 +10,8 @@
   "required": [
     "schema_version", "tau_ssim", "t_conf", "min_time", "h_touch", "c_high", "c_low", "occ_share",
     "touch_share", "min_inliers", "max_error", "heartbeat", "stall_timer", "theta", "tau", "L",
-    "graph_correction_attempts", "vlm_call_limit", "vlm_cooldown", "widget_limit", "core", "models", "vlm"
+    "graph_correction_attempts", "vlm_call_limit", "vlm_cooldown", "widget_limit", "core", "models", "vlm",
+    "ml"
   ],
   "properties": {
     "$schema": {"type": "string"},
@@ -167,13 +168,48 @@
       }
     },
     "vlm": {
-      "description": "The VLM provider of each slot behind the server's adapter, so the provider is swapped by configuration (NFR-06, D6, D10). `mock` until VLM-02 chooses.",
+      "description": "The VLM provider of each slot, so the provider is swapped by configuration (NFR-06, D6). `in_session`: the provider the app calls directly (D10 rejected, INC-06); its API key is entered on the phone and kept in the Keychain, never here (AGENTS.md Section 10). `graph_build`: the provider the server's graph builder calls. `mock` until VLM-02 chooses.",
       "type": "object",
       "additionalProperties": false,
       "required": ["in_session", "graph_build"],
       "properties": {
         "in_session": {"type": "string", "minLength": 1},
         "graph_build": {"type": "string", "minLength": 1}
+      }
+    },
+    "ml": {
+      "description": "Settings of the ML lane that report Table 6.3 does not name (AGENTS.md Section 7).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deploy_thresholds"],
+      "properties": {
+        "deploy_thresholds": {
+          "description": "Per-class deployment thresholds (report 7.1.3): the confidence of highest F1 on the validation split, never the test split. They decide which boxes are passed on; the gate's own thresholds are c_high and c_low. Code reads them here (invariant 7); a model card (C7) records the values its training run found, and the task that exports a model copies them here. contracts/validate.py checks every name is a class of that detector in C9.",
+          "x-origin": "report",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["screw", "part", "tool"],
+          "properties": {
+            "screw": {
+              "description": "Class name (C9 `screw` detector) to threshold. Report 7.1.3: 0.30 for screw, 0.435 for screw_hole.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            },
+            "part": {
+              "description": "Class name (C9 `part` detector) to threshold. Report 7.1.3 stores them per class without listing them, so this is empty until ML-03 or ML-07 writes them; the part detector must not run without them.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            },
+            "tool": {
+              "description": "Class name (C9 `tool` detector) to threshold. Report 7.1.3: 0.32 screwdriver, 0.59 plastic pry tool, 0.78 metal pry tool, 0.74 tweezers.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            }
+          }
+        }
       }
     }
   }

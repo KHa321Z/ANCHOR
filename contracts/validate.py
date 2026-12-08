@@ -365,6 +365,11 @@ def check_agreement(report: Report) -> None:
         unknown = set(card["classes"]) - by_detector[card["detector"]]
         _expect(report, not unknown, f"C7 fixture {path.name}: classes {sorted(unknown)} are not in C9")
 
+    config = load(ROOT / "config/anchor.default.json")
+    for detector, thresholds in config["ml"]["deploy_thresholds"].items():
+        unknown = set(thresholds) - by_detector[detector]
+        _expect(report, not unknown, f"C3 ml.deploy_thresholds.{detector}: {sorted(unknown)} are not C9 {detector} classes")
+
     part_classes = by_detector["part"]
     for path in sorted((CONTRACTS / "fixtures/graph/valid").glob("*.json")):
         graph = load(path)

@@ -15,8 +15,6 @@ contracts:
     also_valid: [config/anchor.default.json]
   - {id: C4, name: recording metadata, schema: recording-metadata.schema.json, fixtures: fixtures/recording-metadata}
   - {id: C4, name: recording events, schema: recording-events.schema.json, fixtures: fixtures/recording-events}
-  - {id: C5, name: VLM request, schema: server.openapi.yaml, pointer: /components/schemas/VlmRequest, fixtures: fixtures/server/vlm-request}
-  - {id: C5, name: VLM answer, schema: server.openapi.yaml, pointer: /components/schemas/VlmAnswer, fixtures: fixtures/server/vlm-answer}
   - {id: C5, name: graph build job, schema: server.openapi.yaml, pointer: /components/schemas/GraphBuildJob, fixtures: fixtures/server/graph-build-job}
   - {id: C5, name: segmentation request, schema: server.openapi.yaml, pointer: /components/schemas/SegmentRequest, fixtures: fixtures/server/segment-request}
   - {id: C5, name: segmentation reply, schema: server.openapi.yaml, pointer: /components/schemas/SegmentReply, fixtures: fixtures/server/segment-reply}

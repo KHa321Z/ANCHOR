@@ -49,3 +49,18 @@
   base: ../../../config/anchor.default.json
   patch: [{op: replace, path: /L, value: 6.5}]
   expect: /L
+
+- rule: Deployment thresholds lie from 0 to 1 (report 7.1.3)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /ml/deploy_thresholds/screw/screw_hole, value: 43.5}]
+  expect: /ml/deploy_thresholds/screw/screw_hole
+
+- rule: Each detector has its deployment thresholds in configuration, not in code (invariant 7)
+  base: ../../../config/anchor.default.json
+  patch: [{op: remove, path: /ml/deploy_thresholds/tool}]
+  expect: /ml/deploy_thresholds
+
+- rule: The VLM key never lives in configuration (AGENTS.md Section 10, INC-06)
+  base: ../../../config/anchor.default.json
+  patch: [{op: add, path: /vlm/api_key, value: not-a-key}]
+  expect: /vlm

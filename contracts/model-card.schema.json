@@ -156,7 +156,7 @@
       }
     },
     "deploy_thresholds": {
-      "description": "Per-class deployment threshold: the confidence of highest F1 on the validation split, never the test split (report 7.1.3). One per class; they decide which boxes are passed on, not the gate's c_high and c_low. They live here, not in C3, because they belong to one trained model (ADR-BOOT-03-configuration).",
+      "description": "Per-class deployment thresholds this training run found: the confidence of highest F1 on the validation split, never the test split (report 7.1.3). One per class. This is the record; code reads the values in use from C3 `ml.deploy_thresholds`, which the export task updates from this card (invariant 7, ADR-BOOT-03-configuration).",
       "type": "object",
       "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
       "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}

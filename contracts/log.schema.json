@@ -157,19 +157,7 @@
           "description": "The widget's confidence p (report 5.9.3).",
           "$ref": "vocabulary.schema.json#/$defs/unit_interval"
         },
-        "vlm": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["reason", "model", "prompt_version", "latency_ms", "outcome"],
-          "properties": {
-            "reason": {"$ref": "vocabulary.schema.json#/$defs/vlm_reason"},
-            "model": {"type": "string", "minLength": 1},
-            "prompt_version": {"type": "string", "minLength": 1},
-            "latency_ms": {"type": "number", "minimum": 0},
-            "outcome": {"enum": ["answered", "inconclusive", "timed_out", "refused"]},
-            "request_id": {"type": "string"}
-          }
-        },
+        "vlm": {"$ref": "#/$defs/vlm_call"},
         "graph_id": {"description": "For graph_built: the new graph's id.", "type": "string", "minLength": 1},
         "text": {
           "description": "Text shown, or the user's question. Never a name or other personal detail.",
@@ -205,6 +193,89 @@
         {
           "if": {"required": ["override"], "properties": {"override": {"const": true}}},
           "then": {"not": {"required": ["confidence"]}}
+        }
+      ]
+    },
+    "vlm_call": {
+      "description": "One in-session VLM call, written by the app, which calls the hosted VLM directly (D10 rejected, INC-06). Report Table 4.10 and 6.7.3: the model called, the prompt version and the latency; the rest says what was asked and answered, so calls can be audited against invariant 11 and the budget in docs/vlm-costs.md. Never the API key, and no image.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "provider", "model", "prompt_version", "latency_ms", "outcome"],
+      "properties": {
+        "reason": {"description": "Report Table 5.9.", "$ref": "vocabulary.schema.json#/$defs/vlm_reason"},
+        "provider": {
+          "description": "The provider configured in C3 `vlm.in_session`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "description": "The provider's model name, as the reply states it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt_version": {
+          "description": "Version of the prompt file used (report 6.7.3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "latency_ms": {
+          "description": "From sending the request to receiving the whole reply.",
+          "type": "number",
+          "minimum": 0
+        },
+        "outcome": {
+          "description": "answered; inconclusive: the VLM could not see the part; timed_out: no reply in time; refused: the provider refused or rate-limited the call (report 5.8.4).",
+          "enum": ["answered", "inconclusive", "timed_out", "refused"]
+        },
+        "request_id": {"type": "string", "minLength": 1},
+        "image": {
+          "description": "What was sent: crops of named facts, or the whole frame (report 5.8.3).",
+          "enum": ["crops", "frame", "none"]
+        },
+        "facts": {
+          "description": "The facts the question was about.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "results": {
+          "description": "For a verify, hazard_clear or fine_state call: the answer per value asked, with the VLM's stated confidence before calibration.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fact", "value", "result", "confidence"],
+            "properties": {
+              "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+              "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+              "result": {"enum": ["confirmed", "rejected", "inconclusive"]},
+              "confidence": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            }
+          }
+        },
+        "mistake": {
+          "description": "For an off_graph call: the mistake kind the VLM gave (report Table 5.8).",
+          "$ref": "vocabulary.schema.json#/$defs/mistake_kind"
+        },
+        "tokens": {
+          "description": "Usage as the provider reports it, for the cost record.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": {"type": "integer", "minimum": 0},
+            "output": {"type": "integer", "minimum": 0}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {"enum": ["verify", "hazard_clear", "fine_state"]},
+              "outcome": {"const": "answered"}
+            }
+          },
+          "then": {"required": ["results"]}
         }
       ]
     }
