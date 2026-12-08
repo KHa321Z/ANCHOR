@@ -612,3 +612,85 @@ def test_main_exit_code(repo, capsys):
     repo.write("notes/CORE-03.md", "# CORE-03: gate\n")
     repo.commit()
     assert check_pr.main(["--repo", str(repo.path), "--base", "main"]) == 0
+
+
+# --- Review round 1 (R3, R4, R7) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("title", "ok"),
+    [
+        ("CORE-03: gate (Algorithm 2)", True),
+        ("CORE-03:", True),
+        ("BOOT-02: gate", False),
+        ("CORE-031: gate", False),
+        ("gate for CORE-03", False),
+        ("", False),
+    ],
+)
+def test_task_pr_title_must_name_the_branch_task(repo, title, ok):
+    task(repo)
+    repo.commit()
+    found = errors(repo.check(title=title), "branch")
+    assert (found == []) == ok
+
+
+def test_title_is_not_checked_when_absent_or_on_plan_branches(repo):
+    task(repo)
+    repo.commit()
+    assert errors(repo.check()) == []
+    repo.git("checkout", "-q", "main")
+    repo.branch("plan/2026-12-09-x")
+    repo.write("PLAN.md", PLAN + "\nx\n")
+    repo.commit()
+    assert errors(repo.check(title="PLAN: anything")) == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/report/pytorch_model.bin",
+        "docs/report/model.gguf",
+        "ml/models/model.safetensors",
+        "ml/models/model.pth",
+        "ml/models/model.tflite",
+        "ml/models/model.mlmodel",
+    ],
+)
+def test_more_weight_formats_fail(path):
+    assert check_pr.data_problem(path)
+
+
+def test_size_exemption_covers_report_pdfs_only(repo):
+    repo.branch("plan/2026-12-09-report")
+    big = b"0" * (check_pr.MAX_BYTES + 1)
+    repo.write("docs/report/F26-151-D4.pdf", big)
+    repo.write("docs/report/appendix.txt", big)
+    repo.write("docs/deliverables/final.pdf", big)
+    repo.commit()
+    found = repo.check()
+    assert paths(errors(found, "data")) == {"docs/report/appendix.txt"}
+
+
+@pytest.mark.parametrize("label", [False, True])
+def test_label_on_plan_branch(repo, label):
+    repo.branch("plan/2026-12-09-x")
+    repo.write("PLAN.md", PLAN + "\nx\n")
+    repo.write("core/Sources/AnchorCore/X.swift", "import Foundation\n")
+    repo.commit()
+    found = repo.check(labels=["scope-approved"] if label else [])
+    lane = [f for f in found if f.rule == "lane-paths"]
+    assert [f.level for f in lane] == ["notice" if label else "error"]
+    assert errors(found) == ([] if label else lane)
+
+
+@pytest.mark.parametrize("label", [False, True])
+def test_label_on_import_branch(repo, label):
+    repo.branch("import/mixed")
+    repo.write("pyref/anchor_pyref/x.py", "x = 1\n")
+    repo.write("server/app.py", "x = 1\n")
+    repo.commit()
+    found = repo.check(labels=["scope-approved"] if label else [])
+    lane = [f for f in found if f.rule == "lane-paths"]
+    assert [f.level for f in lane] == ["notice" if label else "error"]
+    assert errors(found) == ([] if label else lane)

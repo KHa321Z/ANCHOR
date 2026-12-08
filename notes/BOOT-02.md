@@ -9,7 +9,7 @@ Human hours spent: not recorded (planned: 5)
 - Root `Makefile` with every target of `AGENTS.md` Section 6, plus `ci-<lane>` for all 15 lanes, `ci-lanes` and `check-pr`. Each recipe is one or two plain commands.
 - Placeholder Python packages, each with one passing test: `ml/` (`anchor_ml`), `server/` (`anchor_server`), `eval/` (`anchor_eval`), `tools/mat/` (`anchor_mat`). Stub entry points: `anchor_ml.export`, `anchor_mat`, `tools/blender/build_assets.py`, `anchor_pyref.replay`.
 - `.github/workflows/ci.yml`: a matrix job per Python lane with tests (`make ci-<lane>`), `ci-core` in the Swift container, and one `ci` job that passes only if all passed. It replaces `core-tests.yml` and `ref-tests.yml`. `ios-build.yml` is unchanged.
-- `scripts/check_pr.py` and `.github/workflows/check-pr.yml`, with 100 tests in `scripts/tests/test_check_pr.py`.
+- `scripts/check_pr.py` and `.github/workflows/check-pr.yml`, with 122 tests in `scripts/tests/test_check_pr.py`.
 
 ## How to run it
 On Linux, macOS or WSL2:
@@ -55,17 +55,19 @@ With #7 (`BOOT-04`) merged into this branch locally, `make ci-boot` ran all 130 
 | swift-format | the one in the Swift 6.1.2 toolchain | `make lint-swift`, settings in `.swift-format` |
 | Ubuntu runner | `ubuntu-24.04` | both workflows |
 | Actions | `actions/checkout@v7`, `actions/setup-python@v7` | both workflows |
+| setuptools (build backend) | 84.2.1 | `[build-system]` of `ml/`, `server/`, `eval/`, `tools/mat/` and `pyref/` |
 
 ## Decisions
 No ADR. Choices a reviewer should confirm:
 - **Lanes come from `PLAN.md` itself.** `check_pr.py` parses the Section 3 table (longest path prefix wins, so `server/graph_builder/` is GR and the rest of `server/` is SRV) and the Section 8 task IDs, from the base branch. "Repo root" means the files at the top level. `config/` is added to BOOT: the table does not list it, `README.md` gives it to BOOT, and `BOOT-03` writes it.
 - **BOOT may add files in any lane, never edit them.** That is what bootstrapping needs (this task's placeholders), and it protects lanes' existing work.
 - **A `scope-approved` label**, added only by a human, turns out-of-lane paths into notices: contracts and configuration (the lane owner's approval in `AGENTS.md` Section 5) and cross-lane tasks such as HW-04. It never relaxes the data, import or literal rules, and never allows `PLAN.md` or `AGENTS.md` on a task branch.
-- **Plan branches** may change `PLAN.md`, `AGENTS.md`, `CLAUDE.md`, `docs/implementation-plan.md`, `docs/report/` and append to the three shared docs; no note. **Import branches** must stay inside one lane (its paths plus its `<lane>-*.yml` workflows); threshold literals are warnings there, because imported code is kept unchanged. Any other branch name fails.
+- **Plan branches** may change `PLAN.md`, `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `.github/pull_request_template.md`, `docs/implementation-plan.md`, `docs/report/` and append to the three shared docs; no note. **Import branches** must stay inside one lane (its paths plus its `<lane>-*.yml` workflows); threshold literals are warnings there, because imported code is kept unchanged. Any other branch name fails.
 - **Threshold literals** are found on added lines of non-test `.py` and `.swift` files: a decimal compared with `<`, `<=`, `>`, `>=` (except 0.0 and 1.0), or a number given to a threshold name (report Table 6.3 names, the keys of `config/anchor.default.json` once it exists, and names with the words thresh, cutoff, heartbeat, stall, cooldown or a leading tau). Comments and strings are ignored. A comment containing `allow-literal` and the reason exempts a line.
-- **Data rule**: anything under `data/`, `weights/` or `runs/`; weights and arrays (`.pt`, `.onnx`, `.npy`, `.pkl` and others); recordings (`.mp4`, `.ply`, Stray Scanner `odometry.csv` and others); archives; `.env` files; images outside `docs/`, `ios/`, `assets/`, `contracts/`, `results/`; PDFs outside `docs/`; any file over 1 MiB outside `docs/report/` and `docs/deliverables/`.
+- **Data rule**: anything under `data/`, `weights/` or `runs/`; weights and arrays (`.pt`, `.pth`, `.safetensors`, `.bin`, `.gguf`, `.onnx`, `.tflite`, `.mlmodel`, `.mlpackage`, `.npy`, `.pkl` and others); recordings (`.mp4`, `.ply`, Stray Scanner `odometry.csv` and others); archives; `.env` files; images outside `docs/`, `ios/`, `assets/`, `contracts/`, `results/`; PDFs outside `docs/`; any file over 1 MiB, except PDFs under `docs/report/` and `docs/deliverables/`.
 - **A missing note** is a warning while the pull request is a draft, an error once it is ready for review.
-- **CI runs the base branch's `check_pr.py`**, so a pull request cannot weaken the check for itself.
+- **Task pull request titles** must start with the branch's task ID and a colon (`CORE-03: ...` on `task/CORE-03-gate`). The workflow passes the title with `--title`; without it the rule is skipped.
+- **`check-pr.yml` runs on `pull_request_target` and never runs the pull request's code.** It checks out the base commit only, with `contents: read` and no secrets, and runs the base branch's `check_pr.py` with the base branch's `PLAN.md`. The head is fetched as data (`refs/pull/<n>/head`) and read only through `git show` and `git diff`; nothing from it is checked out, installed, sourced or executed. So a pull request cannot weaken the check for itself, and the earlier fallback to a pull request's own copy of the script is gone. **Consequence for #8 itself:** `pull_request_target` uses the workflow file on `main`, which has none yet, so `check_pr` cannot run on this pull request; it runs on every pull request opened or updated after #8 merges. Its tests run here in `ci-boot`.
 
 ## Departures from the report or the plan
 None from the report. `pyref/ruff.toml` excludes the eight pyref v0 files from lint, because they fail ruff today; the first REF task that touches each file cleans it and removes it from the list (`pyref/README.md` already planned this).

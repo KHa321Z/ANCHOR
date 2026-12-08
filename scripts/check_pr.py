@@ -24,9 +24,10 @@ Run it on your branch before you push:
     python scripts/check_pr.py                # this branch against origin/main
     python scripts/check_pr.py --base main --branch task/CORE-03-gate
 
-CI runs the base branch's copy of this file on every pull request
-(.github/workflows/check-pr.yml), so a pull request cannot relax the rules for
-itself.
+CI runs the base branch's copy of this file, with the base branch's PLAN.md, on
+every pull request (.github/workflows/check-pr.yml, on pull_request_target). The
+pull request's head is only read with git show and git diff, never run, so a pull
+request cannot relax the rules for itself.
 """
 
 from __future__ import annotations
@@ -66,12 +67,13 @@ TASK_BRANCH = re.compile(r"^task/(?P<id>[A-Z]+-\d+)(?:-[A-Za-z0-9._-]+)?$")
 # --- Data, weights and secrets (AGENTS.md Section 10) ----------------------------
 
 MAX_BYTES = 1 << 20
-LARGE_FILES_OK = ("docs/report/", "docs/deliverables/")
+# Only report PDFs may exceed MAX_BYTES; any other file there keeps the limit.
+LARGE_PDFS_OK = ("docs/report/", "docs/deliverables/")
 IGNORED_DIRS = {"data", "weights", "runs"}  # as in .gitignore
 WEIGHT_EXT = {
-    ".pt", ".pth", ".ckpt", ".safetensors", ".onnx", ".mlmodel", ".tflite", ".h5",
-    ".keras", ".pb", ".engine", ".weights", ".npy", ".npz", ".pkl", ".pickle",
-    ".joblib",
+    ".pt", ".pth", ".ckpt", ".safetensors", ".onnx", ".mlmodel", ".mlpackage",
+    ".tflite", ".h5", ".keras", ".pb", ".engine", ".weights", ".bin", ".gguf",
+    ".npy", ".npz", ".pkl", ".pickle", ".joblib",
 }  # fmt: skip
 MODEL_DIR_EXT = (".mlpackage", ".mlmodelc")
 MEDIA_EXT = {
@@ -464,7 +466,8 @@ def check_data(git: Git, head: str, changes: Sequence[Change]) -> list[Finding]:
         if ch.status == "D":
             continue
         msg = data_problem(ch.path)
-        if msg is None and not ch.path.startswith(LARGE_FILES_OK):
+        big_pdf_ok = ch.path.startswith(LARGE_PDFS_OK) and ch.path.endswith(".pdf")
+        if msg is None and not big_pdf_ok:
             size = git.size(head, ch.path)
             if size > MAX_BYTES:
                 msg = (
@@ -674,11 +677,17 @@ def check(
     *,
     draft: bool = False,
     labels: Iterable[str] = (),
+    title: str | None = None,
 ) -> list[Finding]:
+    """Check ``head`` against ``base``. The lane rules come from the base only.
+
+    ``title`` is the pull request title; on a task branch it must start with the
+    branch's task ID (AGENTS.md Section 4). None skips that check (local runs).
+    """
     labels = set(labels)
     merge_base = git.merge_base(base, head)
     findings: list[Finding] = []
-    plan_text = git.show(base, "PLAN.md") or git.show(head, "PLAN.md") or ""
+    plan_text = git.show(base, "PLAN.md") or ""
     try:
         plan = parse_plan(plan_text)
     except PlanError as e:
@@ -701,6 +710,18 @@ def check(
                 git, plan, merge_base, head, changes, task_id, labels
             )
             findings += check_note(git, head, task_id, draft)
+            if title is not None and not re.match(
+                rf"{re.escape(task_id)}:(\s|$)", title.strip()
+            ):
+                findings.append(
+                    Finding(
+                        "error",
+                        "branch",
+                        f"the pull request title must start with '{task_id}: ', the "
+                        f"task of branch {branch} (AGENTS.md Section 4); it is "
+                        f"'{title.strip()}'",
+                    )
+                )
     elif kind == "plan":
         findings += check_plan_paths(git, merge_base, head, changes, labels)
     elif kind == "import":
@@ -753,6 +774,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--branch", help="head branch name (default: the current branch)")
     ap.add_argument("--draft", action="store_true", help="the pull request is a draft")
     ap.add_argument("--labels", default="", help="labels, comma-separated or JSON")
+    ap.add_argument("--title", help="pull request title (CI passes it)")
     args = ap.parse_args(argv)
     git = Git(args.repo)
     branch = args.branch or git.current_branch()
@@ -763,6 +785,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         branch,
         draft=args.draft,
         labels=parse_labels(args.labels),
+        title=args.title,
     )
     return report(findings, github=os.environ.get("GITHUB_ACTIONS") == "true")
 

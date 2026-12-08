@@ -1,12 +1,20 @@
-# Runs scripts/check_pr.py on every pull request (BOOT-02, AGENTS.md Sections 5,
-# 7 and 10). It runs the BASE branch's copy of the script, so a pull request cannot
-# relax the rules for itself; a change to check_pr.py takes effect once merged.
+# Runs scripts/check_pr.py on every pull request (BOOT-02, AGENTS.md Sections 4,
+# 5, 7 and 10).
+#
+# It runs on pull_request_target, so GitHub takes THIS FILE from the base branch,
+# never from the pull request: a pull request cannot edit or remove its own gate.
+# That trigger is safe here only because of the rules below; keep them.
+# - Read-only token, no secrets.
+# - Only the base branch is checked out. The script and PLAN.md come from it.
+# - The pull request's head is fetched as git objects and read only through
+#   `git show` and `git diff` (inside check_pr.py). Nothing from the head is
+#   checked out, installed, sourced or run.
 # Label changes re-run it: a human's `scope-approved` label turns approved
 # out-of-lane paths into notices.
 name: check-pr
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
 
 concurrency:
@@ -22,28 +30,30 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       BRANCH: ${{ github.head_ref }}
+      TITLE: ${{ github.event.pull_request.title }}
       LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
       DRAFT: ${{ github.event.pull_request.draft }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the base branch only
+        uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11.18"
+      - name: Fetch the pull request's head as data
+        run: |
+          git fetch --no-tags origin "+refs/pull/$PR_NUMBER/head:refs/remotes/pr/head"
+          test "$(git rev-parse refs/remotes/pr/head)" = "$HEAD_SHA"
       - name: Check the pull request against the base branch's rules
         run: |
-          script="$RUNNER_TEMP/check_pr.py"
-          if git cat-file -e "$BASE_SHA:scripts/check_pr.py" 2>/dev/null; then
-            git show "$BASE_SHA:scripts/check_pr.py" > "$script"
-          else
-            # Only the pull request that adds check_pr.py runs its own copy.
-            cp scripts/check_pr.py "$script"
-          fi
           draft=
           if [ "$DRAFT" = true ]; then draft=--draft; fi
-          python "$script" --repo . --base "$BASE_SHA" --head "$HEAD_SHA" \
-            --branch "$BRANCH" --labels "$LABELS" $draft
+          python scripts/check_pr.py --repo . --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --branch "$BRANCH" --title "$TITLE" --labels "$LABELS" $draft
