@@ -44,8 +44,14 @@ from pathlib import PurePosixPath
 # --- Rules that PLAN.md does not spell out as data -------------------------------
 
 PLAN_FILES = ("PLAN.md", "AGENTS.md", "CLAUDE.md")
-# What a plan branch may change (PLAN.md Section 13, and the plan revisions so far).
-PLAN_BRANCH_FILES = (*PLAN_FILES, "docs/implementation-plan.md")
+# What a plan branch may change (PLAN.md Section 13, and the plan revisions so far),
+# including the review protocol and the pull request template that follows it.
+PLAN_BRANCH_FILES = (
+    *PLAN_FILES,
+    "REVIEW.md",
+    ".github/pull_request_template.md",
+    "docs/implementation-plan.md",
+)
 PLAN_BRANCH_DIRS = ("docs/report/",)
 # Shared, append-only, union-merged (AGENTS.md Section 5, PLAN.md Section 11).
 APPEND_ONLY = ("docs/measurements.md", "docs/report-deltas.md", "docs/risks.md")

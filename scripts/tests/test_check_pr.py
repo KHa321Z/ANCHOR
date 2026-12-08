@@ -326,6 +326,24 @@ def test_plan_branch_may_change_the_plan(repo):
     assert errors(repo.check()) == []
 
 
+@pytest.mark.parametrize("path", ["REVIEW.md", ".github/pull_request_template.md"])
+def test_plan_branch_may_change_the_review_protocol(repo, path):
+    repo.write(path, "# Before\n")
+    repo.commit("review protocol")
+    repo.branch("plan/2026-12-08-review-protocol")
+    repo.write(path, "# After\n")
+    repo.commit()
+    assert repo.check() == []
+
+
+@pytest.mark.parametrize("path", ["REVIEW.md", ".github/pull_request_template.md"])
+def test_task_branch_may_not_change_the_review_protocol(repo, path):
+    task(repo)
+    repo.write(path, "# Changed\n")
+    repo.commit()
+    assert paths(errors(repo.check(), "lane-paths")) == {path}
+
+
 def test_plan_branch_may_not_change_code(repo):
     repo.branch("plan/2026-12-08-revision")
     repo.write("PLAN.md", PLAN + "\nrevised\n")
