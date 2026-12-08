@@ -7,7 +7,7 @@ This file says what to build, in what order, who can do it, and what each piece 
 - Background and reasoning: `docs/implementation-plan.md`. Where it differs from this file, this file wins.
 - This file changes rarely. Live status is in GitHub Issues (one per task) and in `notes/`. Nobody edits this file to mark progress.
 
-Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 to D14; review fixes; `ML-15` added). Revised: 2026-11-16 (D15 to D17: state reading, model split, tool model output; `REF-07` added; D18 proposed). Revised: 2026-12-08 (D19: Deliverable III is the design authority; report citations checked against it; Section 1 brought up to date from it).
+Last planned: 2026-11-11. Revised: 2026-11-12 (decisions D2, D3, D7, D9 and D11 to D14; review fixes; `ML-15` added). Revised: 2026-11-16 (D15 to D17: state reading, model split, tool model output; `REF-07` added; D18 proposed). Revised: 2026-12-08 (D19: Deliverable III is the design authority; report citations checked against it; Section 1 brought up to date from it. The team's answers of the same day: D10 rejected, so the app calls the VLM directly; screw reading reopened in D15; D18 left open; D20 proposed; a light-coloured cover added to D1's criteria; 2.3 corrected; the register of inconsistencies started in `docs/report-deltas.md`).
 
 ## 1. Where we are
 
@@ -28,8 +28,8 @@ As reported in Deliverable III (20 November 2026). Every number below is the rep
 ### Architecture in brief
 
 - **App, on the iPhone.** Tier A runs every frame: ARKit pose and depth, mat pose, change check, hand mask, drawing. Tier B runs on changed frames: crop embeddings compared with stored references, the tool model, LiDAR depth checks, contacts, the gate. Then the sequencer, the trigger policy and the widgets.
-- **Server, on the GPU PC.** Graph builder and stores, MobileSAM outlines, the VLM proxy, optional part localisation. This is tier C: events only.
-- **Hosted VLM.** One narrow question per exception.
+- **Server, on the GPU PC.** Graph builder and stores, MobileSAM outlines, optional part localisation. This is tier C: events only.
+- **Hosted VLM.** One narrow question per exception, also tier C. The app calls it directly (D10 rejected; report 6.3). The server calls it only to build graphs.
 - An expected step never leaves the device.
 
 ## 2. Decisions and constraints
@@ -47,18 +47,19 @@ As reported in Deliverable III (20 November 2026). Every number below is the rep
 | D7 | Server and GPU | One of two PCs, whichever is available: RTX 4070 Super (12 GB) or RTX A4000 (16 GB), behind a private tunnel. Never both at once; see 2.3 | - |
 | D8 | FYP-II calendar | Starts early 2027. Phases 0 and A run before it | - |
 | D9 | May the study use hand-reviewed graphs | Decided 2026-11-12: no, it is an extra step. The study uses built graphs as they are. Revisit only if `GR-06` shows that accuracy suffers | Study design |
-| D10 | VLM calls go through the server, so API keys never ship in the app | Proposed here; confirm in `BOOT-03` | `VLM-01`, `IOS-12` |
+| D10 | VLM calls go through the server, so API keys never ship in the app | Rejected 2026-12-08: the server hop only adds latency. The app calls the hosted VLM directly, as report 6.3 and Table 6.1 have it; the server still calls it to build graphs. Consequences: the VLM API key never enters the repository and is never built into the `.ipa`, because Actions artifacts on this public repository can be downloaded by any logged-in GitHub user; the key is entered on the phone and stored in the Keychain; the app writes the VLM fields of the session log (report Table 4.10). Register INC-06 | `VLM-01`, `VLM-03` and `IOS-12` still describe the server route; each needs its own revision |
 | D11 | Repository | Public, at `KHa321Z/ANCHOR`. Licence open (AGPL-3.0 is likely, because Ultralytics is AGPL-3.0). The report PDF goes in the repository | `BOOT-01` |
 | D12 | Recording each study laptop to train its detector (enrolment) | Open. Decide once component fine-tuning has been tested in depth (`ML-07`, `ML-10`, `ML-11`). Until then enrolment is the working path | Report deltas |
 | D13 | Unseen laptop | A fourth laptop, from a maker not among the study laptops, is brought in when the unseen test is due. It is never recorded for training or tuning | `ML-10` |
 | D14 | Agent workflow | Decided 2026-11-12: a task may start once its After tasks are merged, except after a gate; a new optional contract or configuration key needs one owner's approval. Recording days per laptop: open | `AGENTS.md` |
-| D15 | State reading | Decided 2026-11-16: no trained per-state classifiers. Screws: change of the slot crop from its stored reference, plus a tool-contact event (tip in the slot, then lift); backup: a count of loose screws in the mat's screw-tray zone. Memory and drives: crop change plus LiDAR depth (raised or out). Cover: rise of the face plane (LiDAR) plus a large change across the face; `released` is no longer read by the camera, and pry-tool contact at the seam covers prying. Battery connector: a change raises the question, the VLM always confirms, and a tap never clears the hazard. When signals disagree: the VLM on the crop, then a tap. More facts are recorded as inferred | `ML-04`, `ML-08`, `ML-15`, `REF-04`, `REF-07` |
-| D16 | Models | Decided 2026-11-16: kept separate. Screw detector (1280 px, once per face), part detector (640 px, once per interior face, trained per laptop while D12 is open), tool model (every changed frame), and one shared frozen crop embedder (MobileNetV3 class) for every change check. MobileSAM stays on the server. A merged model would run at 1280 px on every changed frame (about four times the cost), need every class labelled in every image, and tie the retraining of one model to the others | `ML-12`, `IOS-05` |
+| D15 | State reading | Decided 2026-11-16: no trained per-state classifiers. Screws reopened 2026-12-08 (register INC-01): open, decided by experiment. The detector route (report 7.1.5.1: read each slot from the screw detector's `screw` and `screw hole` boxes) is being tried first; YOLO26-s and YOLO26-n trained on a large dataset still miss some screws, and low-rank adaptation, knowledge distillation and other methods are under test. If they do not close the gap, the fallback reads crops: change of the slot crop from its stored reference, plus a tool-contact event (tip in the slot, then lift); backup: a count of loose screws in the mat's screw-tray zone. What decides it: slot-level present/absent accuracy on held-out laptops, and the route's cost against the G0 budget. Either way a screw reading is as D20 defines. Memory and drives: crop change plus LiDAR depth (raised or out). Cover: rise of the face plane (LiDAR) plus a large change across the face; `released` is no longer read by the camera, and pry-tool contact at the seam covers prying. Battery connector: a change raises the question, the VLM always confirms, and a tap never clears the hazard. When signals disagree: the VLM on the crop, then a tap. More facts are recorded as inferred | `ML-04`, `ML-05`, `ML-08`, `ML-15`, `REF-04`, `REF-07`, `IOS-05` |
+| D16 | Models | Decided 2026-11-16: kept separate. Screw detector (1280 px, once per face), part detector (640 px, once per interior face, trained per laptop while D12 is open), tool model (every changed frame), and one shared frozen crop embedder (MobileNetV3 class) for every change check. MobileSAM stays on the server. A merged model would run at 1280 px on every changed frame (about four times the cost), need every class labelled in every image, and tie the retraining of one model to the others. Re-checked 2026-12-08: this stands unless D15's detector route wins for screws and has to run on changed frames (register INC-01) | `ML-12`, `IOS-05` |
 | D17 | Tool model output | Open: YOLO26n-seg or YOLO26n-pose (tip and handle keypoints). An ADR inside `ML-09` decides | `ML-09`, `DATA-04` |
-| D18 | Part classes and face detection | Proposed 2026-11-16, not confirmed: add `wifi_card` and `sata_drive` to the part classes; decide which face is up by a rule over detections, not a model. Nothing in Section 8 depends on it yet | `ML-03` |
+| D18 | Part classes and face detection | Proposed 2026-11-16, not confirmed: add `wifi_card` and `sata_drive` to the part classes; decide which face is up by a rule over detections, not a model. Nothing in Section 8 depends on it yet. Re-checked 2026-12-08, still open (register INC-04): report Table 7.2 already has Wi-Fi card and HDD classes, but the component classes are detected poorly (recall about 0.42 on unseen laptops, report Table 9.6), and the battery connector is hard to detect. One idea under consideration: segment the laptop's interior first, then identify the segments | `ML-03` |
 | D19 | Design authority | Decided 2026-12-08: the Deliverable III report (`docs/report/F26-151-D3.pdf`, 20 Nov 2026) replaces Deliverable II as the design authority. It keeps Deliverable II's section, table, algorithm and requirement numbers, adds NFR-10 and Chapters 7 to 10, and revises the text; the plan's citations were checked against it. The report deltas were re-checked against it on the same day (`docs/report-deltas.md`) | Nothing |
+| D20 | What a screw reading is | Proposed 2026-12-08, not confirmed. It holds whichever route D15 settles on. The fastener fact has two values the camera reads, present and absent; there are no other screw-state classes. Each slot gets one reading per frame, with the evidence for present, the evidence for absent, the visible fraction (how much a hand or tool hides it) and the source (detector or crop). The report's third outcome, covered (5.4.2), becomes low visibility: no evidence either way, not a state. A missing detection is never evidence of absence; only an empty hole is (report 5.4.2). Captive screws never show an empty hole, so the user's tap confirms them: that is the report's `loosened` (Table 5.3, 5.4.5), a tap-only value, not a camera class. C9 and `AGENTS.md` invariant 15 follow it. Register INC-02 | `BOOT-03` (C2, C9), `ML-15`, `REF-04` |
 
-Laptop criteria for D1: not Apple; two from one maker and one from another; available for the whole project with a spare bottom cover; a public service manual for the exact model number; an internal battery with a connector; between them a memory slot, an M.2 or 2.5-inch drive, and at least one screw hidden under a foot or label. The unseen laptop (D13) also needs a public service manual and an internal battery connector.
+Laptop criteria for D1: not Apple; two from one maker and one from another; available for the whole project with a spare bottom cover; a public service manual for the exact model number; an internal battery with a connector; between them a memory slot, an M.2 or 2.5-inch drive, and at least one screw hidden under a foot or label; and, if one can be obtained, a light-coloured bottom cover, a key test point for screw reading, since the screw detector found no screw on a silver cover (report 9.8, 9.9.2 and 10.2; register INC-03). The unseen laptop (D13) also needs a public service manual and an internal battery connector.
 
 ### 2.2 No Mac: what works
 
@@ -90,15 +91,15 @@ Result: 520 of 673 hours carry no MAC tag. `HW-04` proves the D3 route with a he
 
 ### 2.3 The server
 
-Either PC is enough (D7). The server's work is light: MobileSAM for outlines, the graph builder (which mostly calls the hosted VLM), two small stores, the VLM proxy, and optionally one localisation model.
+Either PC is enough (D7). The server's work is light: MobileSAM for outlines, the graph builder (which mostly calls the hosted VLM), two small stores, and optionally one localisation model. In-session VLM calls go from the app to the hosted VLM and never pass through the server (D10 rejected).
 
 - Software: Linux or WSL2, NVIDIA drivers, Python, FastAPI. No public IP and no router port forwarding.
 - Exposure: Tailscale on the PC and on the iPhone. The phone reaches the PC from any network, nothing is open to the internet, and Tailscale provides the HTTPS certificate iOS expects. The free personal plan is enough. If an examiner's device must reach it without Tailscale, add Cloudflare Tunnel then.
 - Keep an API key on every route regardless.
-- Operations: the PC must be on and awake during sessions. Never train while a bench or study session is using the server; training already ran the 4070 Super PC out of memory twice.
+- Operations: the PC must be on and awake during sessions. Never train while a bench or study session is using the server. All FYP-I training ran on the RTX A4000 workstation, where two runs failed for lack of memory (report Table 7.1 and 10.3); the 4070 Super PC has not been used yet (register INC-05).
 - Only one PC is in use at a time, and `docs/hardware.md` names it. When access to one ends, `data/`, `weights/` and `.env` move to the other, and the manifest hashes are checked before work resumes.
 - Every timing in a note names the PC it was measured on.
-- If the server is unreachable, the app keeps working as the report specifies: cached graphs, boxes instead of outlines, hazard banners that stay up.
+- If the server is unreachable, the app keeps working as the report specifies: cached graphs, boxes instead of outlines, hazard banners that stay up. VLM calls do not need the server.
 
 ### 2.4 The mat
 
@@ -194,14 +195,14 @@ Datasets, recordings, model weights and API keys never enter git.
 | # | Contract | File | Used by |
 | --- | --- | --- | --- |
 | C1 | Procedure graph: schema from report Section 4.9, plus the structured motion field | `contracts/graph.schema.json` | CORE, GR, IOS |
-| C2 | Observations: fact readings with scores and hidden share, the source of each reading (change, contact, depth, tray, VLM or tap), contacts, registration trust, timestamps | `contracts/observations.schema.json` | REF, CORE, IOS, EV |
+| C2 | Observations: fact readings with scores and hidden share, the source of each reading (change, contact, depth, tray, VLM or tap; for a screw slot, detector or crop, as D20 defines), contacts, registration trust, timestamps | `contracts/observations.schema.json` | REF, CORE, IOS, EV |
 | C3 | Configuration: every setting in report Table 6.3, with provisional values | `config/anchor.default.json` and its schema | all |
 | C4 | Recording: a clip folder with RGB, depth, poses, intrinsics, events, metadata, and an optional occluder mask. Stray Scanner clips convert into it | `contracts/recording.md` | DATA, REF, IOS, ML |
-| C5 | Server API. A VLM reply carries the model, prompt version and latency, so the app can log them (report Table 4.10) | `contracts/server.openapi.yaml` | SRV, GR, VLM, IOS |
-| C6 | Session log: one JSON line per event | `contracts/log.schema.json` | CORE, EV, IOS |
+| C5 | Server API: graphs, outlines, configuration. In-session VLM calls do not pass through it (D10 rejected) | `contracts/server.openapi.yaml` | SRV, GR, VLM, IOS |
+| C6 | Session log: one JSON line per event. The app writes the VLM fields of report Table 4.10 (model, prompt version, latency) for each call it makes | `contracts/log.schema.json` | CORE, EV, IOS |
 | C7 | Model card: name, input size, classes, output decoding, export settings | `contracts/model-card.schema.json` | ML, REF, IOS |
 | C8 | Asset manifest: tool names, the detector class of each tool (C9), files, tip offset, allowed motions | `contracts/asset-manifest.schema.json` | AS, GR, IOS |
-| C9 | Class sheet: component and tool classes with one definition each, plus the names of the change signals (D15). No screw-state classes | `contracts/classes.yaml` | ML, DATA, REF |
+| C9 | Class sheet: component and tool classes with one definition each, plus the names of the change signals (D15). A screw is present or absent and nothing else, with no other screw-state classes (D20) | `contracts/classes.yaml` | ML, DATA, REF |
 | C10 | Widget commands: what the trigger policy hands the renderer | `contracts/widget-commands.schema.json` | CORE, IOS |
 
 `BOOT-03` also answers, in its list of open questions, four report points that every agent would otherwise stop on:
@@ -296,7 +297,7 @@ Paths: `docs/hardware.md`, `docs/vlm-costs.md`. Human owner: H-APP. Lane total: 
 | `HW-03` | Print the mat on matte stock at 100% scale; record a 30-second moving clip of the empty mat, and one with hands over some markers | Human | PHONE | AS-01, HW-07 | 1 | The printed 100 mm bar measures 100 mm within 0.5 mm; both clips hold the files `HW-07` lists | Measured bar length; print shop settings |
 | `HW-04` | Prove the D3 route (Section 2.2): a hello-world app built by CI on the public repository and sideloaded from Windows with a project Apple account | Human | PHONE | - | 3 | ADR merged; the hello-world build runs on the iPhone 13 Pro Max | ADR; tool and iOS version; minutes per build and install; what failed, if anything |
 | `HW-05` | Prepare the active GPU PC (D7) as the server: Linux or WSL2, NVIDIA drivers, Tailscale on the PC and the iPhone; write the steps for handing over to the other PC | Pair | GPU | - | 4 | The iPhone, on mobile data, loads an HTTPS hello page served from the PC | Which PC is active; OS, RAM, how the PC is kept awake; the GPU lock file path, the session calendar and the handover steps (sync `data/`, `weights/` and `.env`, then check the manifest hashes), all in `docs/hardware.md` |
-| `HW-06` | VLM accounts, API keys, a monthly spending cap and a call budget for each KEYS task; keys only in `.env` on the server | Human | - | - | 1 | A test call succeeds from the server for each candidate provider | Current prices, the cap and the per-task budgets in `docs/vlm-costs.md` |
+| `HW-06` | VLM accounts, API keys, a monthly spending cap and a call budget for each KEYS task; server keys only in `.env` on the server; the app's key is entered on the phone once the app exists and kept in its Keychain, never in the repository or an app build (D10) | Human | - | - | 1 | A test call succeeds from the server for each candidate provider | Current prices, the cap and the per-task budgets in `docs/vlm-costs.md` |
 | `HW-07` | Install Stray Scanner; record and transfer a 30-second test clip, plus a short clip of a hand and a tool hovering and touching at 1, 3 and 5 cm over any laptop (an early look at report risk R-09) | Human | PHONE | - | 1 | The clip folder has `rgb.mp4`, `depth/`, `odometry.csv` and `camera_matrix.csv` | Transfer method that worked; whether hovering and touching look different in the depth files |
 | `HW-08` | Phone mount over the mat (overhead arm or gooseneck) | Human | PHONE | - | 1 | Both hands are free; the whole laptop and at least four mat markers are in view | Camera height and what is in view |
 
@@ -523,11 +524,13 @@ Every finished task leaves a note at `notes/<TASK-ID>.md` (template in `AGENTS.m
 | --- | --- | --- |
 | `docs/decisions/ADR-<TASK-ID>-title.md` | One decision each: context, options, choice, consequences | Anyone asking why |
 | `docs/measurements.md` | One row per setting in report Table 6.3: provisional value, measured value, the run that produced it | The final report |
-| `docs/report-deltas.md` | Every place the build departs from Deliverable III | The final report |
+| `docs/report-deltas.md` | Every place the build departs from Deliverable III, and the register of inconsistencies (`INC-nn`) | The final report |
 | `docs/risks.md` | New risks and surprises, with the task that found them | The team, at each gate |
 | `results/<run>/` | Metric files with the configuration hash and the data manifest hash | Evaluation chapters |
 
 `docs/report-deltas.md` starts with these entries: the 6-DoF mat pose in place of two homographies; movement widgets in 3D; the structured motion field in the graph schema; a 5 mm internal target under NFR-04's 2 cm; rings instead of masks on screws; the optional localisation service; VLM calls routed through the server; the Python reference pipeline as test oracle; tool masks or keypoints, still open (D17; the report uses boxes); hand masks from ARKit or Apple Vision (report Table 6.2 names the detector); component state read as change from a stored reference; no Mac in the build route (report 2.7 and 4.7.1 say development needs one); screws read by change plus contact, not by a three-way classifier (report 5.4.2); the cover value `released` is not read by the camera (report Table 5.3); more facts are recorded as inferred; a screw-tray zone on the mat. Recording each study laptop is added as a delta if D12 keeps it: report 3.5 says ANCHOR needs no recording per laptop. On 2026-12-08 (D19) each entry was checked against Deliverable III, and the result is appended to that file.
+
+The same file holds the register of inconsistencies, started on 2026-12-08: every known disagreement between Deliverable III and this plan, or inside Deliverable III, each with a stable ID (`INC-01`, `INC-02` and so on). An entry says where the report says what, where the plan says what, the answer (or "open" and what will decide it), and what the final report should say. An answer that changes later is a new dated entry that names the old ID; the old entry is never edited. A pull request that settles or changes a point in the register cites its ID.
 
 `docs/measurements.md`, `docs/report-deltas.md` and `docs/risks.md` are append-only and use the union merge rule, so parallel pull requests do not conflict.
 
@@ -554,3 +557,4 @@ Revised 2026-11-16 (D15): `ML-08` falls from 10 h to 6 h and `REF-07` adds 4 h, 
 - New task, changed dependency or changed acceptance: a pull request that edits only this file, approved by the lane's human owner. Then re-run `scripts/sync_issues.py`.
 - Agents propose changes in their note under "Follow-ups proposed". They do not edit this file.
 - At each gate, the three humans read `docs/risks.md` and the gate's results together and decide what changes.
+- A change that answers, reopens or adds an inconsistency with Deliverable III also appends an entry to the register in `docs/report-deltas.md` (Section 11).
