@@ -1,3 +1,11 @@
+# The gate: CI workflows, this file, scripts/ (check_pr.py) and the Makefile.
+# Reviewed by accounts other than the one every pull request goes out under
+# (BOOT-02, review R2). Enforced only once the "Protect main" ruleset requires
+# code-owner review.
+/.github/                   @MusaKlair @SyedAbdullah156
+/scripts/                   @MusaKlair @SyedAbdullah156
+/Makefile                   @MusaKlair @SyedAbdullah156
+
 # Lane paths and their owners (PLAN.md Section 3).
 # The three roles are placeholders until they are assigned to names. When they are,
 # replace each role below with a GitHub username and remove the leading "# ".

@@ -14,9 +14,12 @@ Each rule comes from AGENTS.md:
 - ``threshold-literal``: no tuning numbers written into code (Section 7).
 - ``data``: no datasets, recordings, weights, manuals or keys (Section 10).
 
-A human may add the ``scope-approved`` label to a pull request whose paths go
+A reviewer may add the ``scope-approved`` label to a pull request whose paths go
 beyond its lane on purpose, for example a new optional contract field approved by
-the lane owner. The out-of-lane paths are then listed as notices, not errors. No
+the lane owner. The out-of-lane paths are then listed as notices, not errors. The
+label counts only if its latest ``labeled`` event came from a person other than
+the pull request's author, after the latest push to the head (see
+``scope_approval``). It never approves the gate files (``GATE_FILES``), and no
 label relaxes the data, import or literal rules.
 
 Run it on your branch before you push:
@@ -40,6 +43,7 @@ import subprocess
 import sys
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import PurePosixPath
 
 # --- Rules that PLAN.md does not spell out as data -------------------------------
@@ -61,6 +65,12 @@ APPEND_ONLY = ("docs/measurements.md", "docs/report-deltas.md", "docs/risks.md")
 EXTRA_OWNED = {"BOOT": ("config/",)}
 ROOT = ""  # marks "repo root": the files at the top of the repository
 SCOPE_LABEL = "scope-approved"
+# Files that control the gate itself: CI, review ownership and this check. The
+# scope-approved label never approves them; only a BOOT task changes them, as its
+# own lane. A lane's own .github/workflows/<lane>-*.yml stays the lane's (AGENTS.md
+# Section 5), but the label cannot approve another lane's.
+GATE_FILES = (".github/CODEOWNERS", "scripts/check_pr.py", "Makefile")
+GATE_DIRS = (".github/workflows/",)
 
 TASK_BRANCH = re.compile(r"^task/(?P<id>[A-Z]+-\d+)(?:-[A-Za-z0-9._-]+)?$")
 
@@ -232,6 +242,11 @@ class Git:
     def merge_base(self, base: str, head: str) -> str:
         return self.run("merge-base", base, head).strip()
 
+    def committed_at(self, rev: str) -> datetime:
+        return datetime.fromisoformat(
+            self.run("show", "-s", "--format=%cI", rev).strip()
+        )
+
     def current_branch(self) -> str:
         return self.run("rev-parse", "--abbrev-ref", "HEAD").strip()
 
@@ -287,7 +302,7 @@ def check_task_paths(
     head: str,
     changes: Sequence[Change],
     task_id: str,
-    labels: set[str],
+    approved: bool,
 ) -> list[Finding]:
     lane = task_id.split("-")[0]
     findings = []
@@ -332,7 +347,11 @@ def check_task_paths(
                 f"{p} belongs to {where}, not to {lane} (PLAN.md Section 3, "
                 "AGENTS.md Section 5)"
             )
-        if SCOPE_LABEL in labels and p not in PLAN_FILES:
+        if is_gate(p):
+            problem += (
+                f"; it controls the gate, which the {SCOPE_LABEL} label never approves"
+            )
+        if approved and p not in PLAN_FILES and not is_gate(p):
             findings.append(
                 Finding("notice", "lane-paths", f"approved out of lane: {problem}", p)
             )
@@ -342,7 +361,7 @@ def check_task_paths(
 
 
 def check_plan_paths(
-    git: Git, base: str, head: str, changes: Sequence[Change], labels: set[str]
+    git: Git, base: str, head: str, changes: Sequence[Change], approved: bool
 ) -> list[Finding]:
     findings = []
     for ch in changes:
@@ -352,14 +371,20 @@ def check_plan_paths(
             if msg:
                 findings.append(Finding("error", "append-only", msg, p))
         elif p not in PLAN_BRANCH_FILES and not p.startswith(PLAN_BRANCH_DIRS):
-            level = "notice" if SCOPE_LABEL in labels else "error"
+            gate = is_gate(p)
+            level = "notice" if approved and not gate else "error"
             findings.append(
                 Finding(
                     level,
                     "lane-paths",
                     f"a plan branch changes only {', '.join(PLAN_BRANCH_FILES)}, "
                     f"docs/report/ and the append-only docs, not {p} "
-                    "(PLAN.md Section 13)",
+                    "(PLAN.md Section 13)"
+                    + (
+                        f"; {p} controls the gate, only a BOOT task changes it"
+                        if gate
+                        else ""
+                    ),
                     p,
                 )
             )
@@ -372,7 +397,7 @@ def check_import_paths(
     base: str,
     head: str,
     changes: Sequence[Change],
-    labels: set[str],
+    approved: bool,
 ) -> list[Finding]:
     findings, by_lane = [], {}
     for ch in changes:
@@ -383,9 +408,22 @@ def check_import_paths(
                 findings.append(Finding("error", "append-only", msg, p))
             continue
         lane = None if p in PLAN_FILES else plan.workflow_lane(p) or plan.owner_of(p)
+        if is_gate(p) and plan.workflow_lane(p) is None:
+            findings.append(
+                Finding(
+                    "error",
+                    "lane-paths",
+                    f"{p} controls the gate: only a BOOT task changes it, and the "
+                    f"{SCOPE_LABEL} label never approves it",
+                    p,
+                )
+            )
+            continue
         by_lane.setdefault(lane, []).append(p)
     if len(by_lane) > 1 or None in by_lane:
-        level = "notice" if SCOPE_LABEL in labels else "error"
+        # Another lane's workflow is a gate file: the label cannot approve it.
+        gate = any(is_gate(p) for paths in by_lane.values() for p in paths)
+        level = "notice" if approved and not gate else "error"
         spread = "; ".join(
             f"{lane or 'no lane'}: {', '.join(paths[:3])}"
             + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
@@ -666,6 +704,105 @@ def check_core_imports(git: Git, head: str, changes: Sequence[Change]) -> list[F
     return findings
 
 
+# --- The scope-approved label -----------------------------------------------------
+
+
+def is_gate(path: str) -> bool:
+    return path in GATE_FILES or path.startswith(GATE_DIRS)
+
+
+def _when(value: str) -> datetime:
+    return datetime.fromisoformat(value)  # 3.11 reads the trailing Z
+
+
+def parse_events(text: str) -> list[dict]:
+    """Issue events as the GitHub REST API gives them (``issues/<n>/events``).
+
+    Accepts one JSON array, or several (``gh api --paginate`` prints one per page),
+    and keeps only objects.
+    """
+    decoder, pos, out = json.JSONDecoder(), 0, []
+    text = text.strip()
+    while pos < len(text):
+        value, pos = decoder.raw_decode(text, pos)
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        stack = [value]
+        while stack:
+            v = stack.pop(0)
+            if isinstance(v, list):
+                stack[:0] = v
+            elif isinstance(v, dict):
+                out.append(v)
+    return out
+
+
+def scope_approval(
+    labels: set[str],
+    events: Sequence[dict] | None,
+    author: str | None,
+    pushed_at: datetime | None,
+) -> tuple[bool, Finding | None]:
+    """Whether the scope-approved label counts, and a finding that says why.
+
+    It counts only if its latest ``labeled`` event came from a user other than
+    the pull request's author, and after the latest push to the head
+    (``pushed_at``). Every pull request goes out under the author's account, and
+    agents act through it too, so "a person approved it" can only mean "another
+    account did". CI also removes the label on every push (check-pr.yml).
+    """
+    if SCOPE_LABEL not in labels:
+        return False, None
+
+    def ignored(why: str) -> tuple[bool, Finding]:
+        return False, Finding(
+            "warning", "scope-label", f"the {SCOPE_LABEL} label is ignored: {why}"
+        )
+
+    if events is None or not author:
+        return ignored("no label events or author were given (CI passes them)")
+    mine = [
+        e
+        for e in events
+        if e.get("event") in ("labeled", "unlabeled")
+        and (e.get("label") or {}).get("name") == SCOPE_LABEL
+        and e.get("created_at")
+    ]
+    if not mine:
+        return ignored("no event shows who added it")
+    last = max(mine, key=lambda e: _when(e["created_at"]))
+    if last["event"] != "labeled":
+        return ignored("its latest event removed it")
+    actor = last.get("actor") or {}
+    who = str(actor.get("login") or "")
+    if not who or actor.get("type", "User") != "User":
+        return ignored(f"it was added by '{who or 'unknown'}', not by a person")
+    if who.lower() == author.lower():
+        return ignored(f"it was added by the pull request's author, {who}")
+    added = _when(last["created_at"])
+    if pushed_at is not None and added <= pushed_at:
+        return ignored(
+            f"{who} added it at {last['created_at']}, before the latest push "
+            f"({pushed_at.isoformat()}); a push voids it"
+        )
+    return True, Finding("notice", "scope-label", f"scope approved by {who}")
+
+
+def latest_push(git: Git, head: str, events: Sequence[dict] | None) -> datetime:
+    """The latest push we can see: the head's committer date or a force push.
+
+    The committer date is a floor, not the push time, which GitHub does not
+    expose; the removal of the label on every push in CI covers the rest.
+    """
+    times = [git.committed_at(head)]
+    times += [
+        _when(e["created_at"])
+        for e in events or ()
+        if e.get("event") == "head_ref_force_pushed" and e.get("created_at")
+    ]
+    return max(times)
+
+
 # --- Driver -----------------------------------------------------------------------
 
 
@@ -678,15 +815,24 @@ def check(
     draft: bool = False,
     labels: Iterable[str] = (),
     title: str | None = None,
+    label_events: Sequence[dict] | None = None,
+    author: str | None = None,
 ) -> list[Finding]:
     """Check ``head`` against ``base``. The lane rules come from the base only.
 
     ``title`` is the pull request title; on a task branch it must start with the
     branch's task ID (AGENTS.md Section 4). None skips that check (local runs).
+    ``label_events`` (the pull request's issue events) and ``author`` (its
+    author's login) decide whether the scope-approved label counts.
     """
     labels = set(labels)
     merge_base = git.merge_base(base, head)
     findings: list[Finding] = []
+    approved, why = scope_approval(
+        labels, label_events, author, latest_push(git, head, label_events)
+    )
+    if why:
+        findings.append(why)
     plan_text = git.show(base, "PLAN.md") or ""
     try:
         plan = parse_plan(plan_text)
@@ -707,7 +853,7 @@ def check(
             )
         else:
             findings += check_task_paths(
-                git, plan, merge_base, head, changes, task_id, labels
+                git, plan, merge_base, head, changes, task_id, approved
             )
             findings += check_note(git, head, task_id, draft)
             if title is not None and not re.match(
@@ -723,9 +869,9 @@ def check(
                     )
                 )
     elif kind == "plan":
-        findings += check_plan_paths(git, merge_base, head, changes, labels)
+        findings += check_plan_paths(git, merge_base, head, changes, approved)
     elif kind == "import":
-        findings += check_import_paths(git, plan, merge_base, head, changes, labels)
+        findings += check_import_paths(git, plan, merge_base, head, changes, approved)
     else:
         findings.append(
             Finding(
@@ -775,7 +921,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--draft", action="store_true", help="the pull request is a draft")
     ap.add_argument("--labels", default="", help="labels, comma-separated or JSON")
     ap.add_argument("--title", help="pull request title (CI passes it)")
+    ap.add_argument("--author", help="pull request author's login (CI passes it)")
+    ap.add_argument(
+        "--label-events",
+        help="file with the pull request's issue events as JSON (CI fetches it)",
+    )
     args = ap.parse_args(argv)
+    events = None
+    if args.label_events:
+        with open(args.label_events, encoding="utf-8") as f:
+            events = parse_events(f.read())
     git = Git(args.repo)
     branch = args.branch or git.current_branch()
     findings = check(
@@ -786,6 +941,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         draft=args.draft,
         labels=parse_labels(args.labels),
         title=args.title,
+        label_events=events,
+        author=args.author,
     )
     return report(findings, github=os.environ.get("GITHUB_ACTIONS") == "true")
 

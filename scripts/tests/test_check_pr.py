@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -94,6 +95,30 @@ class Repo:
         return check_pr.check(
             check_pr.Git(str(self.path)), "main", "HEAD", branch, **kw
         )
+
+
+AUTHOR = "KHa321Z"
+REVIEWER = "MusaKlair"
+LONG_AGO = "2000-01-01T00:00:00Z"
+LATER = "2999-01-01T00:00:00Z"
+
+
+def label_event(
+    who: str, when: str = LATER, event: str = "labeled", kind: str = "User"
+) -> dict:
+    return {
+        "event": event,
+        "created_at": when,
+        "actor": {"login": who, "type": kind},
+        "label": {"name": "scope-approved", "color": "ededed"},
+    }
+
+
+APPROVED = {
+    "labels": ["scope-approved"],
+    "label_events": [label_event(REVIEWER)],
+    "author": AUTHOR,
+}
 
 
 @pytest.fixture
@@ -248,7 +273,7 @@ def test_plan_files_fail_on_a_task_branch_even_with_the_label(repo):
     task(repo)
     repo.write("PLAN.md", PLAN + "\nmore\n")
     repo.commit()
-    found = errors(repo.check(labels=["scope-approved"]), "lane-paths")
+    found = errors(repo.check(**APPROVED), "lane-paths")
     assert paths(found) == {"PLAN.md"}
 
 
@@ -259,7 +284,7 @@ def test_contracts_need_the_scope_label(repo):
     repo.commit()
     found = errors(repo.check(), "lane-paths")
     assert paths(found) == {"contracts/graph.schema.json", "config/anchor.default.json"}
-    approved = repo.check(labels=["scope-approved"])
+    approved = repo.check(**APPROVED)
     assert errors(approved) == []
     assert {f.level for f in approved} == {"notice"}
 
@@ -678,7 +703,7 @@ def test_label_on_plan_branch(repo, label):
     repo.write("PLAN.md", PLAN + "\nx\n")
     repo.write("core/Sources/AnchorCore/X.swift", "import Foundation\n")
     repo.commit()
-    found = repo.check(labels=["scope-approved"] if label else [])
+    found = repo.check(**(APPROVED if label else {}))
     lane = [f for f in found if f.rule == "lane-paths"]
     assert [f.level for f in lane] == ["notice" if label else "error"]
     assert errors(found) == ([] if label else lane)
@@ -690,7 +715,201 @@ def test_label_on_import_branch(repo, label):
     repo.write("pyref/anchor_pyref/x.py", "x = 1\n")
     repo.write("server/app.py", "x = 1\n")
     repo.commit()
-    found = repo.check(labels=["scope-approved"] if label else [])
+    found = repo.check(**(APPROVED if label else {}))
     lane = [f for f in found if f.rule == "lane-paths"]
     assert [f.level for f in lane] == ["notice" if label else "error"]
     assert errors(found) == ([] if label else lane)
+
+
+# --- R2: who may approve scope, and the gate files ----------------------------------
+
+
+def contract_change(repo):
+    task(repo)
+    repo.write("contracts/graph.schema.json", "{}\n")
+    repo.commit()
+
+
+def approval(repo, events, labels=("scope-approved",), author=AUTHOR):
+    found = repo.check(labels=list(labels), label_events=events, author=author)
+    return {f.level for f in found if f.rule == "lane-paths"}, [
+        f for f in found if f.rule == "scope-label"
+    ]
+
+
+def test_label_from_another_account_counts(repo):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event(REVIEWER)])
+    assert levels == {"notice"}
+    assert [(f.level, f.message) for f in why] == [
+        ("notice", "scope approved by MusaKlair")
+    ]
+
+
+@pytest.mark.parametrize("who", [AUTHOR, AUTHOR.lower()])
+def test_label_from_the_author_is_ignored(repo, who):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event(who)])
+    assert levels == {"error"}
+    assert why[0].level == "warning" and "author" in why[0].message
+
+
+def test_label_from_a_bot_is_ignored(repo):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event("github-actions[bot]", kind="Bot")])
+    assert levels == {"error"} and "not by a person" in why[0].message
+
+
+def test_label_added_before_the_latest_push_is_ignored(repo):
+    contract_change(repo)  # committed now, long after LONG_AGO
+    levels, why = approval(repo, [label_event(REVIEWER, LONG_AGO)])
+    assert levels == {"error"} and "before the latest push" in why[0].message
+
+
+def test_a_force_push_after_the_label_voids_it(repo):
+    contract_change(repo)
+    events = [
+        label_event(REVIEWER, "2998-01-01T00:00:00Z"),
+        {"event": "head_ref_force_pushed", "created_at": LATER, "actor": {}},
+    ]
+    levels, _ = approval(repo, events)
+    assert levels == {"error"}
+
+
+def test_the_latest_label_event_decides(repo):
+    contract_change(repo)
+    # Reviewer added it, removed it, then the author added it again: ignored.
+    events = [
+        label_event(AUTHOR, "2998-03-01T00:00:00Z"),
+        label_event(REVIEWER, "2998-01-01T00:00:00Z"),
+        label_event(REVIEWER, "2998-02-01T00:00:00Z", event="unlabeled"),
+    ]
+    assert approval(repo, events)[0] == {"error"}
+    # Author's label removed, reviewer's added last: counts.
+    events = [
+        label_event(AUTHOR, "2998-01-01T00:00:00Z"),
+        label_event(AUTHOR, "2998-02-01T00:00:00Z", event="unlabeled"),
+        label_event(REVIEWER, "2998-03-01T00:00:00Z"),
+    ]
+    assert approval(repo, events)[0] == {"notice"}
+
+
+def test_other_labels_events_do_not_count(repo):
+    contract_change(repo)
+    other = label_event(REVIEWER)
+    other["label"] = {"name": "ready"}
+    levels, why = approval(repo, [other])
+    assert levels == {"error"} and "no event shows" in why[0].message
+
+
+@pytest.mark.parametrize("kw", [{"events": None}, {"author": None}, {"author": ""}])
+def test_label_without_event_data_is_ignored(repo, kw):
+    contract_change(repo)
+    events = kw.get("events", [label_event(REVIEWER)])
+    author = kw.get("author", AUTHOR)
+    levels, why = approval(repo, events, author=author)
+    assert levels == {"error"} and why[0].level == "warning"
+
+
+def test_no_label_means_no_scope_finding(repo):
+    contract_change(repo)
+    levels, why = approval(repo, [label_event(REVIEWER)], labels=())
+    assert levels == {"error"} and why == []
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".github/workflows/ci.yml",
+        ".github/workflows/check-pr.yml",
+        ".github/workflows/ml-train.yml",
+        ".github/CODEOWNERS",
+        "scripts/check_pr.py",
+        "Makefile",
+    ],
+)
+def test_the_label_never_approves_gate_files_on_a_task_branch(repo, path):
+    repo.write(path, "x\n")
+    repo.commit("base gate file")
+    task(repo)
+    repo.write(path, "changed\n")
+    repo.commit()
+    found = errors(repo.check(**APPROVED), "lane-paths")
+    assert paths(found) == {path}
+    assert "gate" in found[0].message
+
+
+@pytest.mark.parametrize("path", [".github/workflows/ci.yml", "Makefile"])
+def test_the_label_never_approves_gate_files_on_a_plan_branch(repo, path):
+    repo.branch("plan/2026-12-09-x")
+    repo.write(path, "x\n")
+    repo.commit()
+    assert paths(errors(repo.check(**APPROVED), "lane-paths")) == {path}
+
+
+@pytest.mark.parametrize(
+    "path", ["scripts/check_pr.py", ".github/CODEOWNERS", ".github/workflows/ci.yml"]
+)
+def test_import_branches_never_change_gate_files(repo, path):
+    repo.branch("import/x")
+    repo.write(path, "x\n")
+    repo.commit()
+    for kw in ({}, APPROVED):
+        assert paths(errors(repo.check(**kw), "lane-paths")) == {path}
+
+
+def test_import_branch_with_another_lanes_workflow_is_not_approvable(repo):
+    repo.branch("import/x")
+    repo.write("pyref/anchor_pyref/x.py", "x = 1\n")
+    repo.write(".github/workflows/core-tests2.yml", "x\n")
+    repo.commit()
+    assert errors(repo.check(**APPROVED), "lane-paths")
+
+
+def test_lanes_keep_their_own_workflow_and_boot_keeps_the_gate(repo):
+    task(repo)  # CORE-03
+    repo.write(".github/workflows/core-extra.yml", "x\n")
+    repo.commit()
+    assert errors(repo.check(), "lane-paths") == []
+    repo.git("checkout", "-q", "main")
+    task(repo, "BOOT-02")
+    for path in ("Makefile", "scripts/check_pr.py", ".github/CODEOWNERS"):
+        repo.write(path, "x\n")
+    repo.write(".github/workflows/ci.yml", "x\n")
+    repo.commit()
+    assert errors(repo.check(), "lane-paths") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("[]", 0),
+        ("", 0),
+        ('[{"event": "labeled"}, {"event": "closed"}]', 2),
+        ('[{"event": "labeled"}]\n[{"event": "unlabeled"}]\n', 2),  # gh --paginate
+        ('[[{"event": "labeled"}], [{"event": "x"}]]', 2),  # jq -s
+        ('[1, "x", null, {"event": "labeled"}]', 1),
+    ],
+)
+def test_parse_events(text, count):
+    assert len(check_pr.parse_events(text)) == count
+
+
+def test_parse_events_keeps_order():
+    text = '[{"n": 1}, {"n": 2}]\n[{"n": 3}]'
+    assert [e["n"] for e in check_pr.parse_events(text)] == [1, 2, 3]
+
+
+def test_main_reads_author_and_label_events(repo, tmp_path, capsys, monkeypatch):
+    contract_change(repo)
+    events = tmp_path / "events.json"
+    events.write_text(json.dumps([label_event(REVIEWER)]), encoding="utf-8")
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    args = ["--repo", str(repo.path), "--base", "main", "--labels", "scope-approved"]
+    assert (
+        check_pr.main([*args, "--author", AUTHOR, "--label-events", str(events)]) == 0
+    )
+    assert "scope approved by MusaKlair" in capsys.readouterr().out
+    assert (
+        check_pr.main([*args, "--author", REVIEWER, "--label-events", str(events)]) == 1
+    )
