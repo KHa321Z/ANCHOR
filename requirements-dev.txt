@@ -1,0 +1,4 @@
+# Pinned tools for lint and tests (BOOT-02). `make setup` installs them.
+# Change a version here, on purpose, and record it in the pull request.
+ruff==0.17.6
+pytest==9.2.0
