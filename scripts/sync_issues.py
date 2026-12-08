@@ -15,13 +15,26 @@ run after `--apply` finds nothing to change.
 
 Rules it keeps:
 
-- Issues are matched by task ID: the marker in the body, else the title prefix.
-  Two issues for one ID are reported and neither is touched; nothing is created.
+- A task's issue is the one whose body carries the marker
+  `<!-- sync_issues:begin <ID> -->`. An issue that only has `<ID>:` in its
+  title (a bug report, say) is never taken for the task's issue.
+- Two marked issues for one ID are reported and neither is touched.
+- An open issue whose task has left PLAN.md loses `ready` and is reported
+  until a person closes it. The script never closes or deletes an issue.
+- A closed issue whose block records a different task than PLAN.md now gives
+  for its ID (a reused ID) is reported, not rewritten, and does not count as
+  done.
 - Only the block between the markers in the body is rewritten. Text outside it,
   comments, assignees and the open or closed state are never changed.
-- Only managed labels are added or removed. Process labels (`in-progress`,
-  `blocked`, `needs-human-check`, `gate-passed`) are created if missing, so
-  people can apply them, but never put on or taken off an issue.
+- Only managed labels are added or removed, including a Needs label the plan
+  has dropped. Process labels (`in-progress`, `blocked`, `needs-human-check`,
+  `gate-passed`) are created if missing, so people can apply them, but never
+  put on or taken off an issue.
+- A gate that waits for a task which itself waits for that gate is warned about
+  on every run.
+
+Problems make the run exit 1, so `--check` fails until a person fixes them.
+Warnings do not change the exit code.
 
 Usage:
 
@@ -40,7 +53,7 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote
@@ -49,10 +62,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 TASK_ID = r"[A-Z]+-\d{2}"
 TASK_ID_RE = re.compile(rf"\b{TASK_ID}\b")
+CODE_TASK_ID_RE = re.compile(rf"`({TASK_ID})`")  # How the plan's prose marks a task.
 TITLE_ID_RE = re.compile(rf"^({TASK_ID}):")
 BRANCH_ID_RE = re.compile(rf"^task/({TASK_ID})-")
 MARKER_BEGIN_RE = re.compile(rf"<!-- sync_issues:begin ({TASK_ID}) -->")
 MARKER_END = "<!-- sync_issues:end -->"
+RECORDED_TASK_RE = re.compile(r"^\*\*Task:\*\* (.*?)\s*$", re.MULTILINE)
+GATE_MENTION_RE = re.compile(r"\b[Gg]ate (\w+)")
 LANE_HEADING_RE = re.compile(r"^### ([A-Z]+): (.+?)\s*$")
 
 WHO_VALUES = ("Agent", "Pair", "Human")
@@ -123,6 +139,9 @@ class Plan:
     waves: dict[str, int]  # Task ID to wave.
     gates: dict[str, str]  # Gate task ID to gate name, for example "REF-05": "GA".
     needs_tags: dict[str, str]  # Tag to its meaning, from Section 3.
+    # Gate task ID to the other tasks the gate's pass depends on: those named in
+    # its "Passes when" cell, and those whose Done-when names the gate.
+    gate_conditions: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 def _section(text: str, number: int) -> str:
@@ -257,17 +276,29 @@ def parse_plan(text: str) -> Plan:
                 waves[task_id] = wave
 
     gates: dict[str, str] = {}
+    conditions: dict[str, list[str]] = {}
     for header, rows in _tables(_section(text, 7)):
         if header[:3] != ["Gate", "Closes", "Passes when"]:
             continue
         for _, row in rows:
-            gate_ids = _ids(row[2])
+            # Task IDs are in backticks; requirement IDs such as NFR-02 are not.
+            gate_ids = tuple(CODE_TASK_ID_RE.findall(row[2]))
             if not gate_ids:
                 problems.append(f"Gate {row[0]} names no task")
                 continue
             gates[gate_ids[0]] = row[0]
+            conditions[gate_ids[0]] = list(dict.fromkeys(gate_ids[1:]))
     if not gates:
         problems.append("Section 7 has no gate table")
+    gate_task_of = {name: task_id for task_id, name in gates.items()}
+    for task in tasks.values():
+        for mention in GATE_MENTION_RE.finditer(task.done_when):
+            gate_task = gate_task_of.get(mention.group(1))
+            if (
+                gate_task not in (None, task.id)
+                and task.id not in conditions[gate_task]
+            ):
+                conditions[gate_task].append(task.id)
 
     for task in tasks.values():
         for dep in task.after:
@@ -283,14 +314,22 @@ def parse_plan(text: str) -> Plan:
     for task_id in waves:
         if task_id not in tasks:
             problems.append(f"Section 9 lists {task_id}, which is not a task")
-    for task_id in gates:
+    for task_id, gate in gates.items():
         if task_id not in tasks:
             problems.append(f"Section 7 gate task {task_id} is not a task")
+        for condition in conditions.get(task_id, ()):
+            if condition not in tasks:
+                problems.append(f"Gate {gate} names {condition}, which is not a task")
 
     if problems:
         raise PlanError("PLAN.md does not parse cleanly:\n  " + "\n  ".join(problems))
     return Plan(
-        tasks=tasks, lanes=lanes, waves=waves, gates=gates, needs_tags=needs_tags
+        tasks=tasks,
+        lanes=lanes,
+        waves=waves,
+        gates=gates,
+        needs_tags=needs_tags,
+        gate_conditions={gate: tuple(ids) for gate, ids in conditions.items()},
     )
 
 
@@ -363,12 +402,22 @@ def issue_block(task: Task, plan: Plan) -> str:
     return "\n".join(lines)
 
 
-def managed_label(name: str, plan: Plan) -> bool:
+def managed_label(
+    name: str, plan: Plan, descriptions: Mapping[str, str] | None = None
+) -> bool:
+    """A label the script owns: it adds and removes these to match the plan.
+
+    A Needs tag the plan has dropped still counts, by the description the
+    script gave its label ("Needs <TAG>: ..."), so it comes off the issues.
+    """
     folded = name.casefold()
-    return (
-        folded.startswith(("lane:", "wave:", "who:"))
-        or folded == READY
-        or folded in {tag.casefold() for tag in plan.needs_tags}
+    if folded.startswith(("lane:", "wave:", "who:")) or folded == READY:
+        return True
+    if folded in {tag.casefold() for tag in plan.needs_tags}:
+        return True
+    description = (descriptions or {}).get(name, "")
+    return bool(re.fullmatch(r"[A-Z]+", name)) and description.startswith(
+        f"Needs {name}:"
     )
 
 
@@ -425,11 +474,26 @@ class Issue:
 
     @property
     def task_id(self) -> str | None:
+        """The task this issue is for, from the script's marker only."""
         marker = MARKER_BEGIN_RE.search(self.body)
-        if marker:
-            return marker.group(1)
+        return marker.group(1) if marker else None
+
+    @property
+    def title_task_id(self) -> str | None:
+        """A task ID at the start of the title, which proves nothing on its own."""
         title = TITLE_ID_RE.match(self.title)
         return title.group(1) if title else None
+
+    @property
+    def recorded_task(self) -> str | None:
+        """The task text in the issue's block, as the script last wrote it."""
+        begin = MARKER_BEGIN_RE.search(self.body)
+        if begin is None:
+            return None
+        end = self.body.find(MARKER_END, begin.end())
+        block = self.body[begin.end() : end if end != -1 else len(self.body)]
+        found = RECORDED_TASK_RE.search(block.replace("\r\n", "\n"))
+        return found.group(1) if found else None
 
 
 @dataclass(frozen=True)
@@ -452,7 +516,7 @@ class PullRequest:
 class RepoState:
     issues: tuple[Issue, ...]
     pulls: tuple[PullRequest, ...]
-    labels: frozenset[str]
+    labels: Mapping[str, str]  # Repository label name to its description.
 
     @staticmethod
     def from_api(
@@ -480,7 +544,7 @@ class RepoState:
                 )
                 for item in pulls
             ),
-            labels=frozenset(label["name"] for label in labels),
+            labels={label["name"]: label.get("description") or "" for label in labels},
         )
 
 
@@ -583,17 +647,21 @@ def is_ready(
     issues: dict[str, Issue],
     merged: dict[str, int],
     scope: str = "ancestors",
+    not_done: frozenset[str] = frozenset(),
 ) -> bool:
     """AGENTS.md Section 3: every After task done and every gate before it passed.
 
     A task that is itself closed or merged is not ready: there is nothing left
-    to take.
+    to take. A task in `not_done` (a reused ID, see plan_sync) never counts as
+    done, whatever its old issue or pull request says.
     """
     own = issues.get(task_id)
     if (own is not None and own.state == "closed") or task_id in merged:
         return False
 
     def done(dep: str) -> bool:
+        if dep in not_done:
+            return False
         issue = issues.get(dep)
         return (issue is not None and issue.state == "closed") or dep in merged
 
@@ -625,27 +693,94 @@ def merged_body(existing: str, block: str) -> str | None:
     return block + ("\n\n" + rest if rest else "")
 
 
+def gate_cycles(plan: Plan, scope: str) -> list[str]:
+    """Warnings for gates that can never pass under `scope`.
+
+    A gate passes only when its condition tasks are done (PLAN.md Section 7). If
+    a condition task waits for that same gate's `gate-passed`, neither can move.
+    """
+    warnings = []
+    for gate_task, conditions in plan.gate_conditions.items():
+        stuck = [
+            task_id
+            for task_id in conditions
+            if gate_task in gate_tasks_before(task_id, plan, scope)
+        ]
+        if stuck:
+            names = ", ".join(stuck)
+            warnings.append(
+                f"Gate {plan.gates[gate_task]} cannot pass: it needs {names}, which "
+                f"wait for {GATE_PASSED} on its gate task {gate_task} (PLAN.md "
+                f"Section 7, AGENTS.md Section 3). They will never be {READY} "
+                "until the plan changes."
+            )
+    return warnings
+
+
+def _has(labels: Iterable[str], name: str) -> bool:
+    return name.casefold() in {label.casefold() for label in labels}
+
+
 def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPlan:
     """Work out every change that makes GitHub match the plan. Pure: no I/O."""
     result = SyncPlan()
     found = issues_by_task(state)
     merged = merged_tasks(state)
     issues = {task_id: matches[0] for task_id, matches in found.items()}
+    result.warnings += gate_cycles(plan, scope)
 
-    skip: set[str] = set()
+    skip: set[str] = set()  # Tasks the script must not touch until a person acts.
+    not_done: set[str] = set()  # Reused IDs: the old issue says nothing about them.
+    orphan_actions: list[Action] = []
     for task_id, matches in found.items():
+        numbers = ", ".join(f"#{issue.number}" for issue in matches)
         if task_id not in plan.tasks:
-            numbers = ", ".join(f"#{issue.number}" for issue in matches)
-            result.warnings.append(
-                f"{numbers} names {task_id}, which is not in PLAN.md; left alone"
-            )
+            for issue in matches:
+                if _has(issue.labels, READY):
+                    ready_label = next(
+                        name for name in issue.labels if name.casefold() == READY
+                    )
+                    orphan_actions.append(
+                        Action(
+                            "remove-labels",
+                            task_id=task_id,
+                            number=issue.number,
+                            labels=(ready_label,),
+                        )
+                    )
+                if issue.state == "open":
+                    result.problems.append(
+                        f"#{issue.number} is the issue of {task_id}, which is no "
+                        f"longer in PLAN.md; close it by hand ({READY} is removed)"
+                    )
         elif len(matches) > 1:
-            numbers = ", ".join(f"#{issue.number}" for issue in matches)
             result.problems.append(
                 f"{task_id} has {len(matches)} issues ({numbers}); "
                 "close the extra ones by hand"
             )
             skip.add(task_id)
+        elif matches[0].state == "closed" and (
+            (matches[0].recorded_task or "").strip() != plan.tasks[task_id].task.strip()
+        ):
+            issue = matches[0]
+            result.problems.append(
+                f"#{issue.number} ({task_id}) is closed but records a different task "
+                f"from the one PLAN.md now gives for {task_id}. If the ID was reused, "
+                f"delete the `sync_issues:begin` line from #{issue.number} so the next "
+                f"run makes a new issue; if only the wording changed, reopen "
+                f"#{issue.number}, run the script, then close it again. Until then "
+                f"{task_id} counts as not done"
+            )
+            skip.add(task_id)
+            not_done.add(task_id)
+
+    for issue in state.issues:
+        title_id = issue.title_task_id
+        if issue.task_id is None and title_id in plan.tasks and title_id not in found:
+            result.warnings.append(
+                f"#{issue.number} is titled {title_id} but has no sync_issues marker, "
+                f"so it is not taken for {title_id}'s issue; the script makes its own"
+            )
 
     # Labels first, so issues never get GitHub's default grey ones.
     existing = {name.casefold() for name in state.labels}
@@ -654,13 +789,18 @@ def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPla
             result.actions.append(
                 Action("create-label", title=name, color=color, description=description)
             )
+    result.actions += orphan_actions
 
+    frozen_not_done = frozenset(not_done)
     for task in plan.tasks.values():
-        ready = is_ready(task.id, plan, issues, merged, scope)
+        issue = issues.get(task.id)
+        if task.id in skip:  # Left as it is: report what it carries now.
+            result.final_labels[task.id] = issue.labels if issue else frozenset()
+            continue
+        ready = is_ready(task.id, plan, issues, merged, scope, frozen_not_done)
         desired = static_labels(task, plan) + ([READY] if ready else [])
         title = issue_title(task)
         block = issue_block(task, plan)
-        issue = issues.get(task.id)
         if ready:
             result.ready.append(task.id)
         if task.id in merged and (issue is None or issue.state == "open"):
@@ -686,14 +826,12 @@ def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPla
             sorted(
                 original
                 for folded, original in have.items()
-                if managed_label(original, plan) and folded not in want
+                if managed_label(original, plan, state.labels) and folded not in want
             )
         )
         result.final_labels[task.id] = frozenset(
             [name for name in issue.labels if name not in remove] + list(add)
         )
-        if task.id in skip:
-            continue
         new_title = title if issue.title != title else None
         new_body = merged_body(issue.body, block)
         if new_title or new_body:
@@ -880,7 +1018,7 @@ def report(plan: Plan, state: RepoState, sync: SyncPlan, repo: str) -> str:
             lines += [f"  {action.describe()}" for action in group]
             lines.append("")
     if sync.problems:
-        lines.append("Problems (fix by hand; these tasks were skipped):")
+        lines.append("Problems (fix by hand; the run exits 1 until they are gone):")
         lines += [f"  {p}" for p in sync.problems]
         lines.append("")
     if sync.warnings:
