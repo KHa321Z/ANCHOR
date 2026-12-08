@@ -56,6 +56,18 @@ def issue(number, title, state="open", labels=(), body=""):
     }
 
 
+def task_issue(plan, number, task_id, state="open", labels=()):
+    """An issue as the script writes it: its title and its marked block."""
+    task = plan.tasks[task_id]
+    return issue(
+        number,
+        sync.issue_title(task),
+        state,
+        labels,
+        body=sync.issue_block(task, plan),
+    )
+
+
 def pull(number, title, head, merged=True):
     return {
         "number": number,
@@ -272,7 +284,7 @@ def test_ready_needs_every_after_task_closed_or_merged():
     assert empty.ready == ["AA-01"]
 
     closed = sync.plan_sync(
-        plan, state_of(issues=[issue(1, "AA-01: x", state="closed")])
+        plan, state_of(issues=[task_issue(plan, 1, "AA-01", "closed")])
     )
     assert closed.ready == ["AA-02"]
 
@@ -299,12 +311,15 @@ def test_pull_request_matched_by_branch_when_title_has_no_id():
 
 def test_gate_must_carry_gate_passed():
     plan = small_plan()
-    done = [issue(1, "AA-01: x", "closed"), issue(2, "AA-02: x", "closed")]
-    gate_open = state_of([*done, issue(3, "AA-03: x", "closed")])
+    done = [
+        task_issue(plan, 1, "AA-01", "closed"),
+        task_issue(plan, 2, "AA-02", "closed"),
+    ]
+    gate_open = state_of([*done, task_issue(plan, 3, "AA-03", "closed")])
     assert "BB-01" not in sync.plan_sync(plan, gate_open).ready
 
     gate_passed = state_of(
-        [*done, issue(3, "AA-03: x", "closed", labels=["gate-passed"])]
+        [*done, task_issue(plan, 3, "AA-03", "closed", labels=["gate-passed"])]
     )
     assert "BB-01" in sync.plan_sync(plan, gate_passed).ready
 
@@ -320,10 +335,10 @@ def test_gate_scope_readings(scope, ready):
     plan = small_plan()
     state = state_of(
         [
-            issue(1, "AA-01: x", "closed"),
-            issue(2, "AA-02: x", "closed"),
-            issue(3, "AA-03: x", "closed"),
-            issue(4, "BB-01: x", "closed"),
+            task_issue(plan, 1, "AA-01", "closed"),
+            task_issue(plan, 2, "AA-02", "closed"),
+            task_issue(plan, 3, "AA-03", "closed"),
+            task_issue(plan, 4, "BB-01", "closed"),
         ]
     )
     assert ("BB-02" in sync.plan_sync(plan, state, scope).ready) is ready
@@ -535,7 +550,7 @@ def test_apply_writes_and_check_then_passes(capsys):
 
 
 def test_gh_commands():
-    fake = FakeGh(issues=[issue(7, "AA-01: x", labels=["lane:AA"])])
+    fake = FakeGh(issues=[task_issue(small_plan(), 7, "AA-01", labels=["lane:AA"])])
     github = sync.GitHub("o/r", run=fake)
     github.apply(
         sync.Action("remove-labels", task_id="AA-01", number=7, labels=("lane:AA",))
