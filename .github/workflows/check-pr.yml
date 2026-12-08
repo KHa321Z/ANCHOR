@@ -38,7 +38,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh api -X DELETE --silent "repos/$REPO/issues/$PR_NUMBER/labels/scope-approved"             && echo "removed scope-approved" || echo "scope-approved was not set"
+          gh api -X DELETE --silent "repos/$REPO/issues/$PR_NUMBER/labels/scope-approved" \
+            && echo "removed scope-approved" || echo "scope-approved was not set"
 
   check:
     name: check_pr
@@ -79,7 +80,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events?per_page=100"             > "$RUNNER_TEMP/label-events.json"
+          gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events?per_page=100" \
+            > "$RUNNER_TEMP/label-events.json"
       - name: Check the pull request against the base branch's rules
         run: |
           draft=
@@ -88,4 +90,6 @@ jobs:
           if [ "$ACTION" = synchronize ]; then
             LABELS=$(printf '%s' "$LABELS" | jq -c 'map(select(. != "scope-approved"))')
           fi
-          python scripts/check_pr.py --repo . --base "$BASE_SHA" --head "$HEAD_SHA"             --branch "$BRANCH" --title "$TITLE" --labels "$LABELS" $draft             --author "$AUTHOR" --label-events "$RUNNER_TEMP/label-events.json"
+          python scripts/check_pr.py --repo . --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --branch "$BRANCH" --title "$TITLE" --labels "$LABELS" $draft \
+            --author "$AUTHOR" --label-events "$RUNNER_TEMP/label-events.json"
