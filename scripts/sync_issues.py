@@ -21,9 +21,15 @@ Rules it keeps:
 - Two marked issues for one ID are reported and neither is touched.
 - An open issue whose task has left PLAN.md loses `ready` and is reported
   until a person closes it. The script never closes or deletes an issue.
-- A closed issue whose block records a different task than PLAN.md now gives
-  for its ID (a reused ID) is reported, not rewritten, and does not count as
-  done.
+- If PLAN.md changes the task of an ID whose issue is closed, or whose pull
+  request has merged, the script cannot tell new wording from a reused ID. It
+  reports the issue, leaves it alone and counts the task as not done until a
+  person says which: `--reworded <ID>` on one run takes the new wording, and
+  changing the issue's marker from `sync_issues:begin` to `sync_issues:retired`
+  retires it, so the next run makes a new issue.
+- A merged pull request whose title or branch names a task counts as done for
+  it. For a retired ID, only one opened after the task's current issue counts,
+  so the old task's pull requests never make the new task done.
 - Only the block between the markers in the body is rewritten. Text outside it,
   comments, assignees and the open or closed state are never changed.
 - Only managed labels are added or removed, including a Needs label the plan
@@ -41,6 +47,7 @@ Usage:
     python scripts/sync_issues.py              # dry run
     python scripts/sync_issues.py --apply      # write
     python scripts/sync_issues.py --check      # exit 1 if anything would change
+    python scripts/sync_issues.py --reworded CORE-03 --apply   # see above
 """
 
 from __future__ import annotations
@@ -67,6 +74,7 @@ TITLE_ID_RE = re.compile(rf"^({TASK_ID}):")
 BRANCH_ID_RE = re.compile(rf"^task/({TASK_ID})-")
 MARKER_BEGIN_RE = re.compile(rf"<!-- sync_issues:begin ({TASK_ID}) -->")
 MARKER_END = "<!-- sync_issues:end -->"
+MARKER_RETIRED_RE = re.compile(rf"<!-- sync_issues:retired ({TASK_ID}) -->")
 RECORDED_TASK_RE = re.compile(r"^\*\*Task:\*\* (.*?)\s*$", re.MULTILINE)
 GATE_MENTION_RE = re.compile(r"\b[Gg]ate (\w+)")
 LANE_HEADING_RE = re.compile(r"^### ([A-Z]+): (.+?)\s*$")
@@ -479,6 +487,12 @@ class Issue:
         return marker.group(1) if marker else None
 
     @property
+    def retired_task_id(self) -> str | None:
+        """The task ID a person retired this issue from, after the ID was reused."""
+        marker = MARKER_RETIRED_RE.search(self.body)
+        return marker.group(1) if marker else None
+
+    @property
     def title_task_id(self) -> str | None:
         """A task ID at the start of the title, which proves nothing on its own."""
         title = TITLE_ID_RE.match(self.title)
@@ -600,12 +614,27 @@ class SyncPlan:
 
 
 def merged_tasks(state: RepoState) -> dict[str, int]:
-    """Task ID to the number of its first merged pull request."""
+    """Task ID to the number of its first merged pull request that counts.
+
+    A merged pull request whose title or branch names the task counts, even one
+    merged before the task had an issue (the first run). A retired ID is the
+    exception: only a pull request opened after the ID's current issue counts.
+    GitHub numbers issues and pull requests from one sequence, so the old task's
+    pull requests, all opened before the new issue, never count for the new
+    task, and until the new issue exists none counts.
+    """
+    current = issues_by_task(state)
+    retired = {i.retired_task_id for i in state.issues if i.retired_task_id}
     merged: dict[str, int] = {}
     for pull in sorted(state.pulls, key=lambda p: p.number):
         task_id = pull.task_id
-        if pull.merged and task_id and task_id not in merged:
-            merged[task_id] = pull.number
+        if not pull.merged or task_id is None or task_id in merged:
+            continue
+        if task_id in retired:
+            newest = current[task_id][-1].number if task_id in current else None
+            if newest is None or pull.number < newest:
+                continue
+        merged[task_id] = pull.number
     return merged
 
 
@@ -652,8 +681,8 @@ def is_ready(
     """AGENTS.md Section 3: every After task done and every gate before it passed.
 
     A task that is itself closed or merged is not ready: there is nothing left
-    to take. A task in `not_done` (a reused ID, see plan_sync) never counts as
-    done, whatever its old issue or pull request says.
+    to take. A task in `not_done` (reworded or reused, not yet settled; see
+    plan_sync) never counts as done, whatever its issue or pull request says.
     """
     own = issues.get(task_id)
     if (own is not None and own.state == "closed") or task_id in merged:
@@ -721,8 +750,17 @@ def _has(labels: Iterable[str], name: str) -> bool:
     return name.casefold() in {label.casefold() for label in labels}
 
 
-def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPlan:
-    """Work out every change that makes GitHub match the plan. Pure: no I/O."""
+def plan_sync(
+    plan: Plan,
+    state: RepoState,
+    scope: str = "ancestors",
+    reworded: frozenset[str] = frozenset(),
+) -> SyncPlan:
+    """Work out every change that makes GitHub match the plan. Pure: no I/O.
+
+    `reworded` holds the IDs a person has said only changed wording (the
+    `--reworded` option): their done issue or pull request takes the new text.
+    """
     result = SyncPlan()
     found = issues_by_task(state)
     merged = merged_tasks(state)
@@ -730,7 +768,8 @@ def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPla
     result.warnings += gate_cycles(plan, scope)
 
     skip: set[str] = set()  # Tasks the script must not touch until a person acts.
-    not_done: set[str] = set()  # Reused IDs: the old issue says nothing about them.
+    not_done: set[str] = set()  # Reworded or reused? Not done until settled.
+    settled: set[str] = set()  # IDs in `reworded` that had something to settle.
     orphan_actions: list[Action] = []
     for task_id, matches in found.items():
         numbers = ", ".join(f"#{issue.number}" for issue in matches)
@@ -759,24 +798,46 @@ def plan_sync(plan: Plan, state: RepoState, scope: str = "ancestors") -> SyncPla
                 "close the extra ones by hand"
             )
             skip.add(task_id)
-        elif matches[0].state == "closed" and (
+        elif (matches[0].state == "closed" or task_id in merged) and (
             (matches[0].recorded_task or "").strip() != plan.tasks[task_id].task.strip()
         ):
+            # Something says the task is done, but it was recorded under other text.
+            if task_id in reworded:
+                settled.add(task_id)  # A person said: same task, new wording.
+                continue
             issue = matches[0]
+            done_by = (
+                "is closed"
+                if issue.state == "closed"
+                else f"has merged pull request #{merged[task_id]}"
+            )
             result.problems.append(
-                f"#{issue.number} ({task_id}) is closed but records a different task "
-                f"from the one PLAN.md now gives for {task_id}. If the ID was reused, "
-                f"delete the `sync_issues:begin` line from #{issue.number} so the next "
-                f"run makes a new issue; if only the wording changed, reopen "
-                f"#{issue.number}, run the script, then close it again. Until then "
+                f"#{issue.number} ({task_id}) {done_by} but records a different "
+                f"task from the one PLAN.md now gives for {task_id}, so the script "
+                "cannot tell new wording from a reused ID. If only the wording "
+                f"changed, run once with --reworded {task_id}. If the ID was reused, "
+                f"change `sync_issues:begin` to `sync_issues:retired` in "
+                f"#{issue.number} and close it: the next run makes a new issue, and "
+                f"pull requests opened before that no longer count. Until then "
                 f"{task_id} counts as not done"
             )
             skip.add(task_id)
             not_done.add(task_id)
 
+    for task_id in sorted(reworded - settled):
+        result.warnings.append(
+            f"--reworded {task_id} changed nothing: no closed or merged issue of "
+            f"{task_id} records other wording than PLAN.md"
+        )
+
     for issue in state.issues:
         title_id = issue.title_task_id
-        if issue.task_id is None and title_id in plan.tasks and title_id not in found:
+        if (
+            issue.task_id is None
+            and issue.retired_task_id is None
+            and title_id in plan.tasks
+            and title_id not in found
+        ):
             result.warnings.append(
                 f"#{issue.number} is titled {title_id} but has no sync_issues marker, "
                 f"so it is not taken for {title_id}'s issue; the script makes its own"
@@ -1068,6 +1129,14 @@ def main(argv: Sequence[str] | None = None, run: Runner = run_gh) -> int:
         help="which gates must pass before a task is ready (see gate_tasks_before)",
     )
     parser.add_argument(
+        "--reworded",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="only the wording of ID's task changed: its closed or merged issue "
+        "takes the new text (repeatable; see the problem the run reports)",
+    )
+    parser.add_argument(
         "--delay",
         type=float,
         default=1.0,
@@ -1084,7 +1153,7 @@ def main(argv: Sequence[str] | None = None, run: Runner = run_gh) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    sync = plan_sync(plan, state, args.gate_scope)
+    sync = plan_sync(plan, state, args.gate_scope, frozenset(args.reworded))
     print(report(plan, state, sync, repo))
 
     if not args.apply:
