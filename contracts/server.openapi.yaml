@@ -104,7 +104,7 @@ paths:
         - name: graph_id
           in: path
           required: true
-          schema: {type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"}
+          schema: {$ref: "./graph.schema.json#/properties/graph_id"}
       responses:
         "200":
           description: The graph (C1).
@@ -269,7 +269,11 @@ components:
       properties:
         status: {const: ok}
         version: {description: Server code revision., type: string}
-        contracts: {description: Contract version the server follows., $ref: "./vocabulary.schema.json#/$defs/schema_version"}
+        contracts:
+          description: The version of each contract the server follows, keyed by contract ID (C1 to C10), since each contract has its own version.
+          type: object
+          propertyNames: {pattern: "^C([1-9]|10)$"}
+          additionalProperties: {$ref: "./vocabulary.schema.json#/$defs/semver"}
         graph_build_vlm: {description: "The provider the graph builder calls (C3 `vlm.graph_build`).", type: string}
 
     Image:
@@ -291,7 +295,7 @@ components:
       additionalProperties: false
       required: [graph_id, created_at, validated, confidence, built_by]
       properties:
-        graph_id: {type: string}
+        graph_id: {$ref: "./graph.schema.json#/properties/graph_id"}
         created_at: {$ref: "./vocabulary.schema.json#/$defs/timestamp"}
         validated: {type: boolean}
         confidence: {enum: [normal, lower]}
@@ -322,7 +326,7 @@ components:
         status: {enum: [queued, running, done, no_usable_graph, failed]}
         stage: {description: For the progress shown on S3., enum: [gathering, extracting, checking, correcting, saving]}
         attempts: {description: Correction attempts so far., type: integer, minimum: 0}
-        graph_id: {type: string}
+        graph_id: {$ref: "./graph.schema.json#/properties/graph_id"}
         confidence: {enum: [normal, lower]}
         reason: {description: Why no graph is offered, in words the user is shown., type: string, minLength: 1}
         errors: {description: The validator's errors from the last attempt., type: array, items: {type: string}}

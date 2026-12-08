@@ -9,6 +9,6 @@
 {"type": "warning", "t": 440.5, "step": "unplug_battery", "widget": "W6", "label": "out_of_order_attempt", "confidence": 0.41, "recovery": ["unplug_battery"], "text": "Stop: unplug the battery first."}
 {"type": "warning_disputed", "t": 442.0, "step": "unplug_battery", "widget": "W6", "label": "out_of_order_attempt"}
 {"type": "vlm_call", "t": 455.3, "vlm": {"reason": "hazard_clear", "provider": "mock", "model": "mock-vlm", "prompt_version": "hazard_clear-0.1.0", "latency_ms": 2140, "outcome": "answered", "request_id": "req-0007", "image": "crops", "facts": ["battery_connector"], "results": [{"fact": "battery_connector", "value": "unplugged", "result": "confirmed", "confidence": 0.86}], "tokens": {"input": 980, "output": 40}}}
-{"type": "step_done", "t": 457.5, "step": "unplug_battery", "label": "expected", "state": {"battery_connector": {"value": "unplugged", "known": "observed", "confidence": 0.86, "sources": ["change", "contact", "vlm"]}}}
+{"type": "step_done", "t": 457.5, "step": "unplug_battery", "label": "expected", "state": {"battery_connector": {"value": "unplugged", "known": "observed", "confidence": 0.86, "sources": ["change", "vlm"]}}}
 {"type": "hazard_cleared", "t": 457.5, "rule": "battery_live"}
 {"type": "session_end", "t": 1520.0, "outcome": "completed"}

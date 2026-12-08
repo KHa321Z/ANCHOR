@@ -22,13 +22,13 @@
 
 - rule: The hazard threshold is the lowest class threshold (report 5.9.2, invariant 7)
   base: ../../../config/anchor.default.json
-  patch: [{op: replace, path: /theta/W5, value: 0.6}]
-  expect: "#theta_w5_lowest"
+  patch: [{op: replace, path: /tau/W5, value: 0.6}]
+  expect: "#tau_w5_lowest"
 
 - rule: Every widget class has a threshold (report Table 5.10)
   base: ../../../config/anchor.default.json
-  patch: [{op: remove, path: /theta/W6}]
-  expect: /theta
+  patch: [{op: remove, path: /tau/W6}]
+  expect: /tau
 
 - rule: Thresholds and shares lie from 0 to 1
   base: ../../../config/anchor.default.json

@@ -90,8 +90,8 @@ detectors:
 # count is a frame field in C2, and VLM answers and taps are lines of their own.
 signals:
   - name: change
-    definition: The distance of a part's crop, embedded by the shared frozen crop embedder, from its reference crop stored at registration. A large distance with nothing covering the part means the part changed (D15).
-    kinds: [foot, cover, connector, clip, component, cable, orientation]
+    definition: The distance of a part's crop, embedded by the shared frozen crop embedder, from its reference crop stored at registration. A large distance with nothing covering the part means the part changed (D15). Orientation is not read here; registration reads it from the mat (INC-13).
+    kinds: [foot, cover, connector, clip, component, cable]
   - name: contact
     definition: A tool-contact event on the part's target region, below h_touch for min_time, then a lift (report 5.4.4). At a screw slot it is reported in C2's contacts, and the crop route combines it into the slot's `crop` reading (D15).
     kinds: [cover, foot]

@@ -26,7 +26,7 @@
       "origin": "step",
       "step": "remove_screw_2",
       "anchor": "part",
-      "targets": ["screw_1", "screw_2"],
+      "targets": ["screw_1", "screw_2", "screw_3"],
       "confidence": 0.82,
       "override": false,
       "dimmed": false,
@@ -64,7 +64,7 @@
       "dimmed": false,
       "dismissible": false,
       "new": false,
-      "content": {"kind": "step", "text": "Remove the two cover screws. 1 of 2 removed."}
+      "content": {"kind": "step", "text": "Remove the three cover screws. 1 of 3 removed."}
     }
   ]
 }

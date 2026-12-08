@@ -140,6 +140,13 @@
 - rule: At most widget_limit (C3) widgets are anchored to parts (invariant 8)
   base: valid/normal.json
   patch:
-    - {op: add, path: /widgets/3, value: {id: extra.W1, class: W1, origin: vlm, anchor: part, targets: [cover], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
-    - {op: add, path: /widgets/3, value: {id: extra2.W1, class: W1, origin: vlm, anchor: part, targets: [ssd], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
+    - {op: add, path: /widgets/2, value: {id: extra.W1, class: W1, origin: vlm, anchor: part, targets: [cover], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
+    - {op: add, path: /widgets/2, value: {id: extra2.W1, class: W1, origin: vlm, anchor: part, targets: [ssd], confidence: 0.9, override: false, dimmed: false, dismissible: false, new: true, content: {shape: outline}}}
   expect: "#part_widgets_within_limit"
+
+- rule: Widgets are listed in priority order W5, W6, W3, W1, W2, W4 (invariant 8, report 6.6.1)
+  base: valid/normal.json
+  patch:
+    - {op: remove, path: /widgets/0}
+    - {op: add, path: /widgets/-, value: {"id": "remove_screw_2.W3", "class": "W3", "origin": "step", "step": "remove_screw_2", "anchor": "part", "targets": ["screw_2"], "confidence": 0.82, "override": false, "dimmed": false, "dismissible": false, "new": true, "content": {"tool": "precision_screwdriver", "bit": "PH0"}}}
+  expect: "#widgets_in_priority_order"

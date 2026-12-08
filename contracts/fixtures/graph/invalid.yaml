@@ -1,11 +1,11 @@
 # C1 invalid cases. Each is the valid fixture with one change, and must fail at `expect`.
 # Steps in fixture-storage.json: 0 power_off, 3 remove_screw_1, 6 pry_cover, 11 confirm_replacement.
-# Facts: 0 power, 3 screw_1, 11 replacement.
+# Facts: 0 power, 3 screw_1, 7 battery_connector, 8 wifi_card, 11 replacement.
 
 - rule: Fact kinds come from the closed list (Table 5.3, invariant 2)
   base: valid/fixture-storage.json
-  patch: [{op: replace, path: /facts/3/kind, value: screw}]
-  expect: /facts/3/kind
+  patch: [{op: replace, path: /facts/8/kind, value: screw}]
+  expect: /facts/8/kind
 
 - rule: A fact's starting value is one its kind allows (Table 5.3)
   base: valid/fixture-storage.json
@@ -106,3 +106,33 @@
   base: valid/fixture-storage.json
   patch: [{op: remove, path: /hazard_rules/0/reassembly_exception}]
   expect: /hazard_rules/0
+
+- rule: Every connector fact carries the hazard marker, independent of detector classes (invariant 3, INC-04)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /facts/7/hazard_role}]
+  expect: /facts/7
+
+- rule: Only a connector carries the hazard marker (invariant 3)
+  base: valid/fixture-storage.json
+  patch: [{op: add, path: /facts/8/hazard_role, value: battery_connector}]
+  expect: /facts/8
+
+- rule: The battery connector starts assumed plugged, the dangerous value (invariant 16)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /facts/7/initial, value: unplugged}]
+  expect: /facts/7/initial
+
+- rule: A graph has exactly one battery connector (invariant 3, INC-04)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /facts/7/hazard_role, value: none}]
+  expect: "#one_battery_connector"
+
+- rule: The battery hazard rule sits on the marked connector, not on a class name (invariant 3, INC-04)
+  base: valid/fixture-storage.json
+  patch: [{op: replace, path: /hazard_rules/0/part, value: wifi_card}]
+  expect: "#battery_hazard_rule_on_marked_fact"
+
+- rule: Every step on an inside part needs the marked connector unplugged, except the unplug step and its reversal (invariant 3)
+  base: valid/fixture-storage.json
+  patch: [{op: remove, path: /steps/9/pre/battery_connector}]
+  expect: "#inside_steps_need_battery_unplugged"

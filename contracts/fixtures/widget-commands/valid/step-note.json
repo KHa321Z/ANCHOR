@@ -3,7 +3,7 @@
   "t": 318.0,
   "seq": 36,
   "step": "pry_cover",
-  "group": 6,
+  "group": 5,
   "screen_state": "normal",
   "widgets": [
     {
@@ -17,7 +17,7 @@
       "dimmed": false,
       "dismissible": false,
       "new": true,
-      "content": {"part": "cover", "text": "Clips crack if forced: work slowly along the edge."}
+      "content": {"part": "cover", "text": "The cover clips crack if forced."}
     },
     {
       "id": "pry_cover.W3",

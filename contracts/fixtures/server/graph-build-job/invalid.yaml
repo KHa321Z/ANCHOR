@@ -24,3 +24,8 @@
   base: valid/running.json
   patch: [{op: replace, path: /task, value: replace_screen}]
   expect: /task
+
+- rule: A build job's graph_id follows C1's graph_id pattern, so it is safe in a path
+  base: valid/done.json
+  patch: [{op: replace, path: /graph_id, value: "../fixture-1000"}]
+  expect: /graph_id

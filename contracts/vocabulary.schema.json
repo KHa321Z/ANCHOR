@@ -6,10 +6,10 @@
   "x-contract": "C1",
   "x-version": "0.1.0",
   "$defs": {
-    "schema_version": {
-      "description": "Contract version a document was written against. Any 0.1.x document is valid under schema 0.1.x; a breaking change moves to 0.2.0 (ADR-BOOT-03-contract-conventions).",
+    "semver": {
+      "description": "A version number, MAJOR.MINOR.PATCH. Each contract checks its own `schema_version` against its own x-version; there is no shared contract version (ADR-BOOT-03-contract-conventions).",
       "type": "string",
-      "pattern": "^0\\.1\\.[0-9]+$"
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
     },
     "session_id": {
       "description": "Identifier of one guidance session: an opaque code, never a person's name (NFR-07).",
@@ -177,8 +177,12 @@
         },
         {
           "if": {"properties": {"kind": {"const": "fastener"}}, "required": ["kind"]},
-          "then": {"properties": {"scores": {"propertyNames": {"enum": ["present", "absent"]}}}},
-          "description": "D20 (INC-02): the camera reads a screw as present or absent only. `loosened` is set by the user's tap alone, for captive screws, and `covered` is low visibility, not a value."
+          "then": {
+            "properties": {
+              "scores": {"propertyNames": {"enum": ["present", "absent"]}, "required": ["present", "absent"]}
+            }
+          },
+          "description": "D20 (INC-02): the camera reads a screw as present or absent only. `loosened` is set by the user's tap alone, for captive screws, and `covered` is low visibility, not a value. Both scores are given, so a reader never takes a missing score for zero evidence of one value (invariant 15)."
         },
         {
           "if": {"properties": {"kind": {"const": "cover"}}, "required": ["kind"]},

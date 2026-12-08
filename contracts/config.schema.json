@@ -9,13 +9,17 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "tau_ssim", "t_conf", "min_time", "h_touch", "c_high", "c_low", "occ_share",
-    "touch_share", "min_inliers", "max_error", "heartbeat", "stall_timer", "theta", "tau", "L",
+    "touch_share", "min_inliers", "max_error", "heartbeat", "stall_timer", "tau", "theta", "L",
     "graph_correction_attempts", "vlm_call_limit", "vlm_cooldown", "widget_limit", "core", "models", "vlm",
     "ml"
   ],
   "properties": {
     "$schema": {"type": "string"},
-    "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+    "schema_version": {
+      "description": "The version of C3 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
     "tau_ssim": {
       "description": "A frame is skipped as unchanged at or above this SSIM (report 5.5.1).",
       "x-origin": "report",
@@ -85,8 +89,8 @@
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "theta": {
-      "description": "Per-class confidence thresholds (report Table 5.10, Equation 5.1). W5 must be the lowest (checked by contracts/validate.py).",
+    "tau": {
+      "description": "Per-class confidence thresholds τ_c (report Equation 5.1, Table 5.10, Table 6.3, 6.6.1 step 2). W5 must be the lowest (checked by contracts/validate.py).",
       "x-origin": "report",
       "type": "object",
       "additionalProperties": false,
@@ -100,8 +104,8 @@
         "W6": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
       }
     },
-    "tau": {
-      "description": "Share of a step's effects that must be seen for the step to explain a change: 1 is exact matching, below 1 partial (report 5.6.3). Report: bench compares both; 1 is the literal default.",
+    "theta": {
+      "description": "θ: share of a step's effects that must be seen for the step to explain a change: 1 is exact matching, below 1 partial (report 5.6.3). Report: bench compares both; 1 is the literal default. Report 5.6.3, Algorithm 3, Table 6.3.",
       "x-origin": "placeholder",
       "type": "number",
       "exclusiveMinimum": 0,
@@ -184,7 +188,7 @@
       "required": ["deploy_thresholds"],
       "properties": {
         "deploy_thresholds": {
-          "description": "Per-class deployment thresholds (report 7.1.3): the confidence of highest F1 on the validation split, never the test split. They decide which boxes are passed on; the gate's own thresholds are c_high and c_low. Code reads them here (invariant 7); a model card (C7) records the values its training run found, and the task that exports a model copies them here. contracts/validate.py checks every name is a class of that detector in C9.",
+          "description": "Per-class deployment thresholds (report 7.1.3): the confidence of highest F1 on the validation split, never the test split. They decide which boxes are passed on; the gate's own thresholds are c_high and c_low. Code reads them here (invariant 7); a model card (C7) records the values its training run found, and the task that exports a model copies them here. contracts/validate.py checks every name is a class of that detector in C9, and that `screw` and `tool` give a threshold for every class of their detector.",
           "x-origin": "report",
           "type": "object",
           "additionalProperties": false,

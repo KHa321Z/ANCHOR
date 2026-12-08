@@ -9,7 +9,11 @@
   "additionalProperties": false,
   "required": ["schema_version", "t", "seq", "screen_state", "widgets"],
   "properties": {
-    "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+    "schema_version": {
+      "description": "The version of C10 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
     "t": {"description": "Seconds since the session started.", "type": "number", "minimum": 0},
     "seq": {
       "description": "Run number of the trigger policy; increases by one per run.",

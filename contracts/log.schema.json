@@ -33,7 +33,11 @@
       ],
       "properties": {
         "type": {"const": "header"},
-        "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+        "schema_version": {
+          "description": "The version of C6 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+          "type": "string",
+          "pattern": "^0\\.1\\.[0-9]+$"
+        },
         "session_id": {"$ref": "vocabulary.schema.json#/$defs/session_id"},
         "model_id": {
           "description": "Exact model number from the laptop label.",
@@ -99,13 +103,20 @@
         "known": {"$ref": "vocabulary.schema.json#/$defs/known"},
         "confidence": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
         "sources": {
-          "description": "The signals that confirmed it (C2, C9): change, contact, depth, tray, vlm or tap.",
+          "description": "The signals that confirmed it, by C9 signal name: change, contact, depth, tray, detector, crop, vlm or tap. Each reads only the fact kinds C9 maps it to; `loosened` comes from tap alone (D20).",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
           "items": {"$ref": "observations.schema.json#/$defs/source"}
         }
-      }
+      },
+      "allOf": [
+        {
+          "description": "Only a tap sets `loosened` (D20, INC-02): its sources are exactly [tap].",
+          "if": {"properties": {"value": {"const": "loosened"}}, "required": ["value"]},
+          "then": {"required": ["sources"], "properties": {"sources": {"const": ["tap"]}}}
+        }
+      ]
     },
     "event": {
       "type": "object",
@@ -246,7 +257,12 @@
             "required": ["fact", "value", "result", "confidence"],
             "properties": {
               "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
-              "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+              "value": {
+                "allOf": [
+                  {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+                  {"not": {"const": "loosened"}, "description": "Only a tap sets `loosened` (D20, INC-02)."}
+                ]
+              },
               "result": {"enum": ["confirmed", "rejected", "inconclusive"]},
               "confidence": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
             }

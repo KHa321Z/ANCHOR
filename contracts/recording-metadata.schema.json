@@ -12,7 +12,11 @@
     "frames"
   ],
   "properties": {
-    "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+    "schema_version": {
+      "description": "The version of C4 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
     "clip_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
     "recorded_at": {"$ref": "vocabulary.schema.json#/$defs/timestamp"},
     "recorder": {

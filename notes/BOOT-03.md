@@ -55,7 +55,7 @@ A first draft had an ADR routing VLM calls through the server (D10). D10 was rej
 
 ## The four points of PLAN.md Section 5
 1. **A step's hazard note (INC-10).** It is a W5 with `origin: step_note`.
-   - Its confidence is that of the contact that started the step, or 1 for a tap-started step. It passes `theta.W5`, is never an override, and does not set the hazard screen state.
+   - Its confidence is that of the contact that started the step, or 1 for a tap-started step. It passes `tau.W5`, is never an override, and does not set the hazard screen state.
    - Whether it dims the other widgets is `core.step_note_dims_others`: the default `true` follows 6.6.1 literally, and we recommend `false`.
 2. **Unknown frames (INC-11).** `core.unknown_frame` is `ends_run` (the default) or `pauses_run`.
 3. **The refit rule (INC-12).** It is a sequencer rule (CORE-04), typed as a deletion. The graph keeps `pending_fixes: [none]` on `refit_cover`.

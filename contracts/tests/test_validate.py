@@ -48,16 +48,25 @@ def test_patch_rejects_replacing_a_missing_key_and_the_whole_document() -> None:
     [
         ("/a/b", "/a/b", True),
         ("/a/b/c", "/a/b", True),  # inside the expected place
-        ("/a", "/a/b", True),  # on the path to it, such as a missing required field
+        ("/a", "/a/b", False),  # an ancestor is not the place
         ("/a/bc", "/a/b", False),  # a sibling whose name starts the same
         ("/x", "/a/b", False),
         ("", "", True),
         ("/a", "", False),  # the root matches only itself
-        ("", "/a", True),
+        ("", "/a", False),  # nor is the root
     ],
 )
 def test_related(found: str, expected: str, result: bool) -> None:
     assert validate.related(found, expected) is result
+
+
+def test_false_subschema_reported_at_its_property() -> None:
+    from jsonschema import Draft202012Validator
+
+    schema = {"properties": {"x": {"properties": {"a": False}}}}
+    doc = {"x": {"a": "v", "b": "w"}}
+    errors = validate.errors_of(Draft202012Validator(schema), doc, False, None)
+    assert [place for place, _ in errors] == ["/x/a"]
 
 
 def _config_contract(tmp_path: Path, cases: list[dict]) -> validate.Contract:

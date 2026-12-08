@@ -56,3 +56,18 @@
   base: ../../classes.yaml
   patch: [{op: replace, path: /signals/5/name, value: detector}]
   expect: "#signal_names_unique"
+
+- rule: A class name ends in no fact value, such as out (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/1/name, value: ssd_out}]
+  expect: /detectors/part/classes/1/name
+
+- rule: A class name ends in no fact value, such as peeled (D15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/part/classes/1/name, value: foot_peeled}]
+  expect: /detectors/part/classes/1/name
+
+- rule: Occluded is low visibility, not a class (D20, invariant 15)
+  base: ../../classes.yaml
+  patch: [{op: replace, path: /detectors/screw/classes/0/name, value: screw_occluded}]
+  expect: /detectors/screw/classes/0/name

@@ -5,7 +5,7 @@
 base: https://github.com/KHa321Z/ANCHOR/raw/main/contracts/
 
 contracts:
-  - {id: C1, name: graph, schema: graph.schema.json, fixtures: fixtures/graph}
+  - {id: C1, name: graph, schema: graph.schema.json, fixtures: fixtures/graph, check: graph}
   - {id: C2, name: observations, schema: observations.schema.json, fixtures: fixtures/observations}
   - id: C3
     name: config

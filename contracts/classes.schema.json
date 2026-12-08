@@ -9,7 +9,11 @@
   "additionalProperties": false,
   "required": ["schema_version", "detectors", "signals"],
   "properties": {
-    "schema_version": {"$ref": "vocabulary.schema.json#/$defs/schema_version"},
+    "schema_version": {
+      "description": "The version of C9 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
     "detectors": {
       "type": "object",
       "additionalProperties": false,
@@ -60,9 +64,9 @@
                 "allOf": [
                   {"$ref": "vocabulary.schema.json#/$defs/class_name"},
                   {
-                    "description": "A class is a thing, never a state of one (D15).",
+                    "description": "A class is a thing, never a state of one (D15): its name ends in no fact value (vocabulary `fact_value`) and in no visibility word (covered, occluded, hidden, visible, open, closed). validate.py checks this list covers every fact value.",
                     "not": {
-                      "pattern": "(^|_)(present|absent|loosened|plugged|unplugged|seated|raised|removed|released|covered|open|closed)$"
+                      "pattern": "(^|_)(on|off|plugged|unplugged|lid_up|underside_up|attached|peeled|present|absent|loosened|released|removed|engaged|seated|raised|out|none|outstanding|pending|installed|covered|occluded|hidden|visible|open|closed)$"
                     }
                   }
                 ]

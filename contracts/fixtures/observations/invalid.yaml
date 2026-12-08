@@ -2,15 +2,30 @@
 # valid/fixture-stream.jsonl: 1 processed frame, 2 skipped frame, 3 frame with a
 # hand contact, 5 dismissal tap, 7 VLM answer, 8 mark-done tap.
 
-- rule: A screw slot's reading comes from the detector or a crop (D20, INC-02)
+- rule: A screw slot's reading comes from the detector or a crop, as C9's signal map says (D20, INC-02)
   base: valid/fixture-stream.jsonl
   patch: [{op: replace, path: /1/readings/0/sources/0, value: change}]
-  expect: /1/readings/0/sources/0
+  expect: /1/readings/0/kind
 
-- rule: Only a screw slot's reading names detector or crop (D20)
+- rule: Only a screw slot's reading names detector or crop (D20, C9 signal map)
   base: valid/fixture-stream.jsonl
   patch: [{op: replace, path: /6/readings/1/sources/0, value: crop}]
-  expect: /6/readings/1/sources/0
+  expect: /6/readings/1/kind
+
+- rule: A source reads only the kinds C9 maps it to; contact never reads a connector (C9 signals)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /6/readings/1/sources/-, value: contact}]
+  expect: /6/readings/1/kind
+
+- rule: The change signal does not read orientation; registration does (C9 signals, INC-13)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: add, path: /6/readings/-, value: {fact: orientation, kind: orientation, sources: [change], scores: {lid_up: 0.0, underside_up: 0.9}, hidden: 0.0}}]
+  expect: /6/readings/2/kind
+
+- rule: A screw reading gives both present and absent, so no missing score reads as zero evidence (D20, invariant 15)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: remove, path: /1/readings/0/scores/absent}]
+  expect: /1/readings/0/scores
 
 - rule: The tray count is a frame field, never a slot reading's source (D15, INC-25)
   base: valid/fixture-stream.jsonl
@@ -111,3 +126,30 @@
   base: valid/fixture-stream.jsonl
   patch: [{op: replace, path: /5/type, value: gesture}]
   expect: /5/type
+
+# Only a tap sets loosened (D20, INC-02, report 5.6.4). valid/captive-screws.jsonl: 1 mark_done, 2 confirm_value loosened.
+
+- rule: A VLM answer never sets loosened; only a tap does (D20)
+  base: valid/fixture-stream.jsonl
+  patch: [{op: replace, path: /7/value, value: loosened}]
+  expect: /7/value
+
+- rule: A confirm_value tap carries the fact's kind, so its value is checked against Table 5.3
+  base: valid/fixture-stream.jsonl
+  patch: [{op: remove, path: /9/kind}]
+  expect: /9
+
+- rule: A confirm_value tap cannot set loosened on a part that is not a fastener (Table 5.3)
+  base: valid/captive-screws.jsonl
+  patch: [{op: replace, path: /2/fact, value: cover}, {op: replace, path: /2/kind, value: cover}]
+  expect: /2
+
+- rule: A confirm_value tap sets loosened only on a captive screw (report 5.4.5)
+  base: valid/captive-screws.jsonl
+  patch: [{op: remove, path: /2/captive}]
+  expect: /2
+
+- rule: A mark_done tap carries no value; the step's effects say what changed
+  base: valid/captive-screws.jsonl
+  patch: [{op: add, path: /1/value, value: loosened}]
+  expect: /1

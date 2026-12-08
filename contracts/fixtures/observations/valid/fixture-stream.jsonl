@@ -7,4 +7,4 @@
 {"type": "frame", "t": 92.0, "frame": 2760, "processed": true, "ssim": 0.3, "registration": {"trusted": true, "face": "inside", "inliers": 5, "error_px": 2.6}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["depth", "change"], "scores": {"attached": 0.02, "removed": 0.95}, "hidden": 0.0, "evidence": {"depth_delta_mm": 24.0}}, {"fact": "battery_connector", "kind": "connector", "sources": ["change"], "scores": {"plugged": 0.1, "unplugged": 0.7}, "hidden": 0.0, "evidence": {"change_distance": 0.33}}], "contacts": [{"track": 7, "object": "tool", "class": "plastic_pry_tool", "class_conf": 0.64, "conf": 0.7, "region": "part:battery_connector", "height_m": 0.002, "tip_in": true, "by_appearance": true}]}
 {"type": "vlm", "t": 94.1, "reason": "hazard_clear", "fact": "battery_connector", "value": "unplugged", "outcome": "confirmed", "confidence": 0.9}
 {"type": "tap", "t": 130.0, "action": "mark_done", "step": "confirm_replacement"}
-{"type": "tap", "t": 131.0, "action": "confirm_value", "fact": "ssd_screw", "value": "present"}
+{"type": "tap", "t": 131.0, "action": "confirm_value", "fact": "ssd_screw", "kind": "fastener", "value": "present"}

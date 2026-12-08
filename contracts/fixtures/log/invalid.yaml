@@ -117,3 +117,20 @@
   base: valid/fixture-session.jsonl
   patch: [{op: add, path: /10/vlm/api_key, value: not-a-key}]
   expect: /10/vlm
+
+# Only a tap sets loosened (D20, INC-02). valid/captive-screws.jsonl: 2 step_done after the tap.
+
+- rule: A detector reading never logs loosened; only a tap does (D20)
+  base: valid/captive-screws.jsonl
+  patch: [{op: replace, path: /2/state/cover_screw_1/sources, value: [detector]}]
+  expect: /2/state/cover_screw_1/sources
+
+- rule: A loosened value names its tap source
+  base: valid/captive-screws.jsonl
+  patch: [{op: remove, path: /2/state/cover_screw_1/sources}]
+  expect: /2/state/cover_screw_1
+
+- rule: A VLM result never confirms loosened (D20)
+  base: valid/fixture-session.jsonl
+  patch: [{op: replace, path: /10/vlm/results/0/value, value: loosened}]
+  expect: /10/vlm/results/0/value

@@ -117,6 +117,7 @@
       "initial": "plugged",
       "known": "assumed",
       "inside": true,
+      "hazard_role": "battery_connector",
       "part_class": "battery_connector",
       "source": "manual_1"
     },
