@@ -1,0 +1,100 @@
+# Builds the iPhone app without signing and uploads an .ipa for sideloading
+# (PLAN.md D3; ios/README.md). Lane: IOS.
+name: ios-build
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "core/**", ".github/workflows/ios-build.yml"]
+  pull_request:
+    paths: ["ios/**", "core/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unsigned iPhone build
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      # Pinned so a runner-image update cannot change the SDK or the generator
+      # without a commit. Change them here, on purpose, and note it in the PR.
+      XCODE_VERSION: "16.4"
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      XCODEGEN_VERSION: "2.49.0"
+      XCODEGEN_SHA256: ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53
+      # The commit a person can find on the branch. A pull-request build is
+      # that commit merged into the base branch, as CI always builds it.
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          test -d "$DEVELOPER_DIR" || {
+            echo "::error::Xcode $XCODE_VERSION is not on this runner image. Pick one listed in the image readme and update XCODE_VERSION and DEVELOPER_DIR."
+            exit 1
+          }
+          xcodebuild -version
+          echo "iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"
+          swift --version
+
+      - name: Install XcodeGen ${{ env.XCODEGEN_VERSION }}
+        run: |
+          dir="$RUNNER_TEMP/xcodegen-$XCODEGEN_VERSION"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $dir/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$dir/xcodegen.zip" -d "$dir"
+          bin=$(dirname "$(find "$dir" -type f -name xcodegen -perm -u+x | head -n 1)")
+          echo "$bin" >> "$GITHUB_PATH"
+          "$bin/xcodegen" --version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec ios/project.yml
+
+      - name: Build for iPhone without signing
+        run: |
+          xcodebuild build \
+            -quiet \
+            -project ios/Anchor.xcodeproj \
+            -scheme Anchor \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Check the app bundle
+        run: |
+          app=build/Build/Products/Release-iphoneos/Anchor.app
+          plist="$app/Info.plist"
+          exe="$app/$(plutil -extract CFBundleExecutable raw "$plist")"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.kha321z.anchor
+          plutil -extract NSCameraUsageDescription raw "$plist" > /dev/null
+          plutil -extract UIRequiredDeviceCapabilities json -o - "$plist" | grep -q '"arkit"'
+          test "$(lipo -archs "$exe")" = arm64
+          # Every @rpath library the app loads must be embedded in the bundle.
+          otool -L "$exe" | awk '/@rpath\//{print $1}' | while read -r lib; do
+            test -e "$app/Frameworks/${lib#@rpath/}" || { echo "::error::$lib is not embedded"; exit 1; }
+          done
+          otool -L "$exe"
+
+      - name: Package an unsigned .ipa
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/Anchor.app dist/Payload/
+          cd dist && zip -qry "Anchor-${SOURCE_SHA::7}-unsigned.ipa" Payload
+          ls -l
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Anchor-unsigned-ipa
+          path: dist/*.ipa
+          if-no-files-found: error
+          retention-days: 14
