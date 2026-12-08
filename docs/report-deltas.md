@@ -20,7 +20,6 @@ The first entries come from `PLAN.md` Section 11 and decisions D2 to D17. They w
 - The cover value `released` is not read by the camera (report Table 5.3, D15).
 - More facts are recorded as inferred (D15).
 - The mat has a screw-tray zone (D15).
-- Contracts v0 (BOOT-03) add the following to the report's data formats. C2 fact readings name their sources from the D15 signals, and taps and VLM answers are separate lines. The C6 session-log header gains the graph's origin, the configuration hash, the app version and a replay marker, and the log gains the event types `step_shown` and `session_end` (report Table 4.10). The configuration has `core.unknown_frame` and `core.step_note_dims_others` for two points the report leaves open (Table 5.15, Section 6.6.1). `battery_connector` is a part class (report Table 7.2). See the `ADR-BOOT-03-*` records.
 
 ## Re-check against Deliverable III, 2026-12-08 (D19)
 
@@ -278,3 +277,12 @@ The first entries of this file and the re-check above record these already. They
 - **Plan:** D12: open, with enrolment as the working path.
 - **Answer:** Open, decided by `ML-07`, `ML-10` and `ML-11` (D12).
 - **Final report:** 3.5 and Chapter 10 agree with the outcome.
+
+## Contracts v0 (BOOT-03), 2026-12-08
+
+- The contracts add to the report's data formats.
+  - **C2 readings.** Each fact reading names its source. A screw slot's reading is as D20 has it (INC-02): present and absent evidence, the hidden share, and the source `detector` or `crop`, with either route allowed while INC-01 is open. Taps and VLM answers are lines of their own.
+  - **C6 session log.** The header gains the graph's origin, the configuration hash, the app version and a replay marker. The log gains the event types `step_shown` and `session_end`, and each in-session VLM call records provider, model, prompt version, latency, outcome, results and token use (report Table 4.10, INC-06).
+  - **C3 configuration.** `core.unknown_frame` and `core.step_note_dims_others` cover two points the report leaves open (INC-10, INC-11). `ml.deploy_thresholds` holds report 7.1.3's per-class values.
+  - **C9 class sheet.** `battery_connector` is a provisional part class (INC-04).
+  - See the `ADR-BOOT-03-*` records.
