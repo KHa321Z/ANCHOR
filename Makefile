@@ -18,13 +18,17 @@ PYTEST = $(PYTHON) -m pytest -q
 
 # --- Python lanes (PLAN.md Section 3) ---------------------------------------------
 # LINT_<lane>: what ruff checks. PKG_<lane>: the package that setup installs.
-# TESTS_<lane>: what pytest runs. A lane joins CI once its tests folder exists;
-# until then `make ci-<lane>` names the task that adds it (TODO_<lane>).
+# TESTS_<lane>: what pytest runs; its first folder says whether the lane is active.
+# REQS_<lane>: a requirements file that setup also installs, for a lane with no
+# package. A lane joins CI once its tests folder exists; until then
+# `make ci-<lane>` names the task that adds it (TODO_<lane>).
 
 PY_LANES := boot ml ref srv gr vlm ev as
 
-LINT_boot := scripts
-TESTS_boot := scripts/tests
+# contracts/ (BOOT-03): the tests run validate.py over every contract and fixture.
+LINT_boot := scripts contracts
+TESTS_boot := scripts/tests contracts/tests
+REQS_boot := contracts/requirements.txt
 
 LINT_ml := ml
 PKG_ml := ml
@@ -59,8 +63,8 @@ TESTS_as := tools/mat/tests
 # Lanes with no code, now or planned (PLAN.md Section 3).
 NO_CODE_LANES := hw data int st doc
 
-PY_LINT_PATHS := scripts ml pyref server eval tools
-ACTIVE_PY_LANES = $(foreach l,$(PY_LANES),$(if $(wildcard $(TESTS_$(l))/.),$(l)))
+PY_LINT_PATHS := scripts contracts ml pyref server eval tools
+ACTIVE_PY_LANES = $(foreach l,$(PY_LANES),$(if $(wildcard $(firstword $(TESTS_$(l)))/.),$(l)))
 
 .PHONY: help setup setup-tools setup-swift test-core test-ml test-server \
 	lint lint-python lint-swift mat assets replay export ios-gen \
@@ -90,6 +94,7 @@ setup-tools:
 	$(PIP) install -r requirements-dev.txt
 
 $(addprefix setup-,$(PY_LANES)): setup-%: setup-tools
+	$(if $(REQS_$*),$(PIP) install -r $(REQS_$*))
 	$(if $(wildcard $(PKG_$*)/pyproject.toml),$(PIP) install -e "./$(PKG_$*)[test]",@echo "setup-$*: no Python package to install yet")
 
 setup-swift:
@@ -149,7 +154,7 @@ ios-gen:
 # --- CI, one target per lane ------------------------------------------------------
 
 $(addprefix ci-,$(PY_LANES)): ci-%:
-	@if [ ! -d "$(TESTS_$*)" ]; then \
+	@if [ ! -d "$(firstword $(TESTS_$*))" ]; then \
 	  echo "ci-$*: not implemented yet: $(TODO_$*) (it adds $(TESTS_$*)/)"; exit 1; fi
 	$(RUFF) check $(LINT_$*)
 	$(RUFF) format --check $(LINT_$*)

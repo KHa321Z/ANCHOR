@@ -13,16 +13,20 @@ Human hours spent: not recorded (planned: 12)
   - `ml.deploy_thresholds` holds report 7.1.3's per-class values.
 - **Fixtures.** Every contract has valid documents and a list of invalid cases. Each invalid case is one JSON Patch on a valid fixture and names the place it must fail.
 - **Validator.** `contracts/validate.py` checks the schemas, the fixtures and the invalid cases. It also runs the rules JSON Schema cannot state, and checks that contracts agree:
-  - C2 sources with C9 signals;
+  - C2 sources, and C2's source-to-kind rules, with C9 signals;
+  - C6 fixture sources with C9's map, through the C1 fixture's fact kinds;
   - C8 tools with C9 tool classes;
-  - C7 classes and C3 thresholds with C9;
-  - C1 tools and part classes with C8 and C9.
-- **Tests and CI.** pytest tests, run in `.github/workflows/boot-contracts.yml`.
+  - C7 classes and C3 thresholds with C9 (the screw and tool thresholds cover every class);
+  - C1 tools and part classes with C8 and C9;
+  - C10 fixtures with the C1 fixture graph (steps, groups, widgets, tools, hazard texts);
+  - C9's class-name rule with every fact value;
+  - each schema's `schema_version` with its own `x-version`.
+- **Tests and CI.** pytest tests in `contracts/tests`, one of which runs the whole validator. They run in `make ci-boot`, inside the required `ci` job. The Makefile change: `LINT_boot` and `TESTS_boot` include `contracts`, and a new `REQS_boot` makes `setup-boot` install `contracts/requirements.txt`. Lane activity uses the first tests folder.
 
 ## How to run it
-    pip install -r contracts/requirements.txt
+    make setup-boot
     python contracts/validate.py             # all contracts; --only C5 for one
-    pytest contracts/tests
+    make ci-boot                             # ruff, then pytest for scripts/ and contracts/
 
 ## Results
 None: this task measures nothing. The validator and test results are in the pull request.
@@ -30,7 +34,7 @@ None: this task measures nothing. The validator and test results are in the pull
 ## Decisions
 - `docs/decisions/ADR-BOOT-03-contract-conventions.md`
 - `docs/decisions/ADR-BOOT-03-observations-sources.md`: sources, and the screw reading of D20
-- `docs/decisions/ADR-BOOT-03-configuration.md`: INC-10, INC-11, INC-14, `ml.*`
+- `docs/decisions/ADR-BOOT-03-configuration.md`: INC-10, INC-11, INC-14 as corrected by INC-28, `ml.*`
 - `docs/decisions/ADR-BOOT-03-layout-frame.md`
 - `docs/decisions/ADR-BOOT-03-widget-commands.md`: INC-10, INC-15
 - `docs/decisions/ADR-BOOT-03-refit-rule.md`: INC-12
@@ -45,13 +49,20 @@ A first draft had an ADR routing VLM calls through the server (D10). D10 was rej
 - **D20 and INC-02, screws.**
   - A screw slot's C2 reading scores `present` and `absent` only, and names `detector` or `crop` as its source.
   - A covered slot is scores of 0 with a high `hidden` share. There is no `covered` value or class.
-  - `loosened` is never scored by the camera; only a `confirm_value` tap sets it.
+  - `loosened` is never scored by the camera. Only the user's tap sets it, and only on a captive screw. That is a `confirm_value` tap with `kind: fastener` and `captive: true`, or the `mark_done` of a `loosen_captive_fastener` step (report 5.6.4). A C2 VLM line, a C6 VLM result and a C6 state with any source but `tap` cannot carry it.
   - C9 has no screw-state classes. Its class-name rule rejects state words, `covered` and `loosened` included.
   - D20's visible fraction is written as `hidden` = 1 − visible, one field for every reading, so `occ_share` and pyref's gate apply unchanged.
 - **INC-01, the screw route.** The schema allows either source, and C9 describes both routes. C9 does not fix whether the screw detector runs once per face or on changed frames.
-- **INC-04, part classes.** C9 follows D3 Table 7.2. `battery_connector` is marked `provisional: true`.
+- **INC-04, part classes.** C9 follows D3 Table 7.2. `battery_connector` is marked `provisional: true`, and nothing depends on it. In C1, every connector fact carries a required `hazard_role` (`battery_connector` or `none`). The validator checks the graph has exactly one battery connector, that the standard hazard rule is on it, and that every inside step except its unplug and plug requires it unplugged. `part_class` is only a detection hint.
 - **INC-23.** The camera no longer scores the cover's `released`, matching that agreed departure.
-- **INC-10 to INC-15.** The defaults are kept, and each ADR cites its ID.
+- **INC-10 to INC-15.** The defaults are kept, and each ADR cites its ID. INC-14 named τ and θ the wrong way round. INC-28, a new dated entry, corrects the naming: `tau` holds the class thresholds τ_c and `theta` the matching share θ. INC-13: the `change` signal no longer reads orientation; registration does.
+
+## Review round 1
+The answers to R1 to R17 are in the author response on #10. In short:
+- the τ and θ names are swapped back to the report's, with INC-28;
+- the battery connector is marked in the graph, not by a detector class;
+- each contract has its own version, under a written evolution rule;
+- an invalid case passes only for an error at or inside its named place.
 
 ## The four points of PLAN.md Section 5
 1. **A step's hazard note (INC-10).** It is a W5 with `origin: step_note`.
@@ -63,7 +74,7 @@ A first draft had an ADR routing VLM calls through the server (D10). D10 was rej
 
 ## Open questions
 - **INC-01**, the screw route, decided by experiment. Whichever route wins, its task records which source names stay in use.
-- **INC-13**, orientation. Registration reads it (`registration.face`), and no signal names it. Should `registration` become a source?
+- **INC-13**, orientation. Registration reads it (`registration.face`), and no C9 signal reads it. Should `registration` become a source?
 - **INC-15.** Should the W2 and W3 of the step that clears a hazard stay lit in S6?
 - **Stray Scanner pose convention.** `contracts/recording.md` assumes `T_world_from_camera` in ARKit axes. REF-01 must confirm this on the HW-07 clip.
 - **Where the in-app VLM request format lives.** C5's VlmRequest and VlmAnswer (allowed lists, crops or frame per reason, conditional fields) were removed with the server route. The format now belongs to the VLM-01 and IOS-12 revisions that INC-06 lists. Use C6's `vlm` object and C2's `vlm` line as the record of what a call returns.
@@ -90,7 +101,6 @@ Appended to `docs/report-deltas.md` as one section:
 - The agentic review under REVIEW.md, then approval by all three humans.
 
 ## Follow-ups proposed
-- **CI fold-in.** Once BOOT-02 (#8) merges, fold `python contracts/validate.py` and `pytest contracts/tests` into its BOOT lane target (`make ci-boot`), so that the required `ci` job covers them. Then drop `boot-contracts.yml` and add `contracts/requirements.txt` to `make setup`. This is a follow-up commit on this branch if #8 merges first, otherwise its own change.
 - **`ref.*` configuration keys** for pyref's change-check settings: `mat_size_mm` (594, 420) and `px_per_mm` 1.0 in `pyref/anchor_pyref/change_check.py`, and slot region sizes.
 - **SRV-05**, the part-localisation endpoint, goes into C5 if ML-11 passes (INC-19).
 
@@ -98,4 +108,4 @@ Appended to `docs/report-deltas.md` as one section:
 - **ADRs:** six, listed above.
 - **The four points:** answered above.
 - **Open questions:** listed above.
-- **Dependencies,** all pinned in `contracts/requirements.txt`: jsonschema 4.26.0 (MIT), referencing 0.37.0 (MIT), PyYAML 6.0.3 (MIT), openapi-spec-validator 0.9.0 (Apache-2.0) and pytest 8.4.2 (MIT).
+- **Dependencies,** pinned in `contracts/requirements.txt`: jsonschema 4.26.0 (MIT), referencing 0.37.0 (MIT), PyYAML 6.0.3 (MIT) and openapi-spec-validator 0.9.0 (Apache-2.0). pytest and ruff come from `requirements-dev.txt` (BOOT-02).

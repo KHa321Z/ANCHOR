@@ -25,10 +25,10 @@ Lane: BOOT. Owner: all three. Tasks: `PLAN.md` Section 8. Rules: `AGENTS.md`.
 ## Checking
 
 ```
-pip install -r contracts/requirements.txt
+make setup-boot                         # requirements-dev.txt and contracts/requirements.txt
 python contracts/validate.py            # every contract, plus the checks across contracts
 python contracts/validate.py --only C1  # one contract
-pytest contracts/tests
+make ci-boot                            # what CI runs: ruff, then pytest (which runs validate.py)
 ```
 
-CI runs the same in `.github/workflows/boot-contracts.yml`. Conventions (versions, `$id`s, closed objects, units) are in `docs/decisions/ADR-BOOT-03-contract-conventions.md`.
+CI runs `make ci-boot` in the `ci` workflow. Conventions (versions, `$id`s, closed objects, units) are in `docs/decisions/ADR-BOOT-03-contract-conventions.md`.
