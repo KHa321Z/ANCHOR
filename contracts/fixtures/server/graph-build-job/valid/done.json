@@ -1,0 +1,10 @@
+{
+  "job_id": "job-0003",
+  "model_id": "FIXTURE-1000",
+  "task": "replace_storage",
+  "status": "done",
+  "stage": "saving",
+  "attempts": 1,
+  "graph_id": "fixture-1000-replace_storage-v1",
+  "confidence": "normal"
+}

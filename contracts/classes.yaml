@@ -1,0 +1,115 @@
+# C9 class sheet, contract version 0.1.0 (PLAN.md Section 5).
+#
+# The detector classes, one definition each, and the names of the signals that read facts.
+# Class names are used everywhere as written here (AGENTS.md Section 7, Identifiers): in
+# model cards (C7), the asset manifest (C8), graph facts (C1, `part_class`), datasets and
+# labels. ML-01's converters map every source's names onto these and stop on an unknown one
+# (report 7.1.2).
+#
+# The models follow D16: a screw detector, a part detector and a tool model, plus one
+# shared crop embedder that has no classes. There are no state classes (D15, D20): no model
+# outputs present, absent, loosened, covered, plugged or raised. A screw is present or
+# absent and nothing else (D20, INC-02). `screw` (a head) and `screw_hole` (an empty hole)
+# are things, not states. Whether each slot is read from these boxes (report 7.1.5.1) or
+# from a crop (D15) is open and decided by experiment (INC-01); either way the reading is
+# as D20 defines, with source `detector` or `crop`.
+#
+# Sources of the class lists: report Table 7.2 (Deliverable III). `battery_connector` is
+# provisional: not in Table 7.2, proposed by ML-03, and D18 is open (INC-04).
+
+schema_version: 0.1.0
+
+detectors:
+  screw:
+    use: Run at 1280 px once per face (D16), and on the mat's screw-tray zone (D15). Finds slots for registration and counts loose screws in the tray. On the detector route its boxes also read each slot (report 7.1.5.1), which may mean running it on changed frames; INC-01 decides.
+    classes:
+      - name: screw
+        definition: A screw head seated in its hole, seen from above, whatever its head type. One box per head, tight around the head's rim. A loose screw lying in the tray or on the mat is also a screw.
+        role: landmark
+      - name: screw_hole
+        definition: An empty screw hole in a cover or a board, with no head in it. A hole hidden under a foot or a label is not labelled. On the detector route it is the only evidence that a screw is absent (report 5.4.2, D20).
+        role: landmark
+
+  part:
+    use: Run once per interior face at 640 px (D16), to find the parts the graph names and the landmarks of the inside face. Trained per laptop while D12 is open.
+    classes:
+      - name: battery
+        definition: The battery pack, the whole of its casing, without its cable.
+        role: part
+      - name: battery_connector
+        definition: The plug at the end of the battery cable together with the board socket it sits in, plugged or not. Not in report Table 7.2; proposed by ML-03 (INC-04).
+        provisional: true
+        role: part
+      - name: bottom_cover
+        definition: The removable bottom cover, while it lies off the device. On the device it is the face itself, not a box.
+        role: part
+      - name: fan
+        definition: The cooling fan's housing, including the blades.
+        role: landmark
+      - name: heatsink
+        definition: The whole heat-sink assembly, heat pipes and fins together (report 7.1.2).
+        role: landmark
+      - name: ram
+        definition: A memory module (SO-DIMM), seated or raised, including its label and chips.
+        role: part
+      - name: ram_slot
+        definition: An empty memory socket. A box marking an empty bay is a slot, never the part (report 7.1.2).
+        role: landmark
+      - name: ssd
+        definition: An M.2 solid-state drive card, seated or raised.
+        role: part
+      - name: hdd
+        definition: A 2.5-inch drive in its bay, hard disk or SATA solid-state alike, with its caddy if it has one. D18 proposes the name sata_drive.
+        role: part
+      - name: storage_slot
+        definition: An empty M.2 socket or an empty 2.5-inch bay.
+        role: landmark
+      - name: wifi_card
+        definition: The wireless card in its M.2 socket, with its antenna leads' connectors.
+        role: part
+
+  tool:
+    use: Run on every changed frame at 640 px (D16). Contacts, the wrong-tool check (Table 5.8) and W3. Hands are background; hand masks come from ARKit or Apple Vision (IOS-07). Masks or keypoints are open (D17).
+    classes:
+      - name: screwdriver
+        definition: A precision screwdriver, handle and shaft together, any bit.
+        role: tool
+      - name: plastic_pry_tool
+        definition: Any plastic or nylon opening tool used to pry, peel or unplug, such as a spudger, an opening pick or a pry bar.
+        role: tool
+      - name: metal_pry_tool
+        definition: Any metal blade or pry bar. At the seam it is the wrong tool (Table 5.8).
+        role: tool
+      - name: tweezers
+        definition: Tweezers of any material.
+        role: tool
+
+# The signals that read facts. Every fact reading in C2 names the signals it came from
+# (contracts/validate.py checks that C2's list equals this one). A screw slot's reading
+# names `detector` or `crop` (D20); other readings name change, contact or depth. The tray
+# count is a frame field in C2, and VLM answers and taps are lines of their own.
+signals:
+  - name: change
+    definition: The distance of a part's crop, embedded by the shared frozen crop embedder, from its reference crop stored at registration. A large distance with nothing covering the part means the part changed (D15). Orientation is not read here; registration reads it from the mat (INC-13).
+    kinds: [foot, cover, connector, clip, component, cable]
+  - name: contact
+    definition: A tool-contact event on the part's target region, below h_touch for min_time, then a lift (report 5.4.4). At a screw slot it is reported in C2's contacts, and the crop route combines it into the slot's `crop` reading (D15).
+    kinds: [cover, foot]
+  - name: depth
+    definition: LiDAR height against the face plane. A component raised or out of its slot, or the cover lifted, as a rise of the face plane (D15, INC-26).
+    kinds: [cover, component, clip]
+  - name: tray
+    definition: The number of loose screws the screw detector counts in the mat's screw-tray zone, against the number removed so far. A backup for the crop route (D15, INC-25), reported per frame, not as a slot reading.
+    kinds: [fastener]
+  - name: detector
+    definition: The detector route for a screw slot (report 7.1.5.1). A `screw` box at the slot is evidence for present, a `screw_hole` box for absent, and no box is no evidence. One of the two candidate routes of INC-01.
+    kinds: [fastener]
+  - name: crop
+    definition: The crop route for a screw slot (D15). The slot's full-resolution crop against its stored reference, with the tool-contact event; a crop classifier is its fallback. One of the two candidate routes of INC-01.
+    kinds: [fastener]
+  - name: vlm
+    definition: The VLM's answer about one fact, asked on a full-resolution crop (report 5.8). The battery connector's change is always confirmed this way.
+    kinds: [fastener, foot, cover, connector, clip, component, cable, orientation]
+  - name: tap
+    definition: The user's tap, applied as observed (FR-07). A tap never clears a hazard (invariant 5). It is the only signal that sets a captive screw's `loosened` (D20, report 5.4.5).
+    kinds: [power, fastener, foot, cover, connector, clip, component, cable, orientation, replacement]

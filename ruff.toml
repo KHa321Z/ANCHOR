@@ -1,0 +1,6 @@
+# Ruff settings for every Python lane (AGENTS.md Section 7). The ruff version is
+# pinned in requirements-dev.txt, which also pins its default rule set.
+# A lane may add a ruff.toml in its own folder that starts with
+# extend = "../ruff.toml" (see pyref/ruff.toml).
+target-version = "py311"
+line-length = 88

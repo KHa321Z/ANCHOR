@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/log.schema.json",
+  "title": "Session log line",
+  "description": "C6. One JSON Lines file per session; the first line is the header, every other line is one event (report Table 4.10, Section 6.7). This schema validates one line; CORE-08 writes the file and checks that the header comes first and that t never decreases. Fields beyond Table 4.10 are recorded in docs/report-deltas.md.",
+  "x-contract": "C6",
+  "x-version": "0.1.0",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {
+      "description": "`header` for the first line, otherwise the event type of Table 4.10, plus step_shown and session_end (report delta).",
+      "enum": [
+        "header", "session_start", "state_change", "step_shown", "step_done", "warning", "warning_disputed",
+        "hazard", "hazard_cleared", "vlm_call", "graph_built", "question", "session_end"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"type": {"const": "header"}}},
+      "then": {"$ref": "#/$defs/header"},
+      "else": {"$ref": "#/$defs/event"}
+    }
+  ],
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type", "schema_version", "session_id", "model_id", "task", "graph_id", "graph", "started_at",
+        "frames_recorded", "config_hash", "app"
+      ],
+      "properties": {
+        "type": {"const": "header"},
+        "schema_version": {
+          "description": "The version of C6 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+          "type": "string",
+          "pattern": "^0\\.1\\.[0-9]+$"
+        },
+        "session_id": {"$ref": "vocabulary.schema.json#/$defs/session_id"},
+        "model_id": {
+          "description": "Exact model number from the laptop label.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "task": {"$ref": "vocabulary.schema.json#/$defs/task"},
+        "graph_id": {
+          "description": "The exact version of the graph used (C1 graph_id).",
+          "type": "string",
+          "minLength": 1
+        },
+        "graph": {
+          "description": "Where the graph came from, so a session can be grouped by graph origin without fetching the graph.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "hand_reviewed", "confidence"],
+          "properties": {
+            "method": {"enum": ["vlm", "hand"]},
+            "hand_reviewed": {"type": "boolean"},
+            "confidence": {"enum": ["normal", "lower"]}
+          }
+        },
+        "started_at": {"$ref": "vocabulary.schema.json#/$defs/timestamp"},
+        "frames_recorded": {
+          "description": "Camera frames stored, only with consent (NFR-07). Off by default.",
+          "type": "boolean"
+        },
+        "config_hash": {
+          "description": "SHA-256 of the configuration document in use (C3).",
+          "$ref": "vocabulary.schema.json#/$defs/sha256"
+        },
+        "app": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version"],
+          "properties": {
+            "version": {"type": "string", "minLength": 1},
+            "build": {"type": "string"},
+            "device": {"description": "Device model, such as iPhone14,3.", "type": "string"}
+          }
+        },
+        "replay": {
+          "description": "Present when the session was produced by anchor-replay from a recorded clip (C4), not live.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clip_id"],
+          "properties": {
+            "clip_id": {"type": "string", "minLength": 1},
+            "observations_hash": {"$ref": "vocabulary.schema.json#/$defs/sha256"}
+          }
+        }
+      }
+    },
+    "state_entry": {
+      "description": "A fact's new value, how it is known and the confidence of its evidence (Table 4.10, report 5.9.3). `unknown` is never a state value (invariant 10).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value", "known", "confidence"],
+      "properties": {
+        "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+        "known": {"$ref": "vocabulary.schema.json#/$defs/known"},
+        "confidence": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "sources": {
+          "description": "The signals that confirmed it, by C9 signal name: change, contact, depth, tray, detector, crop, vlm or tap. Each reads only the fact kinds C9 maps it to; `loosened` comes from tap alone (D20).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "observations.schema.json#/$defs/source"}
+        }
+      },
+      "allOf": [
+        {
+          "description": "Only a tap sets `loosened` (D20, INC-02): its sources are exactly [tap].",
+          "if": {"properties": {"value": {"const": "loosened"}}, "required": ["value"]},
+          "then": {"required": ["sources"], "properties": {"sources": {"const": ["tap"]}}}
+        }
+      ]
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "t"],
+      "properties": {
+        "type": {"not": {"const": "header"}},
+        "t": {
+          "description": "Seconds since the session started, on the monotonic clock. Clock time is started_at plus t.",
+          "type": "number",
+          "minimum": 0
+        },
+        "step": {
+          "description": "The current step (graph step id).",
+          "$ref": "vocabulary.schema.json#/$defs/id"
+        },
+        "group": {
+          "description": "The displayed step (graph plan group) on screen.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "description": "Facts that changed (or, for session_start, the starting state).",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/state_entry"}
+        },
+        "label": {"$ref": "vocabulary.schema.json#/$defs/label"},
+        "mistake": {"$ref": "vocabulary.schema.json#/$defs/mistake_kind"},
+        "recovery": {
+          "description": "The recovery path shown, as graph step ids in order.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "widget": {
+          "description": "Widget class shown, if any.",
+          "$ref": "vocabulary.schema.json#/$defs/widget_class"
+        },
+        "rule": {
+          "description": "Hazard rule id (C1 hazard_rules).",
+          "$ref": "vocabulary.schema.json#/$defs/id"
+        },
+        "override": {
+          "description": "Shown as a safety override, on an assumed value, without a threshold test (report 5.9.3).",
+          "type": "boolean"
+        },
+        "confidence": {
+          "description": "The widget's confidence p (report 5.9.3).",
+          "$ref": "vocabulary.schema.json#/$defs/unit_interval"
+        },
+        "vlm": {"$ref": "#/$defs/vlm_call"},
+        "graph_id": {"description": "For graph_built: the new graph's id.", "type": "string", "minLength": 1},
+        "text": {
+          "description": "Text shown, or the user's question. Never a name or other personal detail.",
+          "type": "string"
+        },
+        "outcome": {"description": "For session_end.", "enum": ["completed", "stopped", "aborted"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "session_start"}}}, "then": {"required": ["state"]}},
+        {"if": {"properties": {"type": {"const": "state_change"}}}, "then": {"required": ["state"]}},
+        {"if": {"properties": {"type": {"const": "step_shown"}}}, "then": {"required": ["step", "group"]}},
+        {"if": {"properties": {"type": {"const": "step_done"}}}, "then": {"required": ["step", "label"]}},
+        {
+          "if": {"properties": {"type": {"enum": ["warning", "warning_disputed"]}}},
+          "then": {"required": ["widget", "label"], "properties": {"widget": {"const": "W6"}}}
+        },
+        {
+          "if": {"properties": {"type": {"const": "hazard"}}},
+          "then": {"required": ["widget", "rule", "override"], "properties": {"widget": {"const": "W5"}}}
+        },
+        {"if": {"properties": {"type": {"const": "hazard_cleared"}}}, "then": {"required": ["rule"]}},
+        {
+          "if": {"properties": {"type": {"const": "vlm_call"}}},
+          "then": {"required": ["vlm"]},
+          "else": {"not": {"required": ["vlm"]}}
+        },
+        {"if": {"properties": {"type": {"const": "graph_built"}}}, "then": {"required": ["graph_id"]}},
+        {
+          "if": {"properties": {"type": {"const": "session_end"}}},
+          "then": {"required": ["outcome"]},
+          "else": {"not": {"required": ["outcome"]}}
+        },
+        {
+          "if": {"required": ["override"], "properties": {"override": {"const": true}}},
+          "then": {"not": {"required": ["confidence"]}}
+        }
+      ]
+    },
+    "vlm_call": {
+      "description": "One in-session VLM call, written by the app, which calls the hosted VLM directly (D10 rejected, INC-06). Report Table 4.10 and 6.7.3: the model called, the prompt version and the latency; the rest says what was asked and answered, so calls can be audited against invariant 11 and the budget in docs/vlm-costs.md. Never the API key, and no image.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "provider", "model", "prompt_version", "latency_ms", "outcome"],
+      "properties": {
+        "reason": {"description": "Report Table 5.9.", "$ref": "vocabulary.schema.json#/$defs/vlm_reason"},
+        "provider": {
+          "description": "The provider configured in C3 `vlm.in_session`.",
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "description": "The provider's model name, as the reply states it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt_version": {
+          "description": "Version of the prompt file used (report 6.7.3).",
+          "type": "string",
+          "minLength": 1
+        },
+        "latency_ms": {
+          "description": "From sending the request to receiving the whole reply.",
+          "type": "number",
+          "minimum": 0
+        },
+        "outcome": {
+          "description": "answered; inconclusive: the VLM could not see the part; timed_out: no reply in time; refused: the provider refused or rate-limited the call (report 5.8.4).",
+          "enum": ["answered", "inconclusive", "timed_out", "refused"]
+        },
+        "request_id": {"type": "string", "minLength": 1},
+        "image": {
+          "description": "What was sent: crops of named facts, or the whole frame (report 5.8.3).",
+          "enum": ["crops", "frame", "none"]
+        },
+        "facts": {
+          "description": "The facts the question was about.",
+          "type": "array",
+          "items": {"$ref": "vocabulary.schema.json#/$defs/id"}
+        },
+        "results": {
+          "description": "For a verify, hazard_clear or fine_state call: the answer per value asked, with the VLM's stated confidence before calibration.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fact", "value", "result", "confidence"],
+            "properties": {
+              "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
+              "value": {
+                "allOf": [
+                  {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
+                  {"not": {"const": "loosened"}, "description": "Only a tap sets `loosened` (D20, INC-02)."}
+                ]
+              },
+              "result": {"enum": ["confirmed", "rejected", "inconclusive"]},
+              "confidence": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            }
+          }
+        },
+        "mistake": {
+          "description": "For an off_graph call: the mistake kind the VLM gave (report Table 5.8).",
+          "$ref": "vocabulary.schema.json#/$defs/mistake_kind"
+        },
+        "tokens": {
+          "description": "Usage as the provider reports it, for the cost record.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": {"type": "integer", "minimum": 0},
+            "output": {"type": "integer", "minimum": 0}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {"enum": ["verify", "hazard_clear", "fine_state"]},
+              "outcome": {"const": "answered"}
+            }
+          },
+          "then": {"required": ["results"]}
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "job_id": "job-0005",
+  "model_id": "FIXTURE-2000",
+  "task": "replace_battery",
+  "status": "no_usable_graph",
+  "stage": "checking",
+  "attempts": 3,
+  "reason": "No graph passed the check after 3 corrections. Guidance is not offered for this laptop."
+}

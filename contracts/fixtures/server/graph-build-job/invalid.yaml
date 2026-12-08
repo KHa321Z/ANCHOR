@@ -1,0 +1,31 @@
+# C5 GraphBuildJob invalid cases (report 5.3, 5.3.5; FR-03, FR-19).
+
+- rule: A finished build names the graph it saved and its confidence
+  base: valid/done.json
+  patch: [{op: remove, path: /graph_id}]
+  expect: ""
+
+- rule: A build that offers no graph says why, in words the user is shown (FR-03)
+  base: valid/no-usable-graph.json
+  patch: [{op: remove, path: /reason}]
+  expect: ""
+
+- rule: A status comes from the fixed list
+  base: valid/done.json
+  patch: [{op: replace, path: /status, value: succeeded}]
+  expect: /status
+
+- rule: A graph's confidence is normal or lower (report 5.3.5)
+  base: valid/done.json
+  patch: [{op: replace, path: /confidence, value: high}]
+  expect: /confidence
+
+- rule: A task comes from the three study tasks
+  base: valid/running.json
+  patch: [{op: replace, path: /task, value: replace_screen}]
+  expect: /task
+
+- rule: A build job's graph_id follows C1's graph_id pattern, so it is safe in a path
+  base: valid/done.json
+  patch: [{op: replace, path: /graph_id, value: "../fixture-1000"}]
+  expect: /graph_id

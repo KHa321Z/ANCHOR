@@ -1,0 +1,59 @@
+{
+  "schema_version": "0.1.0",
+  "t": 300.2,
+  "seq": 33,
+  "step": "pry_cover",
+  "group": 5,
+  "screen_state": "corrective",
+  "widgets": [
+    {
+      "id": "attempt.pry_cover",
+      "class": "W6",
+      "origin": "sequencer",
+      "step": "pry_cover",
+      "anchor": "face",
+      "face": "underside",
+      "confidence": 0.41,
+      "override": false,
+      "dimmed": false,
+      "dismissible": true,
+      "new": true,
+      "content": {
+        "label": "out_of_order_attempt",
+        "mistake": "deletion",
+        "text": "Stop: a screw under the rear foot still holds the cover. Peel the foot and remove it first.",
+        "fix": ["peel_foot", "remove_screw_3"]
+      }
+    },
+    {
+      "id": "peel_foot.W3",
+      "class": "W3",
+      "origin": "step",
+      "step": "peel_foot",
+      "anchor": "part",
+      "targets": ["foot_rear_left"],
+      "confidence": 0.74,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["corrective"],
+      "dismissible": false,
+      "new": true,
+      "content": {"tool": "opening_pick", "bit": null}
+    },
+    {
+      "id": "peel_foot.W1",
+      "class": "W1",
+      "origin": "step",
+      "step": "peel_foot",
+      "anchor": "part",
+      "targets": ["foot_rear_left"],
+      "confidence": 0.74,
+      "override": false,
+      "dimmed": true,
+      "dim_reasons": ["corrective"],
+      "dismissible": false,
+      "new": true,
+      "content": {"shape": "outline"}
+    }
+  ]
+}

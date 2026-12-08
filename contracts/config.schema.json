@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/config.schema.json",
+  "title": "C3 Configuration",
+  "description": "Shape of config/anchor.default.json: every setting of report Table 6.3 under the report's own name, at the top level, and the settings the report does not name under a lane's namespace (AGENTS.md Section 7). Every key is required, so code never falls back to a literal. `x-origin` says where each starting value comes from: `report` (Table 6.3 or the section cited), `pyref-v0` (the untuned values of pyref v0, report 7.1.5.4), or `placeholder` (chosen here, to be set on the bench). Units are in each description. Contract version 0.1.0.",
+  "x-contract": "C3",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "tau_ssim", "t_conf", "min_time", "h_touch", "c_high", "c_low", "occ_share",
+    "touch_share", "min_inliers", "max_error", "heartbeat", "stall_timer", "tau", "theta", "L",
+    "graph_correction_attempts", "vlm_call_limit", "vlm_cooldown", "widget_limit", "core", "models", "vlm",
+    "ml"
+  ],
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {
+      "description": "The version of C3 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "tau_ssim": {
+      "description": "A frame is skipped as unchanged at or above this SSIM (report 5.5.1).",
+      "x-origin": "report",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "t_conf": {
+      "description": "Seconds a clear reading must last to count; also the absence that ends a contact (report 5.5.2, 5.5.3).",
+      "x-origin": "report",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "min_time": {
+      "description": "Seconds a contact must last (report 5.5.3).",
+      "x-origin": "report",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "h_touch": {
+      "description": "Metres above the face, from depth, below which a hand or tool counts as touching (report 5.4.4). Report: bench.",
+      "x-origin": "pyref-v0",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "c_high": {
+      "description": "A value reads clear only if it scores at least this (report 5.5.2). Report: bench.",
+      "x-origin": "pyref-v0",
+      "$ref": "vocabulary.schema.json#/$defs/unit_interval"
+    },
+    "c_low": {
+      "description": "... and every other value scores below this. Must be below c_high (checked by contracts/validate.py). Report: bench.",
+      "x-origin": "pyref-v0",
+      "$ref": "vocabulary.schema.json#/$defs/unit_interval"
+    },
+    "occ_share": {
+      "description": "Share of a part hidden by a hand mask or tool box at which its reading is unknown (report 5.5.2). Report: bench.",
+      "x-origin": "pyref-v0",
+      "$ref": "vocabulary.schema.json#/$defs/unit_interval"
+    },
+    "touch_share": {
+      "description": "Share of a target region a hand mask must cover to make a contact (report 5.5.3). Report: bench.",
+      "x-origin": "pyref-v0",
+      "$ref": "vocabulary.schema.json#/$defs/unit_interval"
+    },
+    "min_inliers": {
+      "description": "Landmarks that must agree with the device transform for registration to be trusted (report 5.4.1). Report: bench; REF-03 records what worked.",
+      "x-origin": "placeholder",
+      "type": "integer",
+      "minimum": 2
+    },
+    "max_error": {
+      "description": "Pixels of remaining landmark mismatch below which registration is trusted (report 5.4.1). Report: bench; REF-03 records what worked.",
+      "x-origin": "placeholder",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "heartbeat": {
+      "description": "Seconds without a VLM call after which the heartbeat calls (report 5.8.2).",
+      "x-origin": "report",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "stall_timer": {
+      "description": "A step's expected duration in seconds, by default; the graph builder writes it into each step (report 5.8.2).",
+      "x-origin": "report",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "tau": {
+      "description": "Per-class confidence thresholds τ_c (report Equation 5.1, Table 5.10, Table 6.3, 6.6.1 step 2). W5 must be the lowest (checked by contracts/validate.py).",
+      "x-origin": "report",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["W1", "W2", "W3", "W4", "W5", "W6"],
+      "properties": {
+        "W1": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "W2": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "W3": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "W4": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "W5": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"},
+        "W6": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+      }
+    },
+    "theta": {
+      "description": "θ: share of a step's effects that must be seen for the step to explain a change: 1 is exact matching, below 1 partial (report 5.6.3). Report: bench compares both; 1 is the literal default. Report 5.6.3, Algorithm 3, Table 6.3.",
+      "x-origin": "placeholder",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "L": {
+      "description": "Longest recovery path searched, in steps (report 5.7.2).",
+      "x-origin": "report",
+      "type": "integer",
+      "minimum": 1
+    },
+    "graph_correction_attempts": {
+      "description": "Retries when a built graph fails its check (report 5.3.4).",
+      "x-origin": "report",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vlm_call_limit": {
+      "description": "VLM calls per minute, on average (report 5.8.5, NFR-09).",
+      "x-origin": "report",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "vlm_cooldown": {
+      "description": "Seconds of pause after a VLM call (report 5.8.5). Report: bench.",
+      "x-origin": "placeholder",
+      "type": "number",
+      "minimum": 0
+    },
+    "widget_limit": {
+      "description": "Part-anchored widgets shown at once; the markers of one displayed step count as one (report 6.6.1).",
+      "x-origin": "report",
+      "type": "integer",
+      "minimum": 1
+    },
+    "core": {
+      "description": "Settings of the CORE lane that the report does not name.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unknown_frame", "step_note_dims_others"],
+      "properties": {
+        "unknown_frame": {
+          "description": "What an unknown reading does to a gate run (report Table 5.15, open; INC-11, a default not yet confirmed). ends_run is Algorithm 2 as written; pauses_run keeps the candidate and the clear time it has, and unknown frames add no time (ADR-BOOT-03-configuration).",
+          "x-origin": "report",
+          "enum": ["ends_run", "pauses_run"]
+        },
+        "step_note_dims_others": {
+          "description": "Whether a step's hazard note, shown as W5 (report 5.9.1), dims the other widgets as a hazard rule's W5 does (6.6.1). true is the literal reading (INC-10, a default not yet confirmed).",
+          "x-origin": "report",
+          "type": "boolean"
+        }
+      }
+    },
+    "models": {
+      "description": "The model card (C7) name of each on-device model (D16), so a model is swapped by configuration (NFR-06). null until the model is exported (ML-12).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screw_detector", "part_detector", "tool_model", "crop_embedder"],
+      "properties": {
+        "screw_detector": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "part_detector": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "tool_model": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "crop_embedder": {"oneOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}
+      }
+    },
+    "vlm": {
+      "description": "The VLM provider of each slot, so the provider is swapped by configuration (NFR-06, D6). `in_session`: the provider the app calls directly (D10 rejected, INC-06); its API key is entered on the phone and kept in the Keychain, never here (AGENTS.md Section 10). `graph_build`: the provider the server's graph builder calls. `mock` until VLM-02 chooses.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_session", "graph_build"],
+      "properties": {
+        "in_session": {"type": "string", "minLength": 1},
+        "graph_build": {"type": "string", "minLength": 1}
+      }
+    },
+    "ml": {
+      "description": "Settings of the ML lane that report Table 6.3 does not name (AGENTS.md Section 7).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deploy_thresholds"],
+      "properties": {
+        "deploy_thresholds": {
+          "description": "Per-class deployment thresholds (report 7.1.3): the confidence of highest F1 on the validation split, never the test split. They decide which boxes are passed on; the gate's own thresholds are c_high and c_low. Code reads them here (invariant 7); a model card (C7) records the values its training run found, and the task that exports a model copies them here. contracts/validate.py checks every name is a class of that detector in C9, and that `screw` and `tool` give a threshold for every class of their detector.",
+          "x-origin": "report",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["screw", "part", "tool"],
+          "properties": {
+            "screw": {
+              "description": "Class name (C9 `screw` detector) to threshold. Report 7.1.3: 0.30 for screw, 0.435 for screw_hole.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            },
+            "part": {
+              "description": "Class name (C9 `part` detector) to threshold. Report 7.1.3 stores them per class without listing them, so this is empty until ML-03 or ML-07 writes them; the part detector must not run without them.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            },
+            "tool": {
+              "description": "Class name (C9 `tool` detector) to threshold. Report 7.1.3: 0.32 screwdriver, 0.59 plastic pry tool, 0.78 metal pry tool, 0.74 tweezers.",
+              "type": "object",
+              "propertyNames": {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+              "additionalProperties": {"$ref": "vocabulary.schema.json#/$defs/unit_interval"}
+            }
+          }
+        }
+      }
+    }
+  }
+}

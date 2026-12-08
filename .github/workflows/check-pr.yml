@@ -1,0 +1,103 @@
+# Runs scripts/check_pr.py on every pull request (BOOT-02, AGENTS.md Sections 4,
+# 5, 7 and 10).
+#
+# It runs on pull_request_target, so GitHub takes THIS FILE from the base branch,
+# never from the pull request: a pull request cannot edit or remove its own gate.
+# That trigger is safe here only because of the rules below; keep them.
+# - No secrets. The check job's token only reads; void-approval's may also
+#   change labels. Both check out the base commit only.
+# - Only the base branch is checked out. The script and PLAN.md come from it.
+# - The pull request's head is fetched as git objects and read only through
+#   `git show` and `git diff` (inside check_pr.py). Nothing from the head is
+#   checked out, installed, sourced or run.
+# The scope-approved label counts only if a person other than the pull request's
+# author added it after the latest push (check_pr.py, scope_approval). The push
+# time is GitHub's: the head commit's first check suite. Adding or removing the
+# label, or retitling the pull request, re-runs the check. Every push and every
+# reopen removes it (job void-approval, which fails loudly if it cannot), and the
+# check run for those events ignores it.
+name: check-pr
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  void-approval:
+    name: remove scope-approved on push or reopen
+    if: github.event.action == 'synchronize' || github.event.action == 'reopened'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the base branch's script only
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: scripts/void_approval.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      # Success or 404 (not set) passes; anything else fails this job.
+      - name: Remove the scope-approved label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/void_approval.py --repo "$REPO" --pr "$PR_NUMBER"
+
+  check:
+    name: check_pr
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: check-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: ${{ github.head_ref }}
+      TITLE: ${{ github.event.pull_request.title }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      DRAFT: ${{ github.event.pull_request.draft }}
+      ACTION: ${{ github.event.action }}
+    steps:
+      - name: Check out the base branch only
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11.18"
+      - name: Fetch the pull request's head as data
+        run: |
+          git fetch --no-tags origin "+refs/pull/$PR_NUMBER/head:refs/remotes/pr/head"
+          test "$(git rev-parse refs/remotes/pr/head)" = "$HEAD_SHA"
+      - name: Fetch the label events and the head's check suites as data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api --paginate "repos/$REPO/issues/$PR_NUMBER/events?per_page=100" \
+            > "$RUNNER_TEMP/label-events.json"
+          gh api --paginate "repos/$REPO/commits/$HEAD_SHA/check-suites?per_page=100" \
+            > "$RUNNER_TEMP/check-suites.json"
+      - name: Check the pull request against the base branch's rules
+        run: |
+          draft=
+          if [ "$DRAFT" = true ]; then draft=--draft; fi
+          python scripts/check_pr.py --repo . --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --branch "$BRANCH" --title "$TITLE" --labels "$LABELS" $draft \
+            --author "$AUTHOR" --label-events "$RUNNER_TEMP/label-events.json" \
+            --check-suites "$RUNNER_TEMP/check-suites.json" --action "$ACTION"

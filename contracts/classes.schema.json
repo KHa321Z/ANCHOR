@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/classes.schema.json",
+  "title": "C9 Class sheet",
+  "description": "Shape of contracts/classes.yaml: the classes of the three detectors of D16, one definition each, and the signals that read facts (D15, D20). There is no place for a state classifier: the only detectors are screw, part and tool, and a screw is present or absent and nothing else (D20). Contract version 0.1.0.",
+  "x-contract": "C9",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "detectors", "signals"],
+  "properties": {
+    "schema_version": {
+      "description": "The version of C9 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "detectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screw", "part", "tool"],
+      "properties": {
+        "screw": {"$ref": "#/$defs/detector"},
+        "part": {"$ref": "#/$defs/detector"},
+        "tool": {"$ref": "#/$defs/detector"}
+      }
+    },
+    "signals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "definition", "kinds"],
+        "properties": {
+          "name": {"enum": ["change", "contact", "depth", "tray", "detector", "crop", "vlm", "tap"]},
+          "definition": {"type": "string", "minLength": 20},
+          "kinds": {
+            "description": "The fact kinds this signal can read.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "vocabulary.schema.json#/$defs/fact_kind"}
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "detector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["use", "classes"],
+      "properties": {
+        "use": {"type": "string", "minLength": 1},
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "definition", "role"],
+            "properties": {
+              "name": {
+                "allOf": [
+                  {"$ref": "vocabulary.schema.json#/$defs/class_name"},
+                  {
+                    "description": "A class is a thing, never a state of one (D15): its name ends in no fact value (vocabulary `fact_value`) and in no visibility word (covered, occluded, hidden, visible, open, closed). validate.py checks this list covers every fact value.",
+                    "not": {
+                      "pattern": "(^|_)(on|off|plugged|unplugged|lid_up|underside_up|attached|peeled|present|absent|loosened|released|removed|engaged|seated|raised|out|none|outstanding|pending|installed|covered|occluded|hidden|visible|open|closed)$"
+                    }
+                  }
+                ]
+              },
+              "definition": {
+                "description": "One definition, used for every source (report 7.1.2).",
+                "type": "string",
+                "minLength": 20
+              },
+              "role": {
+                "description": "part: something a step acts on; landmark: used to register a face or find a slot; tool: a tool in the kit.",
+                "enum": ["part", "landmark", "tool"]
+              },
+              "provisional": {
+                "description": "Not in report Table 7.2 and not yet confirmed (INC-04). Code must not depend on it being detected.",
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

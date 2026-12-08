@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/asset-manifest.schema.json",
+  "title": "Asset manifest",
+  "description": "C8. The 3D assets the renderer draws (W2 arrows, W3 tools, markers), written by `make assets` (AS-02). Tool names used anywhere, including graph steps (C1 `tool`), come from here, and each tool maps to its C9 detector class for the wrong-tool check (AGENTS.md Section 7). Positions in metres; a tool's origin is at its tip with +Y along its axis, toward the handle (AS-02).",
+  "x-contract": "C8",
+  "x-version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "units", "generator", "assets"],
+  "properties": {
+    "schema_version": {
+      "description": "The version of C8 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+      "type": "string",
+      "pattern": "^0\\.1\\.[0-9]+$"
+    },
+    "units": {"const": "m"},
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "version", "script", "code_revision"],
+      "properties": {
+        "tool": {"description": "Such as blender.", "type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "script": {"type": "string", "pattern": "^tools/blender/"},
+        "code_revision": {"type": "string", "pattern": "^[0-9a-f]{7,40}$"}
+      }
+    },
+    "dimensions": {
+      "description": "Where the sizes came from: nominal until the kit is measured (HW-02).",
+      "enum": ["nominal", "measured"]
+    },
+    "assets": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/asset"}}
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"description": "Relative to the manifest's folder.", "type": "string", "minLength": 1},
+        "sha256": {"$ref": "vocabulary.schema.json#/$defs/sha256"}
+      }
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "description", "files", "triangles"],
+      "properties": {
+        "name": {"$ref": "vocabulary.schema.json#/$defs/id"},
+        "kind": {
+          "description": "tool: a W3 tool model; motion: a W2 arrow or wedge; marker: a W1 ring, tick or badge, or the W5 glyph.",
+          "enum": ["tool", "motion", "marker"]
+        },
+        "description": {"type": "string", "minLength": 3},
+        "detector_class": {
+          "description": "The C9 tool class the tool detector reports for it.",
+          "$ref": "vocabulary.schema.json#/$defs/class_name"
+        },
+        "files": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["usdz", "glb"],
+          "properties": {
+            "usdz": {"allOf": [{"$ref": "#/$defs/file"}, {"properties": {"path": {"pattern": "\\.usdz$"}}}]},
+            "glb": {"allOf": [{"$ref": "#/$defs/file"}, {"properties": {"path": {"pattern": "\\.glb$"}}}]}
+          }
+        },
+        "triangles": {"type": "integer", "minimum": 1},
+        "size_m": {
+          "description": "Bounding box: x and z across, y along the axis.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "z"],
+          "properties": {
+            "x": {"type": "number", "exclusiveMinimum": 0},
+            "y": {"type": "number", "exclusiveMinimum": 0},
+            "z": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "tip_offset_m": {
+          "description": "From the model's origin to the working tip, in metres; [0, 0, 0] when the origin is at the tip.",
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {"type": "number"}
+        },
+        "axis": {"const": "+Y"},
+        "bits": {
+          "description": "For a screwdriver: the bit labels it can show, matching C1 fastener `bit`.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "motions": {
+          "description": "For a tool: the motion kinds it is used for; for a motion asset: the kinds it draws.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "vocabulary.schema.json#/$defs/motion/properties/kind"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "tool"}}},
+          "then": {"required": ["detector_class", "size_m", "tip_offset_m", "axis", "motions"]},
+          "else": {
+            "properties": {"detector_class": false, "tip_offset_m": false, "axis": false, "bits": false}
+          }
+        },
+        {"if": {"properties": {"kind": {"const": "motion"}}}, "then": {"required": ["motions"]}},
+        {"if": {"properties": {"kind": {"const": "marker"}}}, "then": {"properties": {"motions": false}}}
+      ]
+    }
+  }
+}
