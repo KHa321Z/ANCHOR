@@ -18,6 +18,13 @@
 
 <!-- `notes/<ID>.md`, from the template in AGENTS.md Section 15. -->
 
+## Review
+
+<!-- REVIEW.md. Kind: code, ci, contract or docs (more than one if needed). Agentic review: `needed, <effort>` (medium for code and CI, high or xhigh for contracts and architecture), or `not needed: <one-line reason>`. -->
+
+- Kind:
+- Agentic review:
+
 ## Checklist
 
 - [ ] Every After task in `PLAN.md` is merged

@@ -20,3 +20,260 @@ The first entries come from `PLAN.md` Section 11 and decisions D2 to D17. They w
 - The cover value `released` is not read by the camera (report Table 5.3, D15).
 - More facts are recorded as inferred (D15).
 - The mat has a screw-tray zone (D15).
+
+## Re-check against Deliverable III, 2026-12-08 (D19)
+
+Each entry above, checked against Deliverable III (`docs/report/F26-151-D3.pdf`). Section, table and requirement numbers are the same in both reports. "In D3" means Deliverable III now describes what the build does, so the entry only points to it. "Partly in D3" means one part of the report describes it and another still says otherwise; the entry still overrides that other part. "Still a delta" means Deliverable III does not describe it.
+
+- 6-DoF mat pose: still a delta. D3 5.4.1 registers with two homographies (Tmat and Tdev) estimated with RANSAC.
+- Movement widgets in 3D: still a delta. D3 Table 5.15 lists them as future work, and 5.10.3 draws W2 flat on the face.
+- Structured motion field: still a delta. D3 Table 5.5 and Table 4.10 keep a step's motion as free text.
+- 5 mm internal target for slot rings: in D3. Table 10.1 makes "rings within 5 mm of the screws" part of gate G1; NFR-04 stays at 2 cm.
+- Rings, not masks, on screws: partly in D3. Section 9.2 says screws, "whose outline adds nothing to a ring", need no segmenter, and Table 7.2 lists W1 rings; Table 5.12 still describes W1 on a screw as an outline or mask.
+- Optional part-localisation service: still a delta. D3 9.2 leaves larger server models untested, and 10.5 lists them as future work.
+- VLM calls routed through the server (D10): still a delta. D3 6.3 and Table 6.1 put the VLM adapter in the app, which calls the hosted VLM itself.
+- `pyref/` as the test oracle for the iOS port: in D3. Section 7.1.5 describes a Python reference pipeline proven on recordings, with the Swift version accepted when it gives the same output on the same clip.
+- Tool masks or keypoints: still a delta. D3 5.4.2 reports tools as boxes and Table 5.15 leaves masks open; 7.1.5.2 accepts a tool mask for the tip, but not keypoints.
+- Hand masks from ARKit or Apple Vision: in D3. Table 7.3 records it as a departure from Table 6.2.
+- Component state read as change from a stored reference: in D3. Table 7.3 and 9.9.2 record it as a departure from 5.4.2, with depth for raised parts and the VLM for the battery connector.
+- No Mac in the build route: partly in D3. Table 7.1, 10.3 and Table 10.1 describe the CI build on GitHub's macOS runners and sideloading; 2.7 and 4.7.1 still say development needs a Mac.
+- Screws read by crop change plus tool contact: still a delta against D3 5.4.2 and Table 6.2, which keep the three-way slot classifier. D3 also describes a third reading, used in FYP-I: 7.1.5.1 and Table 7.3 read each slot from the screw detector's `screw` and `screw hole` boxes and keep the crop classifier as a fallback. Which reading the build follows is a question for the team, raised in the D19 pull request; this re-check does not settle it.
+- The cover value `released` not read by the camera: still a delta. D3 5.2.2 no longer lets `released` complete a step, but still applies it to the state as observed, and Table 5.3 still gives "a gap along the seam" as its evidence.
+- More facts recorded as inferred: still a delta in extent. D3 5.2.1 and FR-06 define inferred values; D3 does not list the further facts D15 records that way.
+- Screw-tray zone on the mat: still a delta. D3 does not mention one.
+
+Not an entry yet: recording each study laptop (D12). D3 3.5 still says ANCHOR needs no recording per laptop, while D3 Table 10.1 plans component enrolment and 9.9.2 and 10.4 leave the question open. If D12 keeps enrolment, the delta is against 3.5 only.
+
+New entry found in this check:
+
+- The cover's removal is read from the rise of the face plane in LiDAR depth plus a large change across the face (D15, `REF-07`); report Table 5.3 gives "no cover over the device, and an inside part visible" as its evidence.
+
+## Register of inconsistencies, 2026-12-08
+
+Every known inconsistency between Deliverable III and `PLAN.md`, or inside Deliverable III itself, with its answer, so that the answers are already written down when the final report is brought back in line (`PLAN.md` Section 11). The plan will keep changing, so this register grows.
+
+- Each entry has a stable ID. Cite it as `INC-nn` in pull requests, notes, ADRs and code comments.
+- Each entry gives four things. **Report:** where Deliverable III says what. **Plan:** where the plan or the repository says what. **Answer:** the team's answer, or "open" and what will decide it. **Final report:** what the final report should say.
+- In this register "the report" is Deliverable III, and D1 to D20 are the decisions in `PLAN.md` Section 2.1. D3 is the no-Mac decision, not the report.
+- Entries are never edited. An answer that changes later is a new dated entry that names the old ID ("Replaces INC-nn"). A new point takes the next free ID; if two open pull requests take the same ID, the one that merges second renumbers its entry.
+- "Default proposed in BOOT-03 (#10), not yet confirmed" marks a working default from `BOOT-03`. The team said on 2026-12-08 that these points need no answer yet.
+
+### Points the team answered or opened on 2026-12-08
+
+#### INC-01: How screw slots are read
+
+- **Report:** 5.4.2 and Table 6.2: a small classifier reads a full-resolution crop around each slot and scores three outcomes: screw head, empty hole or covered. 7.1.5.1, Table 7.3 and 9.9.2, describing the FYP-I implementation: each slot is read from the screw detector's `screw` and `screw hole` boxes instead, and the crop classifier is kept for when the detector misses screws. 9.7 favours running the 1280 px screw model once per face, not on every frame, while Table 10.1's gate G0 times "all models on changed frames". The report disagrees with itself on both points.
+- **Plan:** D15 read screws by crop change from the stored reference plus a tool-contact event, with a tray count as backup. D16 runs the screw detector once per face. Gate G0 (Section 7) times the tool model plus the crop embeddings.
+- **Answer:** Open, decided by experiment.
+  - The detector route is being tried first. YOLO26-s and YOLO26-n trained on a large dataset still miss some screws; low-rank adaptation, knowledge distillation and other methods are under test.
+  - If they do not close the gap, the fallback reads crops (D15's crop change plus contact).
+  - What decides it: slot-level present/absent accuracy on held-out laptops, and the route's cost against the G0 budget.
+  - D16 stands unless the detector route wins and has to run on changed frames.
+  - Whichever route wins, a reading is as INC-02 defines.
+  - Until this is decided, the first-revision delta "Screws are read by crop change plus tool contact" above is not in force.
+- **Final report:** One method in 5.4.2, Table 6.2, 7.1.5.1 and Table 7.3: the route that won, with its slot-level accuracy on held-out laptops and its time per processed frame. Gate G0 counts the models that actually run on changed frames.
+
+#### INC-02: What a screw reading is
+
+- **Report:** 5.4.2: three outcomes, screw head, empty hole or covered. A missing detection is never taken as evidence; only an empty hole at the slot shows that the screw is absent. Table 5.3: the fastener's values are present, absent and loosened; loosened is for captive screws only and is set by the user's tap after a screwdriver has engaged the slot. 5.4.5: a loosened captive screw keeps its head in the hole, so the tap confirms it. 7.1.5.1: a slot with no box scores 0 for both values and reads as unknown, and its hidden share is the part of the slot's disc under the hand mask.
+- **Plan:** C9 said "No screw-state classes". `AGENTS.md` invariant 15 said a screw is absent only when the signals of D15 agree.
+- **Answer:** Proposed as D20, not yet confirmed. It holds whichever route INC-01 picks.
+  - The fastener fact has two values the camera reads, present and absent. There are no other screw-state classes.
+  - A reading per slot per frame reports the evidence for present, the evidence for absent, the visible fraction (how much a hand or tool hides the slot) and the source (detector or crop).
+  - The report's "covered" becomes low visibility: no evidence either way, not a state.
+  - A missing detection is never evidence of absence; only an empty hole is.
+  - Captive screws never show an empty hole, so the user's tap confirms them. That is the report's `loosened`: a tap-only value, not a camera class.
+  - C9 (`PLAN.md` Section 5) and `AGENTS.md` invariant 15 were reworded in the same pull request to match.
+- **Final report:** 5.4.2 and Table 6.2 describe the reading as above, with "covered" as low visibility. Table 5.3 marks `loosened` as set by tap only.
+
+#### INC-03: A light-coloured cover among the study laptops
+
+- **Report:** 9.8: on the unseen laptops, screws were found on black covers but on no frame of the silver HP Pavilion 15 cover. 9.9.2: the study laptops will include a light cover, recorded and labelled before the detector is trusted on it. 10.2: the study laptops "must include a light-coloured cover".
+- **Plan:** D1's laptop criteria did not include one.
+- **Answer:** Kept as a key test point for screws. Added to D1's criteria, marked "if one can be obtained". If none is obtained, screw reading stays untested on light covers; that risk is in `docs/risks.md` (2026-12-08).
+- **Final report:** Say whether a study laptop had a light-coloured cover. If none did, drop 10.2's "must" and say that screw reading is untested on light covers.
+
+#### INC-04: Part classes (D18) and component detection
+
+- **Report:** Table 7.2: ten component classes (battery, bottom cover, fan, heatsink, RAM, RAM slot, SSD, HDD, storage slot, Wi-Fi card), with no battery-connector class. 5.4.2: parts found by appearance, such as the battery connector, have their position stored when first found. Table 9.6 and 9.9.2: on three laptops not in training, precision 0.83 and recall about 0.42. 9.9.2 and 10.3: no public dataset shows an unplugged battery connector.
+- **Plan:** D18 (proposed 2026-11-16) adds `wifi_card` and `sata_drive` and decides which face is up by a rule over detections. `ML-03` adds SSD and battery-connector classes. `BOOT-03` (#10) follows Table 7.2 in C9 and adds `battery_connector`.
+- **Answer:** Open.
+  - The battery connector is hard to detect, and the current component classes are detected poorly.
+  - One idea under consideration: segment the laptop's interior first, then identify the segments.
+  - D18 stays open, with that idea recorded. The risk is in `docs/risks.md` (2026-12-08).
+- **Final report:** The part classes finally used, how the battery connector is found, and how well parts are detected on held-out laptops.
+
+#### INC-05: Which PC ran out of memory
+
+- **Report:** Table 7.1: training ran on a workstation with an RTX A4000 (16 GB). 10.3: the shared workstation limited training to one job at a time, and two runs failed for lack of memory. 6.2.1: the ANCHOR server is a machine with an "RTX 4070 Super class, 12 GB" GPU.
+- **Plan:** 2.3 said training had run the 4070 Super PC out of memory twice. D7 lists both PCs.
+- **Answer:** Fixed in `PLAN.md` 2.3. All FYP-I training ran on the RTX A4000, and both out-of-memory runs were there. The 4070 Super has not been used yet. D7 still lists both PCs as available.
+- **Final report:** Name the PC behind every training run and timing. 6.2.1 names the PC that served the study.
+
+#### INC-06: Where VLM calls go
+
+- **Report:** 6.3 and 6.3.1: the VLM adapter is one of the app's model clients, and the server's graph builder calls the hosted VLM. Table 6.1: VLM requests go from the adapter to the hosted VLM. 6.7.3 and Table 4.10: each call is logged with its model, prompt version and latency.
+- **Plan:** D10 (proposed) routed VLM calls through the server, so that API keys never ship in the app. C5 carried the VLM reply. The first entries of this file include "VLM calls are routed through the server". `BOOT-03` (#10) adds `ADR-BOOT-03-vlm-through-server.md` and VLM endpoints in C5.
+- **Answer:** Decided 2026-12-08: D10 is rejected, because the server hop only adds latency.
+  - The app calls the hosted VLM directly, as the report says. The server calls it only to build graphs.
+  - The VLM API key never enters the repository and is never built into the `.ipa`: Actions artifacts on this public repository can be downloaded by any logged-in GitHub user.
+  - The key is entered on the phone and stored in the Keychain.
+  - The app writes the VLM fields of the session log (Table 4.10).
+  - This closes the delta "VLM calls are routed through the server" above: on this point the build follows the report.
+  - Task rows `VLM-01`, `VLM-03` and `IOS-12` still describe the server route and are listed for their own revision. `BOOT-03` (#10) is revised after this lands.
+- **Final report:** 6.3 stands. Add how the app's key is kept: entered on the phone, stored in the Keychain, never in the repository or the app build.
+
+#### INC-07: Whether development needs a Mac
+
+- **Report:** 2.7 says development needs a Mac, and 4.7.1 lists a Mac to build and sign iOS apps with Xcode. Table 7.1, 10.3 and Table 10.1 say the team has no Mac, so the app is built by continuous integration on GitHub's macOS runners and sideloaded.
+- **Plan:** D3: no Mac. CI builds on the free macOS runners, the app is sideloaded with a free Apple account, and the paid programme is the fallback (2.2). `ADR-HW-04-build-and-sideload-route.md` (proposed) names the tools.
+- **Answer:** No Mac (D3, decided 2026-11-12). The report disagrees with itself; the delta "There is no Mac in the build route" above stands against 2.7 and 4.7.1.
+- **Final report:** 2.7 and 4.7.1 say development needs no Mac: the app is built on GitHub's macOS runners and installed by sideloading, or by TestFlight if sideloading fails.
+
+#### INC-08: How screws are highlighted
+
+- **Report:** Table 5.12: W1 is "an outline or mask on the target part: a screw, clip, connector or component". 9.2: screws need no segmenter, since their outline adds nothing to a ring, and Table 7.2 lists W1 rings. 6.6.1 counts the highlights on a step's screws as one W1.
+- **Plan:** Rings on screws: the delta "Screws are highlighted with rings, not masks" above, `IOS-08`, and `AGENTS.md` invariant 8.
+- **Answer:** Rings on screws, as that delta says. Only Table 5.12 is out of step.
+- **Final report:** Table 5.12: W1 is a ring on a screw, and an outline or mask on a clip, connector or component.
+
+#### INC-09: How many tasks the plan has
+
+- **Report:** 10.4: 101 tasks, about 673 hours.
+- **Plan:** 102 tasks and 673 hours since 2026-11-16, when `REF-07` was added. Re-counted on 2026-12-08.
+- **Answer:** The plan's count is the current one, and it will keep changing.
+- **Final report:** The plan's task count and hours on a stated date, or no exact count.
+
+### Found in BOOT-03 (#10): defaults not yet confirmed
+
+#### INC-10: Does a step's hazard note dim the other widgets?
+
+- **Report:** 5.9.1: a step's own hazard note is shown as W5 while that step is under way. 6.6.1 step 6: if a W5 or W6 is shown, the other widgets are dimmed. Read together, every step with a hazard note dims its own guidance.
+- **Plan:** `PLAN.md` Section 5, point 1 asks `BOOT-03` to say what is dimmed and what confidence the note carries.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed.
+  - The note is a W5 with origin `step_note`, shown while the step is under way. Its confidence is that of the contact that started the step, or 1 for a tap-started step. It passes `theta.W5`, is never a safety override, and does not set the hazard screen state.
+  - Dimming is the option `core.step_note_dims_others`. The default `true` follows 6.6.1 literally; BOOT-03 recommends `false` (`ADR-BOOT-03-widget-commands.md`).
+- **Final report:** 5.9.1 or 6.6.1 says whether a step's hazard note dims the other widgets.
+
+#### INC-11: Does an unknown frame end a gate run or pause it?
+
+- **Report:** 5.5.2 and Algorithm 2: an unknown frame ends the run. Table 5.15 lists as open whether it should end the run or only pause it.
+- **Plan:** `PLAN.md` Section 5, point 2: make it a configuration option.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed: `core.unknown_frame` is `ends_run` (the default, Algorithm 2 as written) or `pauses_run` (the candidate and its clear time are kept, and unknown frames add no time) (`ADR-BOOT-03-configuration.md`).
+- **Final report:** The value used and the bench result that chose it. Table 5.15 drops the item.
+
+#### INC-12: Is the refit rule a graph precondition or a sequencer rule?
+
+- **Report:** 5.2.3: when the refit is attempted, every step before it in the plan order must also be done. 5.7.1 types a step still undone at the refit as a deletion. Neither says where the rule lives.
+- **Plan:** `PLAN.md` Section 5, point 3.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed: a sequencer rule (`CORE-04`), checked at a refit-cover attempt or change over the earlier steps still undone, and typed as a deletion. The graph keeps `pending_fixes: [none]` on `refit_cover` (`ADR-BOOT-03-refit-rule.md`).
+- **Final report:** 5.2.3 says where the rule lives.
+
+#### INC-13: What reads the laptop's orientation?
+
+- **Report:** Table 5.3 gives the evidence for orientation: the lid's outer face or the keyboard for lid up, and rubber feet or screw slots for underside up. `BOOT-03` found no signal named for reading it.
+- **Plan:** C2's six reading sources (change, contact, depth, tray, VLM, tap) do not read it. D18 proposes deciding which face is up by a rule over detections.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed: registration reads which face is up (`registration.face` in C2). Whether registration becomes a seventh reading source is still a question in `BOOT-03`.
+- **Final report:** Name the signal that reads orientation.
+
+#### INC-14: Table 6.3 gives "Bench" for most starting values
+
+- **Report:** Table 6.3 gives "Bench" as the starting value of `h_touch`, `c_high`, `c_low`, `occ_share`, `touch_share`, `min_inliers`, `max_error`, θ (exact and partial matching compared) and the VLM cooldown.
+- **Plan:** `AGENTS.md` Section 7: every tunable number lives in `config/anchor.default.json`, so each needs a starting value. `INT-02` freezes the final values.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed: `pyref/` v0's values where it has one (`h_touch` 0.015 m, `c_high` 0.6, `c_low` 0.3, `occ_share` 0.5, `touch_share` 0.3), and placeholders otherwise (`min_inliers` 4, `max_error` 6.0 px, θ 1.0, VLM cooldown 5 s), each marked by `x-origin` in `contracts/config.schema.json`.
+- **Final report:** Table 6.3 gives the values frozen in `INT-02`, as recorded in `docs/measurements.md`.
+
+#### INC-15: Are the hazard step's own widgets dimmed in the hazard state?
+
+- **Report:** 4.8: the hazard state (S6) highlights the battery connector (W1) and shows how to unplug it (W2, W3) under the hazard banner. 6.6.1 step 6 dims every other widget while a W5 is shown, which would dim that way out.
+- **Plan:** C10 in `BOOT-03` (#10) follows 6.6.1 literally.
+- **Answer:** Default proposed in BOOT-03 (#10), not yet confirmed: they are dimmed, as 6.6.1 says. `BOOT-03` asks whether they should stay lit (its open question 9).
+- **Final report:** 4.8 and 6.6.1 agree on whether the hazard step's own W1, W2 and W3 are dimmed.
+
+### Standing departures and other known points
+
+The first entries of this file and the re-check above record these already. They are listed here so that the register is complete for the final report.
+
+#### INC-16: Mat pose
+
+- **Report:** 5.4.1 registers with two homographies (Tmat and Tdev) estimated with RANSAC.
+- **Plan:** D5: a 6-DoF pose from the printed marker mat, with the two homographies as fallback.
+- **Answer:** Agreed departure (D5).
+- **Final report:** If the build keeps it, 5.4.1 describes the 6-DoF mat pose, with the homographies as fallback.
+
+#### INC-17: Movement widgets in 3D
+
+- **Report:** 5.10.3 draws W2 flat on the face, and an arrow on the screen for a motion that leaves the face. Table 5.15 lists movement widgets drawn in three dimensions as future work.
+- **Plan:** D4: in scope.
+- **Answer:** Agreed departure (D4).
+- **Final report:** 5.10.3 describes W2 in 3D, and Table 5.15 drops the item.
+
+#### INC-18: Structured motion field
+
+- **Report:** Table 5.5 and Table 4.10 keep a step's motion as free text.
+- **Plan:** C1 adds a structured motion field.
+- **Answer:** Agreed departure (C1).
+- **Final report:** Table 4.10 and Table 5.5 show the structured field.
+
+#### INC-19: Part-localisation service
+
+- **Report:** 9.2 leaves larger server models untested, and 10.5 lists them as future work.
+- **Plan:** `SRV-05`, built only if `ML-11` passes its gate.
+- **Answer:** Open, decided by `ML-11`'s gate.
+- **Final report:** Describe the service only if it was built.
+
+#### INC-20: Tool masks or keypoints
+
+- **Report:** 5.4.2 reports tools as boxes, and Table 5.15 leaves masks open. 7.1.5.2 accepts a tool mask for the tip, but not keypoints.
+- **Plan:** D17: YOLO26n-seg or YOLO26n-pose, chosen by an ADR in `ML-09`.
+- **Answer:** Open, decided in `ML-09`.
+- **Final report:** 5.4.2 and 5.4.4 describe the tool output chosen.
+
+#### INC-21: Hand masks
+
+- **Report:** Table 6.2 names a detector for hands. Table 7.3 records ARKit or Apple Vision as a departure from it.
+- **Plan:** `IOS-07` chooses between ARKit person segmentation and Apple Vision hand pose.
+- **Answer:** ARKit or Apple Vision; `IOS-07` picks one.
+- **Final report:** Table 6.2 names the source chosen.
+
+#### INC-22: How component state is read
+
+- **Report:** Table 7.3 and 9.9.2 record reading component state as a change from a stored crop, with depth for raised parts and the VLM for the battery connector, as a departure from 5.4.2.
+- **Plan:** D15: crop change from the stored reference, LiDAR depth for raised or out, the VLM always confirms the battery connector.
+- **Answer:** As D15 and Table 7.3.
+- **Final report:** 5.4.2 describes it, so Table 7.3 no longer lists it as a departure.
+
+#### INC-23: The cover value `released`
+
+- **Report:** 5.2.2: `released` is an in-between value that no longer completes a step but is still applied to the state as observed. Table 5.3 gives a gap along the seam as its evidence.
+- **Plan:** D15: the camera does not read `released`; pry-tool contact at the seam covers prying.
+- **Answer:** Agreed departure (D15).
+- **Final report:** 5.2.2 and Table 5.3 say that `released` is not read by the camera.
+
+#### INC-24: Facts recorded as inferred
+
+- **Report:** 5.2.1 and FR-06 define inferred values, without listing the further facts D15 records that way.
+- **Plan:** D15 records more facts as inferred.
+- **Answer:** Agreed departure in extent (D15).
+- **Final report:** List the facts recorded as inferred.
+
+#### INC-25: Screw-tray zone
+
+- **Report:** No tray zone.
+- **Plan:** D15 and `PLAN.md` 2.4: a screw-tray zone on the mat, whose screw count backs up the crop route.
+- **Answer:** Stands while the crop route is a candidate (INC-01).
+- **Final report:** Describe it only if the build uses it.
+
+#### INC-26: Cover removal
+
+- **Report:** Table 5.3: the cover is removed when no cover is over the device and an inside part is visible.
+- **Plan:** D15 and `REF-07`: the rise of the face plane in LiDAR depth plus a large change across the face.
+- **Answer:** Agreed departure (D15).
+- **Final report:** Table 5.3 gives the depth and change evidence.
+
+#### INC-27: Recording each study laptop (enrolment)
+
+- **Report:** 3.5 says ANCHOR needs no recording per laptop. There the point is that procedures are built from existing repair resources, but read alone it also conflicts with enrolment. Table 10.1 plans component enrolment, and 9.9.2 and 10.4 leave the question to the leave-one-laptop-out test.
+- **Plan:** D12: open, with enrolment as the working path.
+- **Answer:** Open, decided by `ML-07`, `ML-10` and `ML-11` (D12).
+- **Final report:** 3.5 and Chapter 10 agree with the outcome.
