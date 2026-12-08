@@ -62,6 +62,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -479,6 +480,7 @@ class Issue:
     body: str
     state: str  # "open" or "closed"
     labels: frozenset[str]
+    closed_at: str | None = None  # ISO 8601, as GitHub gives it.
 
     @property
     def task_id(self) -> str | None:
@@ -515,7 +517,11 @@ class PullRequest:
     number: int
     title: str
     head: str
-    merged: bool
+    merged_at: str | None  # ISO 8601; None if the pull request was not merged.
+
+    @property
+    def merged(self) -> bool:
+        return self.merged_at is not None
 
     @property
     def task_id(self) -> str | None:
@@ -545,6 +551,7 @@ class RepoState:
                     body=item.get("body") or "",
                     state=item["state"],
                     labels=frozenset(label["name"] for label in item.get("labels", [])),
+                    closed_at=item.get("closed_at"),
                 )
                 for item in issues
                 if "pull_request" not in item
@@ -554,7 +561,7 @@ class RepoState:
                     number=item["number"],
                     title=item["title"],
                     head=item["head"]["ref"],
-                    merged=item.get("merged_at") is not None,
+                    merged_at=item.get("merged_at"),
                 )
                 for item in pulls
             ),
@@ -636,6 +643,47 @@ def merged_tasks(state: RepoState) -> dict[str, int]:
                 continue
         merged[task_id] = pull.number
     return merged
+
+
+def early_pulls(state: RepoState, merged: Mapping[str, int]) -> list[str]:
+    """Warnings for skipped pull requests of a retired ID that may be the new task's.
+
+    merged_tasks skips every pull request of a retired ID opened before the ID's
+    current issue. One merged at or before the retired issue closed is the old
+    task's, and is skipped in silence. One merged later may have done the new
+    task's work, opened before the sync made the new issue. It never counts, so
+    the task stays not done until a person closes its issue: say so.
+    """
+    current = issues_by_task(state)
+    retired_closed: dict[str, list[str | None]] = {}
+    for issue in state.issues:
+        if issue.retired_task_id:
+            retired_closed.setdefault(issue.retired_task_id, []).append(issue.closed_at)
+    warnings = []
+    for pull in sorted(state.pulls, key=lambda p: p.number):
+        task_id = pull.task_id
+        if task_id not in retired_closed or task_id in merged or not pull.merged_at:
+            continue
+        issue = current[task_id][-1] if task_id in current else None
+        if issue is not None and issue.state == "closed":
+            continue  # Done by its issue: the pull request changes nothing.
+        closed = retired_closed[task_id]
+        if None not in closed and datetime.fromisoformat(pull.merged_at) <= max(
+            datetime.fromisoformat(at) for at in closed if at
+        ):
+            continue  # The old task's.
+        where = (
+            f"before {task_id}'s issue #{issue.number}, so it does not count"
+            if issue
+            else f"before {task_id} had a new issue, so it will never count"
+        )
+        fix = f"#{issue.number}" if issue else f"{task_id}'s new issue when it is made"
+        warnings.append(
+            f"Pull request #{pull.number} for {task_id} merged after {task_id}'s "
+            f"retired issue was closed, but was opened {where} as done. If it did "
+            f"the new task's work, close {fix}; that settles it"
+        )
+    return warnings
 
 
 def issues_by_task(state: RepoState) -> dict[str, list[Issue]]:
@@ -766,6 +814,7 @@ def plan_sync(
     merged = merged_tasks(state)
     issues = {task_id: matches[0] for task_id, matches in found.items()}
     result.warnings += gate_cycles(plan, scope)
+    result.warnings += early_pulls(state, merged)
 
     skip: set[str] = set()  # Tasks the script must not touch until a person acts.
     not_done: set[str] = set()  # Reworded or reused? Not done until settled.
@@ -817,8 +866,9 @@ def plan_sync(
                 "cannot tell new wording from a reused ID. If only the wording "
                 f"changed, run once with --reworded {task_id}. If the ID was reused, "
                 f"change `sync_issues:begin` to `sync_issues:retired` in "
-                f"#{issue.number} and close it: the next run makes a new issue, and "
-                f"pull requests opened before that no longer count. Until then "
+                f"#{issue.number} and close it, then run the script before opening the "
+                "new task's pull request: the next run makes a new issue, and pull "
+                "requests opened before that issue do not count. Until then "
                 f"{task_id} counts as not done"
             )
             skip.add(task_id)
