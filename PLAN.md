@@ -289,9 +289,11 @@ Phases 0 and A run before FYP-II. Phases B to E map onto its sixteen weeks: B in
 | G1 | Phase C, first half | `IOS-11`: a person completes laptop 1's storage task guided by taps; rings within 5 mm of the screws | Fix registration and rendering before adding the camera |
 | G2 | Phase C | `IOS-13`: the same task driven by the camera meets NFR-02 (next step within 2 s, 95th percentile) on the bench; `ML-07` at 0.85 AP50 or better | Hold scope at one laptop and one task until it passes |
 | G3 | Phase D | `INT-01`: three laptops by three tasks run on the bench with all six widgets | Cut optional items first: `SRV-05` and FR-17 (which has no task yet). `GR-07` is not optional: FR-21 is a Must |
-| G4 | Before the main study | `INT-02` configuration frozen; `EV-05` reports every NFR on the test split; the `ST-02` pilot shows novices make mistakes with the manual alone | Choose a harder task or laptop (report risk R-04) |
+| G4 | Before the main study | `ST-02`: the pilot shows novices make mistakes with the manual alone; `INT-02` configuration frozen; `EV-05` reports every NFR on the test split | Choose a harder task or laptop (report risk R-04) |
 
-A gate has passed only when a human adds the `gate-passed` label to the gate task's issue. Tasks after a gate are not ready until then (`AGENTS.md` Section 3).
+A gate's gate task is the first task named in its **Passes when** cell. A gate has passed only when a human adds the `gate-passed` label to the gate task's issue. Tasks after a gate are not ready until then (`AGENTS.md` Section 3).
+
+G4's gate task is `ST-02`, the last of its three conditions, not `INT-02` (decided 2026-12-10). With `INT-02` as the gate task, `EV-05` and `ST-02` waited for a gate that could only pass once they were done, so neither could ever start. `INT-02` is now an ordinary task: `EV-04`, `EV-05` and `ST-02` may start once it is merged, and they use the configuration hash it records. Only the main study (`ST-03`) and what follows wait for G4.
 
 ## 8. Tasks
 
