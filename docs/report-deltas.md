@@ -298,3 +298,28 @@ The first entries of this file and the re-check above record these already. They
   - **C3 configuration.** `core.unknown_frame` and `core.step_note_dims_others` cover two points the report leaves open (INC-10, INC-11). `ml.deploy_thresholds` holds report 7.1.3's per-class values.
   - **C9 class sheet.** `battery_connector` is a provisional part class (INC-04).
   - See the `ADR-BOOT-03-*` records.
+
+### Detector lab findings, 2026-12-08
+
+Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07), summarised in `PLAN.md` Section 2.5. Its numbers are not yet reproduced by committed scripts (`AGENTS.md` Section 11); `ML-02` re-scores the checkpoints the plan relies on.
+
+#### INC-29: The tool model's size
+
+- **Report:** 7.1.3: all three final models are YOLO26n, chosen in Section 9.3 because it matched larger models at a quarter of their compute or less. 9.3 and 9.7 base that choice on the screw and component comparisons and on CPU time. `PLAN.md` Section 1 describes a nano tool model, and D16 runs the tool model on every changed frame, inside gate G0's budget.
+- **Plan:** The detector lab's best tool model is a YOLO26s trained on `tools4d`: main test 0.852 and 0.828 on two seeds, against 0.810 for the original; 0.333 on a new hand-held screwdriver test, against 0.223; no loss on ONNX export. It costs about four times the nano's compute, on every changed frame. The best nano (distilled, on the same data) reaches 0.340 hand-held but is unstable across seeds and misses screwdrivers lying flat (`PLAN.md` 2.5, L1). `ML-09` and `ML-12` now compare both sizes, and `IOS-05` times both.
+- **Answer:** Open. Decided by `ML-09`'s ADR, on exported accuracy on the tools test and the hand-held test with two seeds, and by gate G0 (`IOS-05`): the tool model plus the crop embeddings within 150 ms per processed frame on the iPhone 13 Pro Max. D17 (segmentation or pose) is a separate point; the lab trained boxes only.
+- **Final report:** 7.1.3 and 9.3 name the tool model's size, with its exported accuracy on held tools and its time on the phone.
+
+#### INC-30: When a difference between two detectors is real
+
+- **Report:** 7.1.3: two models are compared on the same bootstrap resamples of the test images, and a difference counts as real only if its interval excludes zero. 7.1.1: every training run uses the fixed seed 42, so 9.3 chose among architectures on one run each.
+- **Plan:** In the detector lab, retraining the original tools recipe with only the seed changed moved the main test by −0.040 and the hand-held test by +0.032, both with intervals that exclude zero. The image bootstrap leaves out training luck, so a single-run difference under about 0.04 proves nothing (`PLAN.md` 2.5, L3). `ML-02` reports a seed repeat beside the bootstrap interval, and `ML-09` trains each tool candidate on two seeds.
+- **Answer:** Open. The team decides the rule for calling a recipe better: how many seeds, and whether the seed spread is added to the interval. `ML-02` measures the seed spread on the tools recipe first.
+- **Final report:** 7.1.3 states the rule used, and any comparison in Chapter 9 that rests on a single run says so.
+
+#### INC-31: Which detector head is scored
+
+- **Report:** Chapter 9's scores and 7.1.3's deployment thresholds come from the PyTorch models. 7.1.4 exports each model to ONNX, and 9.7 times the exports. The report does not say which of YOLO26's two heads was scored.
+- **Plan:** The detector lab found that the `.pt` scores, in the lab and in FYP-I, use the one-to-many head with non-maximum suppression, while the exported model that runs on the phone uses the one-to-one head without it. Exported, the original tools model scored 0.002 AP50 above its `.pt` and the original component model 0.001 above; the original screw model was not scored exported, and the distilled nano's export run stopped without a score (`PLAN.md` 2.5, L3). `ML-02` and `ML-12` now score every exported model beside its `.pt`, and `ML-12` sets deployment thresholds on the exported model.
+- **Answer:** Open, proposed in the plan revision of 2026-12-08: score the exported model and set its thresholds on it. The team confirms.
+- **Final report:** Chapter 9 says which head each score comes from, and gives the exported model's score for every model that runs on the phone.

@@ -22,7 +22,7 @@ Cite the report section you implemented in the code's doc comment, for example `
 ## 3. Before you start a task
 
 - [ ] Read the task's row in `PLAN.md` Section 8, and the notes of every task in its **After** column (`notes/<ID>.md`).
-- [ ] Check every **After** task is merged. If one is not, the task is not ready. A merged After task that still waits for its human check does not block you, with one exception: if it is a gate task (`REF-05`, `IOS-05`, `IOS-11`, `IOS-13`, `INT-01`, `INT-02`), its issue must carry the `gate-passed` label, which only a human sets.
+- [ ] Check every **After** task is merged. If one is not, the task is not ready. A merged After task that still waits for its human check does not block you, with one exception: if it is a gate task (`REF-05`, `IOS-05`, `IOS-11`, `IOS-13`, `INT-01`, `INT-02`, `ST-02`), its issue must carry the `gate-passed` label, which only a human sets.
 - [ ] Check the **Needs** tags. If the task needs hardware you do not have, see Section 12. If it needs GPU, DATA or KEYS, your session must run on the active GPU PC (Section 17).
 - [ ] Check the task's GitHub issue is unassigned.
 - [ ] Read the contracts the lane uses (`PLAN.md` Section 5) and the report sections the task names.
