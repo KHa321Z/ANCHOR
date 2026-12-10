@@ -1,0 +1,73 @@
+{
+  "_about": "REST items as gh api returns them, trimmed to the fields sync_issues reads. Used with plan_small.md.",
+  "issues": [
+    {
+      "number": 1,
+      "title": "AA-01: an old title",
+      "body": "<!-- sync_issues:begin AA-01 -->\n**Task:** Start the lane\n\nan old block\n<!-- sync_issues:end -->\n\nWritten by hand before the script existed.",
+      "state": "closed",
+      "labels": [{"name": "lane:AA"}, {"name": "ready"}, {"name": "bug"}]
+    },
+    {
+      "number": 2,
+      "title": "AA-02: Second step, on the GPU",
+      "body": "Notes above the block.\r\n\r\n<!-- sync_issues:begin AA-02 -->\r\nstale block\r\n<!-- sync_issues:end -->\r\n\r\nNotes below the block.",
+      "state": "open",
+      "labels": [{"name": "lane:AA"}, {"name": "wave:9"}, {"name": "PHONE"}, {"name": "in-progress"}]
+    },
+    {
+      "number": 3,
+      "title": "AA-02: a bug report that names the task, not the task's issue",
+      "body": "Steps to reproduce.",
+      "state": "open",
+      "labels": [{"name": "bug"}]
+    },
+    {
+      "number": 4,
+      "title": "ZZ-01: a task that left the plan",
+      "body": "<!-- sync_issues:begin ZZ-01 -->\n**Task:** a task that left the plan\n<!-- sync_issues:end -->",
+      "state": "open",
+      "labels": [{"name": "lane:ZZ"}, {"name": "ready"}]
+    },
+    {
+      "number": 5,
+      "title": "AA-03: a pull request, which the issues endpoint also returns",
+      "body": "",
+      "state": "closed",
+      "labels": [],
+      "pull_request": {"url": "https://api.github.com/repos/o/r/pulls/5"}
+    },
+    {
+      "number": 6,
+      "title": "Not a task",
+      "body": "",
+      "state": "open",
+      "labels": [{"name": "question"}]
+    },
+    {
+      "number": 11,
+      "title": "BB-02: Two steps after the gate",
+      "body": "<!-- sync_issues:begin BB-02 -->\n**Task:** Two steps after the gate\n<!-- sync_issues:end -->",
+      "state": "open",
+      "labels": []
+    },
+    {
+      "number": 12,
+      "title": "BB-02: Two steps after the gate",
+      "body": "<!-- sync_issues:begin BB-02 -->\n**Task:** Two steps after the gate\n<!-- sync_issues:end -->",
+      "state": "open",
+      "labels": []
+    }
+  ],
+  "pulls": [
+    {"number": 5, "title": "AA-03: gate task", "head": {"ref": "task/AA-03-gate"}, "merged_at": "2026-12-01T00:00:00Z"},
+    {"number": 7, "title": "Untitled", "head": {"ref": "task/BB-01-first"}, "merged_at": null},
+    {"number": 8, "title": "PLAN: a revision", "head": {"ref": "plan/x"}, "merged_at": "2026-12-02T00:00:00Z"}
+  ],
+  "labels": [
+    {"name": "bug", "description": "Something isn't working"},
+    {"name": "question", "description": "Further information is requested"},
+    {"name": "LANE:AA", "description": "Lane AA: First lane (PLAN.md Section 3)"},
+    {"name": "in-progress", "description": "Claimed: someone is working on this task (AGENTS.md Section 4)"}
+  ]
+}
