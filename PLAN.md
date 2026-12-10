@@ -488,7 +488,7 @@ Paths: no code of its own; fixes go to the owning lane. Human owner: H-APP. Lane
 | ID | Task | Who | Needs | After | h | Done when | Record |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `INT-01` | Full system on three laptops by three tasks | Pair | MAC PHONE LAPTOPS KIT | IOS-14, IOS-09, CORE-10, GR-05, ML-10 | 12 | Gate G3 | A defect list, ranked; ring drift against NFR-04 |
-| `INT-02` | Bench tuning and calibration session; freeze the configuration | Pair | MAC PHONE LAPTOPS | INT-01, EV-02, ML-13, VLM-03 | 10 | Frozen configuration hash recorded | Final values for report Table 6.3; the NFR-06 swap (detector file and VLM provider, with the diff) and the NFR-07 check (no frames on disk without consent) |
+| `INT-02` | Bench tuning and calibration session; freeze the configuration | Pair | MAC PHONE LAPTOPS | INT-01, EV-02, ML-13, VLM-03 | 10 | Gate GF: frozen configuration hash recorded | Final values for report Table 6.3; the NFR-06 swap (detector file and VLM provider, with the diff) and the NFR-07 check (no frames on disk without consent) |
 
 ### ST: User study
 
