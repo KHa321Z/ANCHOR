@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/config.schema.json",
   "title": "C3 Configuration",
-  "description": "Shape of config/anchor.default.json: every setting of report Table 6.3 under the report's own name, at the top level, and the settings the report does not name under a lane's namespace (AGENTS.md Section 7). Every key is required, so code never falls back to a literal. `x-origin` says where each starting value comes from: `report` (Table 6.3 or the section cited), `pyref-v0` (the untuned values of pyref v0, report 7.1.5.4), or `placeholder` (chosen here, to be set on the bench). Units are in each description. Contract version 0.1.0.",
+  "description": "Shape of config/anchor.default.json: every setting of report Table 6.3 under the report's own name, at the top level, and the settings the report does not name under a lane's namespace (AGENTS.md Section 7). Every key is required, so code never falls back to a literal, except a key added in a patch version: it is optional, and its description says what holds when it is absent. `x-origin` says where each starting value comes from: `report` (Table 6.3 or the section cited), `pyref-v0` (the untuned values of pyref v0, report 7.1.5.4), or `placeholder` (chosen here, to be set on the bench). Units are in each description. Contract version 0.1.1.",
   "x-contract": "C3",
-  "x-version": "0.1.0",
+  "x-version": "0.1.1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -156,6 +156,16 @@
           "description": "Whether a step's hazard note, shown as W5 (report 5.9.1), dims the other widgets as a hazard rule's W5 does (6.6.1). true is the literal reading (INC-10, a default not yet confirmed).",
           "x-origin": "report",
           "type": "boolean"
+        },
+        "unobserved_agreement": {
+          "description": "What the gate does with a clear reading that agrees with an assumed or inferred value without equalling it: a screw head read in a slot recorded as loosened (INC-33, a default not yet confirmed). ends_run is the prose of report 5.5.2 and 5.4.5: nothing is sent and the run ends, since only a tap confirms loosened. sends_change is Algorithm 2's `=`: the reading is sent as a change once it has lasted t_conf. Optional, added in 0.1.1: when absent, ends_run holds.",
+          "x-origin": "report",
+          "enum": ["ends_run", "sends_change"]
+        },
+        "contact_onset": {
+          "description": "What an absence does to a contact not yet sent (report 5.5.3; INC-33, a default not yet confirmed). restarts_on_absence is the literal reading: any absence before the contact is sent restarts min_time. keeps_start is pyref v0 (report 7.1.5.4): an absence shorter than t_conf keeps the contact's start. Under both, a sent contact ends only after t_conf of absence. Optional, added in 0.1.1: when absent, restarts_on_absence holds.",
+          "x-origin": "report",
+          "enum": ["restarts_on_absence", "keeps_start"]
         }
       }
     },
