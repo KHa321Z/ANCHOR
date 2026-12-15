@@ -27,8 +27,17 @@ def test_right_key_is_accepted(client, auth):
 
 @pytest.mark.parametrize(
     "transform",
-    [str.upper, lambda k: k[:-1], lambda k: k + "x", lambda k: " " + k, lambda k: ""],
-    ids=["case", "prefix", "longer", "padded", "empty"],
+    [
+        str.upper,
+        lambda k: k[:-1],
+        lambda k: k + "x",
+        lambda k: k[:4] + " " + k[4:],
+        lambda k: "",
+    ],
+    # Spaces at either end of a header value are stripped by a real HTTP server
+    # (RFC 9110 OWS), so only a space inside the value is tested here; Settings
+    # refuses a key with a space at either end (review round 1, R6).
+    ids=["case", "prefix", "longer", "inner-space", "empty"],
 )
 def test_near_miss_keys_are_refused(client, api_key, transform):
     response = client.get("/health", headers={"X-API-Key": transform(api_key)})
@@ -52,6 +61,36 @@ def test_wrong_method_is_a_problem(client, auth):
     response = client.post("/health", headers=auth)
     assert response.status_code == 405
     assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.headers["allow"] == "GET"
+
+
+@pytest.mark.parametrize("path", ["/health/", "/v1/config/"])
+def test_trailing_slash_is_a_404_problem_not_a_redirect(client, auth, path):
+    assert client.get(path, follow_redirects=False).status_code == 401
+    response = client.get(path, headers=auth, follow_redirects=False)
+    assert response.status_code == 404
+    assert "location" not in response.headers
+    assert response.headers["content-type"].startswith("application/problem+json")
+
+
+def test_invalid_request_is_a_c5_problem(settings, auth, c5_schema):
+    """No served route takes input yet; a probe route reaches the 422 handler."""
+    app = create_app(settings)
+
+    @app.get("/probe")
+    async def probe(needed: int) -> dict[str, int]:
+        return {"needed": needed}
+
+    client = TestClient(app)
+    response = client.get("/probe", headers=auth)
+    assert response.status_code == 422
+    assert response.headers["content-type"].startswith("application/problem+json")
+    validator = c5_schema(
+        "/components/responses/Invalid/content/application~1problem+json/schema"
+    )
+    assert [e.message for e in validator.iter_errors(response.json())] == []
+    assert response.json()["status"] == 422
+    assert client.get("/probe?needed=3", headers=auth).json() == {"needed": 3}
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
@@ -65,7 +104,17 @@ def test_key_matches_is_exact():
     assert not key_matches(None, "abc")
     assert not key_matches("abd", "abc")
     assert not key_matches("ab", "abc")
-    assert key_matches("clé", "clé")
+    assert not key_matches("clé", "abc")
+
+
+@pytest.mark.parametrize(
+    "key", ["clé-dummy", "tab\tkey", " lead", "trail ", "new\nline"]
+)
+def test_settings_refuse_a_key_that_cannot_match_over_http(settings, key):
+    """Review round 1, R2 and R6: non-ASCII, control characters or a space at
+    either end could never be presented as set."""
+    with pytest.raises(SettingsError, match="printable ASCII"):
+        replace(settings, api_key=key)
 
 
 def test_settings_need_a_key(tmp_path):

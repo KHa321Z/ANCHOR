@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hmac
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
@@ -61,6 +61,14 @@ class Settings:
             raise SettingsError(
                 f"no API key: set {ENV_API_KEY} (C5 needs a key on every route)"
             )
+        # Starlette reads header values as Latin-1, and HTTP servers strip the
+        # whitespace around them, so only a printable ASCII key with no space at
+        # either end can be matched as it was set (review round 1, R2).
+        key = self.api_key
+        if not (key.isascii() and key.isprintable()) or key != key.strip():
+            raise SettingsError(
+                f"{ENV_API_KEY} must be printable ASCII with no space at either end"
+            )
 
     def __repr__(self) -> str:
         return (
@@ -79,16 +87,25 @@ class Settings:
         )
 
 
-def problem(status: int, detail: str | None = None) -> JSONResponse:
-    """An RFC 9457 problem document (C5 ``Problem``)."""
+def problem(
+    status: int, detail: str | None = None, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    """An RFC 9457 problem document (C5 ``Problem``), keeping any headers the
+    status needs, such as ``Allow`` on a 405 (RFC 9110 Section 15.5.6)."""
     body: dict[str, Any] = {"title": HTTPStatus(status).phrase, "status": status}
     if detail:
         body["detail"] = detail
-    return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON)
+    return JSONResponse(
+        body, status_code=status, media_type=PROBLEM_JSON, headers=headers
+    )
 
 
 def key_matches(given: str | None, expected: str) -> bool:
-    """Constant-time comparison of the presented key with the server's."""
+    """Constant-time comparison of the presented key with the server's.
+
+    The server's key is printable ASCII (Settings), so its UTF-8 and Latin-1
+    bytes are the same, and any other presented value simply does not match.
+    """
     if given is None:
         return False
     return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
@@ -107,6 +124,9 @@ def create_app(settings: Settings) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
+        # A trailing slash is a 404 problem, not a 307 to a URL C5 does not have
+        # (review round 1, R3).
+        redirect_slashes=False,
     )
 
     @app.middleware("http")
@@ -119,7 +139,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.exception_handler(StarletteHTTPException)
     async def http_problem(request: Request, exc: StarletteHTTPException) -> Response:
-        return problem(exc.status_code, str(exc.detail) if exc.detail else None)
+        detail = str(exc.detail) if exc.detail else None
+        return problem(exc.status_code, detail, exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_problem(

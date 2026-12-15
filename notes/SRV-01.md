@@ -8,10 +8,11 @@ Human hours spent: 0 (planned: 5)
 ## What was built
 - `server/anchor_server/app.py`: `create_app(settings)` builds the FastAPI app of C5 (`contracts/server.openapi.yaml`). It serves `GET /health` (C5 `Health`) and `GET /v1/config` (C3 document plus `X-Config-Hash`).
 - **API-key check.** A middleware checks `X-API-Key` on every request, in constant time, before routing. So a wrong or missing key gets 401 even on a route that does not exist. FastAPI's `/docs`, `/redoc` and `/openapi.json` are off: C5 is the published interface.
-- **Errors** are RFC 9457 problem details (`application/problem+json`, C5 `Problem`): 401, 404, 405 and 422.
+- **Errors** are RFC 9457 problem details (`application/problem+json`, C5 `Problem`): 401, 404, 405 (with `Allow`) and 422. A trailing slash is a 404, not a redirect.
+- **The key** must be printable ASCII with no space at either end, or the server refuses to start: Starlette reads headers as Latin-1 and HTTP servers strip surrounding spaces.
 - **Configuration service** (`config_service.py`). It reads one C3 document at start, checks it against `contracts/config.schema.json`, and refuses to start if it fails. It serves the file's bytes unchanged; `X-Config-Hash` is their SHA-256.
 - **Health** reports the code revision, the versions of C1, C3 and C5 read from the contract files (start fails if one contract's files disagree), and C3 `vlm.graph_build`.
-- `python -m anchor_server` runs it under uvicorn. Tests in `server/tests/` (42) use no network, GPU or real key.
+- `python -m anchor_server` runs it under uvicorn. Tests in `server/tests/` (50) use no network, GPU or real key.
 
 ## How to run it
     python -m venv .venv && .venv/Scripts/python -m pip install -r requirements-dev.txt -e "./server[test]"
@@ -52,6 +53,7 @@ None.
 None for this task. SRV-04 runs it on the GPU PC behind Tailscale.
 
 ## Follow-ups proposed
+- **Line endings of the served configuration** (review round 1, R5). Add `config/*.json text eol=lf` to `.gitattributes`, so that `X-Config-Hash` is the same on a Windows checkout as for the committed file. `.gitattributes` belongs to BOOT-02, so this is for its owner. Until it lands, SRV-04 should serve from an LF checkout.
 - **A minimum API-key length**, checked at start, as a `srv.*` key in C3. It needs the lane owner's approval for the new key.
 
 ## Record
