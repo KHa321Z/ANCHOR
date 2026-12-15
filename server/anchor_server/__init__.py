@@ -1,7 +1,8 @@
-"""ANCHOR server (SRV lane): the FastAPI app on the GPU PC.
+"""ANCHOR server (SRV lane): the FastAPI app of C5 on the GPU PC.
 
-Placeholder from BOOT-02; ``SRV-01`` adds the skeleton. ``graph_builder/`` (GR)
-and ``vlm/`` (VLM) are separate lanes with their own packages.
+``anchor_server.app.create_app`` builds the app; ``python -m anchor_server`` runs
+it. ``graph_builder/`` (GR) and ``vlm/`` (VLM) are separate lanes with their own
+packages.
 """
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
