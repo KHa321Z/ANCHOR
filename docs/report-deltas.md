@@ -324,6 +324,15 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Answer:** Open, proposed in the plan revision of 2026-12-08: score the exported model and set its thresholds on it. The team confirms.
 - **Final report:** Chapter 9 says which head each score comes from, and gives the exported model's score for every model that runs on the phone.
 
+### Found in CORE-01 (#121), 2026-12-15
+
+#### INC-32: A step's expected duration: an integer, or any number
+
+- **Report:** Table 4.10 types `step.expected s` as an integer: the expected duration in seconds, for the stall timer. Table 5.5 gives 45 s, provisional.
+- **Plan:** C1 (`contracts/graph.schema.json`, `step.expected_s`) types it as any number above 0, so it allows a fraction of a second. `CORE-01` follows C1 and reads it as a `Double`, which takes every integer too.
+- **Answer:** Open. The team says whether C1 should require an integer. If it should, C1 changes in its own pull request (`AGENTS.md` Section 5), and the Swift reader then refuses a fraction.
+- **Final report:** Table 4.10 gives the type C1 settles on.
+
 ### Found in CORE-03 (#120), 2026-12-15
 
 #### INC-33: Gate cases that Algorithm 2 leaves open
