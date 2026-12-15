@@ -64,6 +64,8 @@ public struct Gate: Sendable {
         observed == recorded || (observed == Vocabulary.present && recorded == Vocabulary.loosened)
     }
 
+    /// Value words from C2. Once CORE-01's `FactValue` is on `main`, these become its raw values
+    /// (notes/CORE-03.md, Follow-ups proposed).
     private enum Vocabulary {
         static let present: Value = "present"
         static let loosened: Value = "loosened"
