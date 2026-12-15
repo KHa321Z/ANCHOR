@@ -32,7 +32,7 @@ No ADR. The readings where Algorithm 2 is silent are in the register as INC-33 (
 
 ## What the next task needs to know
 - **Using it (CORE-04).** `var gate = Gate(settings: try JSONDecoder().decode(Gate.Settings.self, from: configData))`, then `let out = try gate.step(frame, state: s, waiting: w)` once per frame, with frame times that never go back. The sequencer must apply each change (update S, or mark the fact waiting) before the next `step`. That is what keeps a change from being sent twice (5.5.2).
-- **Overlap with CORE-01 (#121), for whoever merges second.** The gate keeps its own small types, nested in `Gate` so no name clashes: `Gate.FactID` and `Gate.Value` are C2's strings, and `Gate.Known` has the same raw values as CORE-01's `Known`. CORE-04 maps S onto `[Gate.FactID: Gate.Recorded]` with `value.rawValue`, and maps a change's value back with `FactValue(rawValue:)`. Checked on 2026-12-15: this branch merged with #121's head builds, passes all 48 tests and lints clean. Replacing `Gate.Known` with CORE-01's `Known` is a small follow-up once both have merged.
+- **Overlap with CORE-01 (#121), for whoever merges second.** The gate keeps its own small types, nested in `Gate` so no name clashes; CORE-03's only top-level name is `Gate`. `Gate.FactID` and `Gate.Value` are C2's strings. CORE-04 maps S onto `[Gate.FactID: Gate.Recorded]` with `value.rawValue`, and maps a change's value back with `FactValue(rawValue:)`. `Gate.Known` is the state's `known` (observed, assumed, inferred; report 5.2.1). CORE-01's `Fact.Known` is a different thing: how a graph fact's starting value is known, without `inferred`. So the two are not merged. CORE-04, which owns the state, may later replace `Gate.Known` with its own type. Checked on 2026-12-15: this branch merged with #121's head builds, passes all 48 tests and lints clean.
 - **Unk.** In a trusted frame it holds the waiting facts and the read facts whose reading is unknown. A fact that perception did not read at all is not in it, as in Algorithm 2. In an untrusted frame, or before any frame has been processed, it holds every fact in S. It is sorted.
 - **Contacts** carry the tracker's `track`, so a W6 can be dismissed by track (C2 `dismiss_warning`). The gate does not report when a contact ends.
 - **Not here.** The SSIM change check (perception) and C2's header, tap and VLM lines (`CORE-09` reads those; taps go to the sequencer directly).
@@ -44,7 +44,7 @@ None: the task has no Needs tags.
 
 ## Follow-ups proposed
 - Confirm or change the INC-33 defaults and the INC-11 default (`ends_run`) after the bench recordings (`INT-02`).
-- Once CORE-01 and CORE-03 have both merged, replace `Gate.Known` with CORE-01's `Known` (CORE lane).
+- In CORE-04, decide whether the state's own type for `known` replaces `Gate.Known`. Do not use CORE-01's `Fact.Known`, which has no `inferred`.
 - REF lane: bring `pyref`'s gate in line with INC-33 once it is answered, or record the differences above as accepted.
 
 ## Record
