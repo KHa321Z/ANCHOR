@@ -1,0 +1,51 @@
+{
+  "name": "mat-a2",
+  "version": 1,
+  "sheet_mm": {"width": 594, "height": 420},
+  "print_margin_mm": 10,
+  "dictionary": "DICT_4X4_50",
+  "quiet_zone_cells": 1,
+  "text_clearance_mm": 2,
+  "laptop_outline": {"width_mm": 380, "depth_mm": 260, "line_mm": 0.5, "dash_mm": [4, 3], "gray": 0.55},
+  "ring": {
+    "marker_mm": 36,
+    "gap_mm": 8,
+    "per_side": {"top": 3, "bottom": 3, "left": 2, "right": 2},
+    "first_id": 0
+  },
+  "corners": {"marker_mm": 45, "first_id": 10},
+  "screw_tray": {
+    "center_mm": [264.5, 0],
+    "width_mm": 40,
+    "depth_mm": 280,
+    "border_mm": 1.5,
+    "header_mm": 12,
+    "label": "SCREW TRAY",
+    "label_mm": 4,
+    "gray": 0.25
+  },
+  "scale_bar": {
+    "center_mm": [0, -189],
+    "length_mm": 100,
+    "height_mm": 3,
+    "tick_every_mm": 10,
+    "tick_mm": 2.5,
+    "tick_line_mm": 0.3,
+    "label": "100 mm",
+    "label_mm": 3.5
+  },
+  "title": {
+    "origin_mm": [-230, 189],
+    "text_mm": 4,
+    "lines_gap_mm": 5
+  },
+  "tiling": {
+    "page_mm": {"width": 210, "height": 297},
+    "margin_mm": 10,
+    "overlap_mm": 50,
+    "frame_line_mm": 0.2,
+    "label_mm": 3,
+    "gray": 0.6
+  },
+  "preview_px_per_mm": 2
+}
