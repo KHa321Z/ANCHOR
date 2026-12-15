@@ -26,7 +26,7 @@ No ADR. One choice, written here and in the code: what decoding checks and what 
 
 **Decoding checks four things.**
 - The JSON types.
-- Required fields. A required field may be null but not absent: `tool`, `hazard`, `engagement_cue`, `reversal` and `reassembly_exception`.
+- Required fields. A required field may be null but not absent: `tool`, `hazard`, `engagement_cue`, `reversal` and `reassembly_exception`. Any other field may be absent but not null.
 - The closed lists. A fact's starting value must also be one its kind allows (Table 5.3; Algorithm 1's "vocabulary error").
 - The C1 version. It reads any `0.1.x` and refuses any other version, naming both.
 
@@ -47,9 +47,12 @@ None. One open question went into the register as **INC-32**.
   - 8 fail at decoding, each at its named place: 7 as `.vocabulary` and the missing `reassembly_exception` as `.missingField`.
   - 19 decode, and the validator must catch them: 15 C1 rules (see Decisions), the misspelt field, which readers skip, and the 3 `#check` rules.
   - Algorithm 1's vocabulary errors arrive as `GraphDecodingError` with kind `.vocabulary`.
-- **Changing a graph.**
-  - Properties are `public internal(set)`: code inside AnchorCore can add structure (CORE-02, invariant 3), the app cannot change a graph.
-  - The memberwise initialisers are internal, because `Fact`'s custom `init(from:)` sits in an extension.
+- **A decoded graph is a claim, not a validated graph.**
+  - Properties are `public internal(set)`: code inside AnchorCore can add structure (CORE-02, invariant 3), and code outside it cannot edit a field by accident.
+  - That does not protect a graph. Anyone can write JSON with `"validated": true` and decode it. As decoded, `validated` and everything else is what the document claims. Only the validator's own run may let a graph guide (invariant 4). See Follow-ups proposed.
+  - The memberwise initialisers are internal, because `Fact`'s custom `init(from:)` is written by hand.
+- **Unknown and misspelt keys.** Decoding skips them (ADR-BOOT-03), so they are gone from a `ProcedureGraph`. C1's closed objects (`"additionalProperties": false`, for example `invalid.yaml`'s `tools` for `tool` at `/steps/3`) can only be checked by a pass over the raw JSON, before or beside decoding. CORE-02 needs that pass.
+- **Null in an optional field.** Refused at decoding as `.wrongType`, at the field's place. An optional field is left out when it has no value, never written as null. Only the five required-nullable fields above take null.
 - **The tests read `contracts/` at run time.** They compare:
   - every closed list with `vocabulary.schema.json` and `graph.schema.json`;
   - every field, and whether it is required, with the schema;
@@ -68,6 +71,11 @@ None. One open question went into the register as **INC-32**.
 None: the task has no hardware tag.
 
 ## Follow-ups proposed
+- **For CORE-02 or CORE-04: make "validated" something only the validator can produce.** Today a graph's `validated` is whatever its JSON says (review round 1 of #121, R1). Either of these would let the type system keep invariant 4:
+  - a type such as `ValidatedGraph` with an internal initialiser that only the validator calls, and which the sequencer requires; or
+  - re-validation on every load, so a stored `validated` is never trusted.
+
+  Not built here: it is the validator's and the sequencer's design, not the model's.
 - A `Package.swift` resources entry is not needed: the tests find the contract files from their own path (`#filePath`).
 - Size: about 584 lines of code in `Sources` and 452 in `Tests`, without blank and comment lines. That is past the rough 600 of `AGENTS.md` Section 4 if tests count. No split is proposed: the closed lists, the model and their tests only make sense together. The lane owner may decide otherwise.
 

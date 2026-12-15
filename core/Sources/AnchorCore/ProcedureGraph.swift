@@ -6,8 +6,12 @@ import Foundation
 //
 // Decoding (GraphDecoding.swift) reads the shape: types, required fields, the closed
 // lists and the contract version. The rules across fields and the consistency of
-// Algorithm 1 are the validator's (CORE-02). Properties can be set only inside
-// AnchorCore, where code adds the safety structure (AGENTS.md invariant 3).
+// Algorithm 1 are the validator's (CORE-02).
+//
+// Properties are set only inside AnchorCore, where code adds the safety structure
+// (AGENTS.md invariant 3). That stops an accidental edit, not a forged graph: any code
+// can write a graph out, change the bytes and read them back. A decoded graph is
+// therefore a claim, `validated` included, until the validator has checked it.
 
 /// One procedure graph for one laptop model and task (report 4.9.1).
 public struct ProcedureGraph: Codable, Hashable, Sendable {
@@ -25,8 +29,9 @@ public struct ProcedureGraph: Codable, Hashable, Sendable {
     @NeverNull public internal(set) var createdAt: String?
     public internal(set) var sources: [RepairResource]
     public internal(set) var confidence: GraphConfidence
-    /// Set when the graph passes Algorithm 1 (FR-20). Only a validated graph guides
-    /// (invariant 4).
+    /// Set by the builder when the graph passed Algorithm 1 (FR-20). As decoded, it is
+    /// what the document claims, not proof: only the validator's own run may let a graph
+    /// guide (invariant 4).
     public internal(set) var validated: Bool
     /// The plan order: step groups in order (report 5.2.3).
     public internal(set) var plan: [Int]
