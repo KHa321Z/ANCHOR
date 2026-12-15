@@ -46,8 +46,7 @@ public struct GraphDecodingError: Error, Hashable, Sendable, CustomStringConvert
         case .typeMismatch(_, let context), .valueNotFound(_, let context):
             self.init(.wrongType, at: context.codingPath, context.debugDescription)
         case .dataCorrupted(let context):
-            let notJSON = context.codingPath.isEmpty && context.underlyingError != nil
-            self.init(notJSON ? .notJSON : .wrongType, at: context.codingPath, context.debugDescription)
+            self.init(.wrongType, at: context.codingPath, context.debugDescription)
         @unknown default:
             self.init(.wrongType, pointer: "", "\(error)")
         }
@@ -57,9 +56,10 @@ public struct GraphDecodingError: Error, Hashable, Sendable, CustomStringConvert
 
     static func pointer(_ path: [CodingKey]) -> String {
         path.map { key in
-            let token = key.intValue.map(String.init) ?? key.stringValue
-            return "/" + token.replacingOccurrences(of: "~", with: "~0")
+            let token = (key.intValue.map(String.init) ?? key.stringValue)
+                .replacingOccurrences(of: "~", with: "~0")
                 .replacingOccurrences(of: "/", with: "~1")
+            return "/" + token
         }.joined()
     }
 }
@@ -100,9 +100,18 @@ extension ProcedureGraph {
             self = try JSONDecoder().decode(ProcedureGraph.self, from: jsonData)
         } catch let error as GraphDecodingError {
             throw error
+        } catch DecodingError.dataCorrupted(let context) where context.codingPath.isEmpty {
+            // Foundation reports bytes that are not JSON, and a number that does not fit
+            // an integer field (`"group": 1.5`), alike, with no place. Tell them apart.
+            let isJSON = (try? JSONSerialization.jsonObject(with: jsonData, options: .fragmentsAllowed)) != nil
+            throw isJSON
+                ? GraphDecodingError(
+                    .wrongType, pointer: "", "a number does not fit its field; Foundation names no place")
+                : GraphDecodingError(.notJSON, pointer: "", context.debugDescription)
         } catch let error as DecodingError {
             throw GraphDecodingError(error)
         } catch {
+            // JSONDecoder throws only DecodingError and what the model's own decoders throw.
             throw GraphDecodingError(.notJSON, pointer: "", "\(error)")
         }
     }
