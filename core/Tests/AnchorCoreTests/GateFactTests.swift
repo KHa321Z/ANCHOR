@@ -168,7 +168,7 @@ final class GateFactTests: XCTestCase {
         XCTAssertEqual(change.sources, ["crop", "detector"])
     }
 
-    /// One untrusted frame ends every run, under either option (5.5.2; INC-32), and makes every
+    /// One untrusted frame ends every run, under either option (5.5.2; INC-33), and makes every
     /// fact in S unknown (invariant 10).
     func testUntrustedRegistrationReadsNothingAndEndsEveryRun() throws {
         let state = screwState().merging(["battery_connector": .init("plugged", .assumed)]) { $1 }
@@ -193,7 +193,7 @@ final class GateFactTests: XCTestCase {
     }
 
     /// A run not yet sent when its fact starts waiting, or when its fact is not read, must not
-    /// reach t_conf unseen and be sent on one frame (invariant 9; INC-32).
+    /// reach t_conf unseen and be sent on one frame (invariant 9; INC-33).
     func testUnreadOrWaitingFactInterruptsAnUnsentRun() throws {
         let other = try screw("screw_2", present: 0.9, absent: 0.05)
         let state = screwState().merging(["screw_2": .init("present", .observed)]) { $1 }

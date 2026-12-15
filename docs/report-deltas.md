@@ -323,3 +323,17 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Plan:** The detector lab found that the `.pt` scores, in the lab and in FYP-I, use the one-to-many head with non-maximum suppression, while the exported model that runs on the phone uses the one-to-one head without it. Exported, the original tools model scored 0.002 AP50 above its `.pt` and the original component model 0.001 above; the original screw model was not scored exported, and the distilled nano's export run stopped without a score (`PLAN.md` 2.5, L3). `ML-02` and `ML-12` now score every exported model beside its `.pt`, and `ML-12` sets deployment thresholds on the exported model.
 - **Answer:** Open, proposed in the plan revision of 2026-12-08: score the exported model and set its thresholds on it. The team confirms.
 - **Final report:** Chapter 9 says which head each score comes from, and gives the exported model's score for every model that runs on the phone.
+
+### Found in CORE-03 (#120), 2026-12-15
+
+#### INC-33: Gate cases that Algorithm 2 leaves open
+
+- **Report:** Algorithm 2 reads only the facts in the frame's readings that are not waiting for the VLM, and leaves `since[k]` as it was for the others. 5.5.2 ends every run when registration is not trusted, and says the same change is never sent twice. 5.5.3 sends a contact once it has lasted `min time` and ends it only after `t_conf` of absence, but does not say whether a shorter absence restarts `min time`. It sends a tool as a known tool only if "its class confidence stayed at or above c_high throughout", but does not say what happens if the class itself changes. 5.5.2 reports an unclear part "once as ambiguous", but does not say once per what. Table 5.15 leaves open whether an unknown frame ends a run or pauses it (INC-11).
+- **Plan:** `CORE-03` (#120) implements these readings, each with a test:
+  - A fact with no reading in a processed frame, or a waiting fact whose run has not been sent yet, has its run interrupted, as an unknown frame would: ended or paused, as `core.unknown_frame` says. It is not added to Unk. Without this, a run could reach `t_conf` while the fact is not being read, and be sent on one frame (invariant 9). A waiting fact whose run has been sent keeps that run, so the same change is not sent again.
+  - Registration that is not trusted ends every run under both values of `core.unknown_frame`, as 5.5.2 says. `pauses_run` covers only unknown readings, that is covered or unclear ones.
+  - A contact keeps its start through an absence shorter than `t_conf`, so `min time` counts from its first frame, as `pyref` v0 does (7.1.5.4).
+  - A tool whose class changes during a contact is sent as an unknown tool.
+  - A fact is reported as ambiguous once, and again only after it has read clear. A covered, unread or untrusted frame restarts the count of unclear time.
+- **Answer:** Open. Defaults proposed in `CORE-03` (#120), not yet confirmed. No configuration key was added for any of them: a `core.*` key would need a C3 change in its own pull request (`AGENTS.md` Section 5).
+- **Final report:** 5.5.2 and 5.5.3 state each rule, or Algorithm 2 shows it.

@@ -15,7 +15,7 @@ import Foundation
 ///   readings and contacts, and its time still advances every run (5.5.1).
 /// - When registration is not trusted, or no frame has been processed yet, no fact is read:
 ///   every fact is in Unk and every run ends, whatever `core.unknown_frame` says (5.5.2,
-///   invariant 10; INC-32).
+///   invariant 10; INC-33).
 public struct Gate: Sendable {
     public let settings: Settings
     private var runs: [FactID: Run] = [:]
@@ -102,7 +102,7 @@ public struct Gate: Sendable {
         }
         // A fact not read in this frame, or a waiting fact whose run has not been sent, is not
         // seen clearly now, so its run is interrupted like an unknown frame's. Otherwise a run
-        // could reach t_conf while unread and be sent on one frame (invariant 9; INC-32).
+        // could reach t_conf while unread and be sent on one frame (invariant 9; INC-33).
         // A waiting fact's sent run is left alone, so the same change is never sent twice (5.5.2).
         for (k, run) in runs where !read.contains(k) && !(waiting.contains(k) && run.sent) {
             interruptRun(k)
@@ -220,7 +220,7 @@ public struct Gate: Sendable {
             touches[key] = touch
         }
         // A contact ends only after it has been absent for t_conf. Until then a brief absence
-        // (depth noise, a finger lifted) keeps its start, as in pyref v0 (report 7.1.5.4; INC-32).
+        // (depth noise, a finger lifted) keeps its start, as in pyref v0 (report 7.1.5.4; INC-33).
         touches = touches.filter { seen.contains($0.key) || t - $0.value.lastSeen < settings.tConf }
     }
 

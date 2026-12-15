@@ -57,7 +57,7 @@ final class GateContactTests: XCTestCase {
     }
 
     /// Sent once; ends only after t_conf of absence, so a brief absence neither ends it nor sends
-    /// it again, and a brief gap does not restart its min_time (INC-32).
+    /// it again, and a brief gap does not restart its min_time (INC-33).
     func testContactEndsOnlyAfterTConfOfAbsence() throws {
         let touching: Set<Int> = Set(0...5).union(9...12).union(18...30)
         XCTAssertEqual(
