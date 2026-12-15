@@ -1,6 +1,6 @@
 # ADR-AS-01: The mat frame, its markers, and where the mat's settings live
 
-Status: proposed
+Status: accepted (2026-12-15, by KHa321Z as the AS lane owner)
 Date: 2026-12-15
 Task: AS-01
 
