@@ -25,6 +25,7 @@ None.
 - No Makefile yet: `BOOT-02` owns it and `scripts/check_pr.py`.
 - `contracts/` and `config/` hold only READMEs until `BOOT-03`.
 - No Swift toolchain was available locally, so the core package is checked only by CI.
+- Hashed files check out with LF (added after the skeleton, from review finding R5 on PR #117). `.gitattributes` sets `eol=lf` on `config/`, `contracts/`, `data-manifests/` and `assets/` (text=auto there, so binary models stay binary), so a hash of their bytes is the same on Windows with `core.autocrlf` on as on Linux. `scripts/tests/test_gitattributes.py` fails if a rule is dropped. A checkout made before the rule keeps CRLF copies until they are rewritten: `git ls-files -- config contracts data-manifests assets | ForEach-Object { Remove-Item -LiteralPath $_ }`, then `git checkout -- config contracts data-manifests assets` (PowerShell, with no local edits in those folders).
 
 ## Human checks still needed
 - Turn on branch protection for `main` (repository settings).
