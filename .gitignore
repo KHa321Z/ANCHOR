@@ -36,3 +36,7 @@ xcuserdata/
 # Operating systems
 .DS_Store
 Thumbs.db
+
+# Claude Code: .claude/settings.json is shared; personal settings and worktrees are not.
+.claude/settings.local.json
+.claude/worktrees/

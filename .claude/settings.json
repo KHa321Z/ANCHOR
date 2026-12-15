@@ -1,0 +1,19 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$(git config user.email 2>/dev/null)\" = \"noreply@anthropic.com\" ]; then git config --local user.name KHa321Z && git config --local user.email 70287776+KHa321Z@users.noreply.github.com; fi >/dev/null 2>&1 || true"
+          }
+        ]
+      }
+    ]
+  }
+}
