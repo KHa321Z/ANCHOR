@@ -17,7 +17,14 @@ import pypdfium2 as pdfium
 import pytest
 from anchor_mat import aruco, pdf
 from anchor_mat.__main__ import main
-from anchor_mat.config import DEFAULT_CONFIG, ConfigError, config_hash, load, parse
+from anchor_mat.config import (
+    DEFAULT_CONFIG,
+    MAPS_DIR,
+    ConfigError,
+    config_hash,
+    load,
+    parse,
+)
 from anchor_mat.layout import Rect, build, problems
 from anchor_mat.raster import mat_from_pixel, render
 
@@ -63,6 +70,13 @@ def test_a_missing_setting_is_an_error():
     raw = raw_config()
     del raw["ring"]["gap_mm"]
     with pytest.raises(ConfigError, match="ring.gap_mm"):
+        parse(raw)
+
+
+def test_text_settings_must_be_latin_1():
+    raw = raw_config()
+    raw["screw_tray"]["label"] = "SCREW TRAY \u2713"
+    with pytest.raises(ConfigError, match="screw_tray.label must use Latin-1"):
         parse(raw)
 
 
@@ -112,6 +126,16 @@ def test_crowded_layout_is_rejected(cfg):
     tight = dataclasses.replace(cfg, ring=dataclasses.replace(cfg.ring, gap_mm=0.0))
     found = problems(build(tight))
     assert any("laptop outline is inside marker" in p for p in found)
+
+
+def test_title_in_a_quiet_zone_is_rejected(cfg):
+    spread = dataclasses.replace(
+        cfg, title=dataclasses.replace(cfg.title, lines_gap_mm=8.0)
+    )
+    assert any(
+        "inside marker 0's quiet zone" in p and p.startswith("the text")
+        for p in problems(build(spread))
+    )
 
 
 def test_tray_on_the_laptop_is_rejected(cfg):
@@ -171,6 +195,38 @@ def test_marker_map_corners(layout):
         assert np.mean([x0, x1, x2, x3]) == pytest.approx(m["center_mm"][0])
     bar = mm["scale_bar"]
     assert bar["end_mm"][0] - bar["start_mm"][0] == pytest.approx(100)
+
+
+def test_committed_marker_map_matches(layout):
+    """A change to the mat without a new version fails here (ADR-AS-01)."""
+    committed = MAPS_DIR / f"{layout.mat_id}-marker-map.json"
+    assert committed.exists(), (
+        f"no committed map for {layout.mat_id}: run `make mat` and copy "
+        f"build/mat/{committed.name} to tools/mat/maps/"
+    )
+    assert layout.marker_map_json() == committed.read_bytes(), (
+        f"the settings no longer give the committed {committed.name}: a printed "
+        "mat of this version would disagree with its map. Bump `version` in "
+        "mat.config.json and commit the new map beside the old one."
+    )
+
+
+def test_moved_marker_without_a_new_version_fails(cfg):
+    moved = dataclasses.replace(cfg, ring=dataclasses.replace(cfg.ring, gap_mm=10.0))
+    layout = build(moved)
+    committed = (MAPS_DIR / f"{layout.mat_id}-marker-map.json").read_bytes()
+    assert layout.marker_map_json() != committed
+
+
+def test_mat_id_is_the_c4_value(layout):
+    # C4's recording metadata names the mat as "<name>-v<version>"; its fixture
+    # uses "mat-a2-v1".
+    fixture = (
+        MAPS_DIR.parents[2]
+        / "contracts/fixtures/recording-metadata/valid/fixture-clip.json"
+    )
+    assert json.loads(fixture.read_text(encoding="utf-8"))["mat"] == layout.mat_id
+    assert layout.marker_map()["mat"] == layout.mat_id
 
 
 def test_ring_is_numbered_clockwise_from_the_top_left(layout):
@@ -270,9 +326,12 @@ def test_a2_scale_bar_is_100_mm(layout):
     (img,) = _render_pages(pdf.full_sheet(layout))
     bar = layout.scale_bar
     row = round((layout.sheet.y1 - (bar.y + bar.h / 2)) * PX_PER_MM)
-    # Only the stretch of the row around the bar: the corner markers share the row.
-    c0 = round((bar.x - layout.sheet.x - bar.h) * PX_PER_MM)
-    c1 = round((bar.x1 - layout.sheet.x + bar.h) * PX_PER_MM)
+    # Only the stretch of the row around the bar: the corner markers share the
+    # row, and the label starts tick_mm past the bar's end.
+    sb = layout.config.scale_bar
+    pad = min(bar.h, sb.tick_mm) / 2
+    c0 = round((bar.x - layout.sheet.x - pad) * PX_PER_MM)
+    c1 = round((bar.x1 - layout.sheet.x + pad) * PX_PER_MM)
     black = c0 + np.flatnonzero(img[row, c0:c1] < 128)
     length_mm = (black.max() - black.min() + 1) / PX_PER_MM
     assert length_mm == pytest.approx(100, abs=BAR_TOL_MM)

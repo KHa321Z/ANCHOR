@@ -16,11 +16,11 @@ left, top right, bottom right, bottom left of the upright marker), the order
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import __version__
 from .aruco import id_count, marker_cells
 from .config import MatConfig
 
@@ -158,6 +158,19 @@ class Layout:
     markers: tuple[Marker, ...]
     title_lines: tuple[str, ...]
 
+    @property
+    def mat_id(self) -> str:
+        """``<name>-v<version>``: the string recordings write in C4's ``mat`` field."""
+        return f"{self.config.name}-v{self.config.version}"
+
+    @property
+    def scale_bar_with_ticks(self) -> Rect:
+        sb = self.config.scale_bar
+        b = self.scale_bar
+        return Rect(
+            b.x - sb.tick_line_mm / 2, b.y, b.w + sb.tick_line_mm, b.h + sb.tick_mm
+        )
+
     def primitives(self) -> list[Fill | FillAll | Stroke | Text]:
         cfg = self.config
         items: list[Fill | FillAll | Stroke | Text] = []
@@ -206,6 +219,10 @@ class Layout:
         items.append(Text(bar.x1 + sb.tick_mm, bar.y, sb.label_mm, sb.label))
         return items
 
+    def marker_map_json(self) -> bytes:
+        """The marker map as written to disk and committed under ``maps/``."""
+        return (json.dumps(self.marker_map(), indent=2) + "\n").encode("utf-8")
+
     def marker_map(self) -> dict:
         """The marker map: every marker's id and corners in mat millimetres."""
         cfg = self.config
@@ -218,9 +235,10 @@ class Layout:
 
         sb = self.scale_bar
         return {
+            "mat": self.mat_id,
             "name": cfg.name,
             "version": cfg.version,
-            "generator": f"anchor_mat {__version__} (AS-01)",
+            "generator": "anchor_mat (AS-01)",
             "config_sha256": cfg.sha256,
             "units": "mm",
             "frame": FRAME,
@@ -261,9 +279,20 @@ def _mm(v: float) -> float:
 HELVETICA_MEAN_ADVANCE = 0.56
 
 
+# Depth of Helvetica's descenders below the baseline, as a share of the size.
+HELVETICA_DESCENT = 0.25
+
+
 def text_width(text: str, size: float) -> float:
     """Rough width of Helvetica text; for layout only, never for geometry."""
     return HELVETICA_MEAN_ADVANCE * size * len(text)
+
+
+def text_box(t: Text) -> Rect:
+    """A box around a line of text, from below its descenders to its size above
+    the baseline; rough in width, like :func:`text_width`."""
+    below = HELVETICA_DESCENT * t.size
+    return Rect(t.x, t.y - below, text_width(t.text, t.size), t.size + below)
 
 
 def _side_centres(length: float, count: int) -> list[float]:
@@ -372,7 +401,7 @@ def problems(layout: Layout) -> list[str]:
     """Every way the layout breaks the mat's rules; empty if it is printable.
 
     Each marker keeps a white quiet zone of ``quiet_zone_cells`` cells clear of
-    every other element; everything stays inside the printable area; the screw
+    every other element, and text a further ``text_clearance_mm``; everything stays inside the printable area; the screw
     tray stays off the laptop outline; marker ids are unique; the tiled pages
     overlap by at least the largest marker.
     """
@@ -384,8 +413,12 @@ def problems(layout: Layout) -> list[str]:
     others = {
         "laptop outline": layout.outline,
         "screw tray": layout.tray,
-        "scale bar": layout.scale_bar,
+        "scale bar": layout.scale_bar_with_ticks,
     }
+    for t in layout.primitives():
+        if isinstance(t, Text):
+            # Text keeps text_clearance_mm from every marker's quiet zone.
+            others[f"text {t.text!r}"] = text_box(t).grown(cfg.text_clearance_mm)
     for m in layout.markers:
         guard = m.rect.grown(cfg.quiet_zone_cells * m.cell)
         if not layout.printable.contains(m.rect):
@@ -400,6 +433,8 @@ def problems(layout: Layout) -> list[str]:
             if guard.overlaps(r.grown(line / 2)):
                 out.append(f"the {name} is inside marker {m.id}'s quiet zone")
     for name, r in others.items():
+        if name.startswith("text "):
+            r = r.grown(-cfg.text_clearance_mm)  # the clearance may reach the margin
         if not layout.printable.contains(r):
             out.append(f"the {name} leaves the printable area")
     biggest = max(m.size for m in layout.markers)

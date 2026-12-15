@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "mat.config.json"
+# The committed marker map of every mat version ever printed (ADR-AS-01).
+MAPS_DIR = Path(__file__).resolve().parent.parent / "maps"
 
 
 class ConfigError(ValueError):
@@ -96,6 +98,7 @@ class MatConfig:
     print_margin_mm: float
     dictionary: str
     quiet_zone_cells: float
+    text_clearance_mm: float
     laptop_outline: Outline
     ring: Ring
     corners: Corners
@@ -147,6 +150,7 @@ def parse(raw: dict, sha256: str = "") -> MatConfig:
         print_margin_mm=float(_get(raw, "print_margin_mm", "")),
         dictionary=str(_get(raw, "dictionary", "")),
         quiet_zone_cells=float(_get(raw, "quiet_zone_cells", "")),
+        text_clearance_mm=float(_get(raw, "text_clearance_mm", "")),
         laptop_outline=Outline(
             width_mm=float(_get(lo, "width_mm", "laptop_outline.")),
             depth_mm=float(_get(lo, "depth_mm", "laptop_outline.")),
@@ -202,6 +206,18 @@ def parse(raw: dict, sha256: str = "") -> MatConfig:
         preview_px_per_mm=float(_get(raw, "preview_px_per_mm", "")),
         sha256=sha256,
     )
+    for where, text in (
+        ("name", cfg.name),
+        ("dictionary", cfg.dictionary),
+        ("screw_tray.label", cfg.screw_tray.label),
+        ("scale_bar.label", cfg.scale_bar.label),
+    ):
+        try:
+            text.encode("latin-1")  # the PDF's Helvetica uses WinAnsi encoding
+        except UnicodeEncodeError:
+            raise ConfigError(
+                f"{where} must use Latin-1 characters only: {text!r}"
+            ) from None
     t = cfg.tiling
     if t.overlap_mm >= min(t.page_mm.width, t.page_mm.height) - 2 * t.margin_mm:
         raise ConfigError("tiling.overlap_mm must be smaller than the printable page")

@@ -1,0 +1,2 @@
+# The committed marker maps are compared byte for byte with generated ones.
+maps/*.json text eol=lf

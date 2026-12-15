@@ -11,13 +11,15 @@ Writes, into the output folder:
   millimetres, the screw-tray zone and the scale bar;
 - with ``--preview``, ``<name>-v<version>-preview.png``: the rectangles only.
 
-The outputs are generated, not committed (``build/`` is ignored by git).
+The PDFs are generated, not committed (``build/`` is ignored by git). The marker
+map of every printed version is committed as ``tools/mat/maps/<name>-v<version>-
+marker-map.json``, and a test fails if the settings no longer reproduce it: change
+the mat, bump ``version`` and commit the new map beside the old ones.
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -49,13 +51,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     args.out.mkdir(parents=True, exist_ok=True)
-    stem = f"{cfg.name}-v{cfg.version}"
+    stem = layout.mat_id
     written = {
         args.out / f"{stem}-a2.pdf": pdf.full_sheet(layout),
         args.out / f"{stem}-a4-tiled.pdf": pdf.tiled(layout),
-        args.out / f"{stem}-marker-map.json": (
-            json.dumps(layout.marker_map(), indent=2) + "\n"
-        ).encode("utf-8"),
+        args.out / f"{stem}-marker-map.json": layout.marker_map_json(),
     }
     if args.preview:
         import cv2
