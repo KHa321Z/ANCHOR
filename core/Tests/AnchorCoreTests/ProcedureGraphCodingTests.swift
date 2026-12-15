@@ -64,8 +64,8 @@ final class ProcedureGraphCodingTests: XCTestCase {
     }
 
     /// Every field of every C1 object, field for field: the Swift keys are the schema's
-    /// properties, a required field cannot be left out (null is not absent), and an
-    /// optional one can.
+    /// properties; a required field cannot be left out and an optional one can; and null
+    /// is read only where the schema allows it, and refused at the field everywhere else.
     func testFieldsMatchTheContract() throws {
         let fixture = try Repo.json(Repo.storageFixture)
         let graphSchema = try Repo.json("contracts/graph.schema.json")
@@ -88,12 +88,19 @@ final class ProcedureGraphCodingTests: XCTestCase {
             XCTAssertEqual(Set(object.keys), properties, "fields of \(object.instance)")
             for field in properties.sorted() {
                 let place = "\(object.instance)/\(field)"
-                let result = try decodeGraph(fixture.patched(place, nil))
+                let left = try decodeGraph(fixture.patched(place, nil))
                 if required.contains(field) {
-                    XCTAssertEqual(failure(result)?.kind, .missingField, place)
-                    XCTAssertEqual(failure(result)?.pointer, object.instance, place)
+                    XCTAssertEqual(failure(left)?.kind, .missingField, place)
+                    XCTAssertEqual(failure(left)?.pointer, object.instance, place)
                 } else {
-                    XCTAssertNil(failure(result), place)
+                    XCTAssertNil(failure(left), place)
+                }
+                let null = try decodeGraph(fixture.patched(place, .null))
+                if allowsNull(object.schema?["/properties/\(field)"]) {
+                    XCTAssertNil(failure(null), "\(place) = null")
+                } else {
+                    XCTAssertEqual(failure(null)?.kind, .wrongType, "\(place) = null")
+                    XCTAssertEqual(failure(null)?.pointer, place, "\(place) = null")
                 }
             }
         }
@@ -195,6 +202,16 @@ final class ProcedureGraphCodingTests: XCTestCase {
     }
 
     private func keys<K: CodingKey & CaseIterable>(_: K.Type) -> [String] { K.allCases.map(\.stringValue) }
+
+    /// Whether a property's schema allows null: it says `"type": "null"` somewhere.
+    private func allowsNull(_ schema: JSON?) -> Bool {
+        switch schema {
+        case .object(let members):
+            members["type"] == .string("null") || members.values.contains { allowsNull($0) }
+        case .array(let items): items.contains { allowsNull($0) }
+        default: false
+        }
+    }
 
     private func failure(_ result: Result<ProcedureGraph, GraphDecodingError>) -> GraphDecodingError? {
         if case .failure(let error) = result { error } else { nil }
