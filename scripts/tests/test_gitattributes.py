@@ -78,10 +78,46 @@ def test_every_tracked_hashed_file_is_lf() -> None:
     assert not bad, f"tracked files without eol=lf: {sorted(bad)}"
 
 
-def test_binary_assets_stay_binary() -> None:
-    got = attrs(["assets/mat.png", "assets/mat.pdf"], "text")
-    assert got["assets/mat.png"]["text"] == "unset"
-    assert got["assets/mat.pdf"]["text"] == "unset"
+# Each binary rule, in each folder that has an eol rule.
+BINARY_PATHS = tuple(
+    f"{folder}/x.{ext}"
+    for folder in ("assets", "contracts/fixtures", "data-manifests")
+    for ext in ("png", "jpg", "pdf")
+)
+
+
+@pytest.mark.parametrize("path", BINARY_PATHS)
+def test_binary_rules_win(path: str) -> None:
+    assert attrs([path], "text")[path]["text"] == "unset"
+
+
+def stored(path: str, content: bytes) -> bytes:
+    """Blob id git would store for content at path, after its attributes."""
+    return git("hash-object", "--stdin", f"--path={path}", stdin=content)
+
+
+def raw(content: bytes) -> bytes:
+    return git("hash-object", "--stdin", "--no-filters", stdin=content)
+
+
+# Binary files the lowercase binary rules miss: text=auto must store them as is.
+UNMATCHED_BINARY = (
+    "contracts/fixtures/recording/valid/c1/rgb.mp4",
+    "contracts/fixtures/recording/valid/c1/depth/000000.PNG",
+    "data-manifests/x.npy",
+    "assets/tool.glb",
+)
+
+
+@pytest.mark.parametrize("path", UNMATCHED_BINARY)
+def test_binary_file_stored_unchanged(path: str) -> None:
+    content = b"\x00\x00\x00\x18ftyp\r\nmp42\x00\r\n\x01\x02\r\n"
+    assert stored(path, content) == raw(content)
+
+
+def test_crlf_config_stored_as_lf() -> None:
+    crlf = b'{\r\n  "c_high": 0.5\r\n}\r\n'
+    assert stored("config/anchor.default.json", crlf) == raw(crlf.replace(b"\r", b""))
 
 
 def test_union_merge_rules_kept() -> None:

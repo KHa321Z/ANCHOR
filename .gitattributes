@@ -10,15 +10,18 @@ docs/risks.md merge=union
 # scripts/tests/test_gitattributes.py fails if these rules are dropped.
 # config/: the configuration hash (C3), served as X-Config-Hash (C5) and stamped
 # as config_hash in sessions, observations, model cards and results (C2, C6, C7).
-# INT-02 records it at gate GF and EV-05 reruns on it.
+# INT-02 records it at gate GF and EV-05 reruns on it. Plain text, not text=auto:
+# the folder holds only JSON, and this hash must never depend on detection.
 config/** text eol=lf
 # contracts/: its fixtures stand in for hashed files: configuration documents
 # (C3, as config/) and observation streams (C2), whose hash is observations_hash
-# (C6). The schemas go with them so the folder has one rule.
-contracts/** text eol=lf
+# (C6). The schemas go with them so the folder has one rule. text=auto, here and
+# below, so a binary fixture the binary rules miss (rgb.mp4, .npy, .PNG) is
+# never converted.
+contracts/** text=auto eol=lf
 # data-manifests/: each manifest's hash is data_manifest_hash (C7, AGENTS.md
 # Sections 7 and 10).
-data-manifests/** text eol=lf
+data-manifests/** text=auto eol=lf
 # assets/: the asset manifest (C8) lists each file's SHA-256. text=auto leaves
 # binary models (USDZ, GLB) untouched.
 assets/** text=auto eol=lf
