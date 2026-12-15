@@ -214,7 +214,8 @@ def test_real_plan_gates_are_the_agents_md_gate_tasks():
     line = next(line for line in agents.splitlines() if "if it is a gate task" in line)
     assert set(plan.gates) == set(re.findall(r"`([A-Z]+-\d{2})`", line))
     assert plan.gates["REF-05"] == "GA"
-    assert plan.gates["INT-02"] == "G4"
+    assert plan.gates["INT-02"] == "GF"
+    assert plan.gates["ST-02"] == "G4"
 
 
 def test_real_plan_row_fields():
@@ -704,12 +705,11 @@ def test_gate_cycle_is_warned(scope, warned):
 
 
 @pytest.mark.parametrize("scope", sync.GATE_SCOPES)
-def test_real_plan_warns_about_the_g4_cycle(scope):
+def test_real_plan_has_no_gate_cycle(scope):
+    # PLAN.md Section 7: G4 was split into GF on INT-02 and G4 on ST-02 on
+    # 2026-12-10, so no gate waits for a task that waits for it.
     result = sync.plan_sync(real_plan(), state_of(), scope)
-    cycles = [w for w in result.warnings if "gate" in w.casefold()]
-    assert len(cycles) == 1
-    assert "G4" in cycles[0] and "INT-02" in cycles[0]
-    assert "EV-05" in cycles[0] and "ST-02" in cycles[0]
+    assert [w for w in result.warnings if "gate" in w.casefold()] == []
 
 
 def test_dry_run_prints_the_gate_cycle(tmp_path, capsys):
