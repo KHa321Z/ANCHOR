@@ -5,10 +5,13 @@ import XCTest
 /// Contacts through the gate (report 5.5.3, Algorithm 2). Frame i is at i/8 s, and min_time is
 /// 0.5 s, so a contact that starts at frame i is sent at frame i + 4.
 final class GateContactTests: XCTestCase {
-    private func feedContacts(_ contacts: (Int) throws -> [Gate.Contact], frames n: Int, trusted: Bool = true) throws
-        -> [Gate.Output]
-    {
-        try feed((0..<n).map { frame($0, [], contacts: try contacts($0), trusted: trusted) }, state: [:])
+    private func feedContacts(
+        _ contacts: (Int) throws -> [Gate.Contact], frames n: Int, trusted: Bool = true,
+        onset: Gate.ContactOnset = .restartsOnAbsence
+    ) throws -> [Gate.Output] {
+        try feed(
+            (0..<n).map { frame($0, [], contacts: try contacts($0), trusted: trusted) }, state: [:],
+            with: try settings(onset: onset))
     }
 
     func testHoverIsNoContactAndATouchIsSentOnce() throws {
@@ -57,12 +60,31 @@ final class GateContactTests: XCTestCase {
     }
 
     /// Sent once; ends only after t_conf of absence, so a brief absence neither ends it nor sends
-    /// it again, and a brief gap does not restart its min_time (INC-33).
+    /// it again. This holds under both readings of `core.contact_onset` (INC-33).
     func testContactEndsOnlyAfterTConfOfAbsence() throws {
         let touching: Set<Int> = Set(0...5).union(9...12).union(18...30)
-        XCTAssertEqual(
-            try feedContacts({ touching.contains($0) ? [try tool()] : [] }, frames: 31).contactFrames, [4, 22])
-        XCTAssertEqual(try feedContacts({ $0 == 2 ? [] : [try tool()] }, frames: 5).contactFrames, [4])
+        for onset in [Gate.ContactOnset.restartsOnAbsence, .keepsStart] {
+            XCTAssertEqual(
+                try feedContacts({ touching.contains($0) ? [try tool()] : [] }, frames: 31, onset: onset)
+                    .contactFrames, [4, 22], onset.rawValue)
+        }
+    }
+
+    /// Before a contact is sent, an absence restarts min_time under the literal reading of 5.5.3,
+    /// the default. Under pyref v0's reading it keeps its start, so two touching frames min_time
+    /// apart, with nothing between them, make a contact (INC-33).
+    func testAbsenceBeforeAContactIsSent() throws {
+        let rows: [(String, Set<Int>, Gate.ContactOnset, [Int])] = [
+            ("one-frame gap", Set(0...7).subtracting([2]), .restartsOnAbsence, [7]),
+            ("one-frame gap", Set(0...7).subtracting([2]), .keepsStart, [4]),
+            ("two frames min_time apart", [0, 4], .restartsOnAbsence, []),
+            ("two frames min_time apart", [0, 4], .keepsStart, [4]),
+        ]
+        for (name, touching, onset, expected) in rows {
+            let outs = try feedContacts({ touching.contains($0) ? [try tool()] : [] }, frames: 8, onset: onset)
+            XCTAssertEqual(outs.contactFrames, expected, "\(name), \(onset.rawValue)")
+            XCTAssertEqual(outs.contacts.map(\.duration), expected.map { _ in 0.5 }, "\(name), \(onset.rawValue)")
+        }
     }
 
     /// While registration is not trusted, only targets found by their appearance are checked.

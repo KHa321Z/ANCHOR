@@ -45,6 +45,11 @@ final class GateContractTests: XCTestCase {
                 .skippedFrameCarries(field: "readings")
             ),
             (
+                "skipped frame with a tray count",
+                #"{"type": "frame", "t": 1, "frame": 3, "processed": false, "tray": {"count": 2, "conf": 0.9}}"#,
+                .skippedFrameCarries(field: "tray")
+            ),
+            (
                 "processed frame without contacts",
                 #"{"type": "frame", "t": 1, "frame": 3, "processed": true, "registration": {"trusted": true}, "readings": []}"#,
                 .processedFrameLacks(field: "contacts")
@@ -99,6 +104,11 @@ final class GateContractTests: XCTestCase {
         for (key, value) in keys { XCTAssertEqual(json[key] as? Double, value, key) }
         let core = try XCTUnwrap(json["core"] as? [String: Any])
         XCTAssertEqual(core["unknown_frame"] as? String, loaded.unknownFrame.rawValue)
+        // Not in C3 yet: the defaults hold until the keys are added (INC-33).
+        XCTAssertNil(core["unobserved_agreement"])
+        XCTAssertNil(core["contact_onset"])
+        XCTAssertEqual(loaded.unobservedAgreement, .endsRun)
+        XCTAssertEqual(loaded.contactOnset, .restartsOnAbsence)
 
         let fixture = try Data(
             contentsOf: repoRoot.appendingPathComponent(
@@ -125,8 +135,17 @@ final class GateContractTests: XCTestCase {
         XCTAssertThrowsError(try make(tConf: 0)) {
             XCTAssertEqual($0 as? Gate.SettingsError, .outOfRange(name: "t_conf", value: 0))
         }
-        let badOption =
-            #"{"c_high": 0.6, "c_low": 0.3, "occ_share": 0.5, "touch_share": 0.3, "h_touch": 0.015, "t_conf": 0.5, "min_time": 0.5, "core": {"unknown_frame": "sometimes"}}"#
-        XCTAssertThrowsError(try JSONDecoder().decode(Gate.Settings.self, from: Data(badOption.utf8)))
+        let file =
+            #"{"c_high": 0.6, "c_low": 0.3, "occ_share": 0.5, "touch_share": 0.3, "h_touch": 0.015, "t_conf": 0.5, "min_time": 0.5, "core": {"unknown_frame": "ends_run"}}"#
+        func decode(core: String) throws -> Gate.Settings {
+            let json = file.replacingOccurrences(of: #"{"unknown_frame": "ends_run"}"#, with: core)
+            return try JSONDecoder().decode(Gate.Settings.self, from: Data(json.utf8))
+        }
+        XCTAssertThrowsError(try decode(core: #"{"unknown_frame": "sometimes"}"#))
+        XCTAssertThrowsError(try decode(core: #"{"unknown_frame": "ends_run", "contact_onset": "never"}"#))
+        let options = #""unobserved_agreement": "sends_change", "contact_onset": "keeps_start""#
+        let other = try decode(core: #"{"unknown_frame": "ends_run", "# + options + "}")
+        XCTAssertEqual(other.unobservedAgreement, .sendsChange)
+        XCTAssertEqual(other.contactOnset, .keepsStart)
     }
 }

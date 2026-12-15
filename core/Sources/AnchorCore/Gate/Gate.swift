@@ -58,7 +58,8 @@ public struct Gate: Sendable {
 
     /// A clear reading agrees with the recorded value when they are equal, or when a screw head is
     /// seen in a slot recorded as `loosened`, since a captive screw never leaves its hole
-    /// (5.5.2, 5.4.5; D20).
+    /// (5.5.2, 5.4.5; D20). An agreeing reading of an observed value sends nothing; of an assumed
+    /// or inferred one, `core.unobserved_agreement` decides (INC-33).
     static func agrees(observed: Value, recorded: Value) -> Bool {
         observed == recorded || (observed == Vocabulary.present && recorded == Vocabulary.loosened)
     }
@@ -85,7 +86,12 @@ public struct Gate: Sendable {
             }
             let (obs, score) = clear
             let recorded = state[k]
-            if let recorded, recorded.known == .observed, Gate.agrees(observed: obs, recorded: recorded.value) {
+            if let recorded, Gate.agrees(observed: obs, recorded: recorded.value),
+                recorded.known == .observed
+                    || (obs != recorded.value && settings.unobservedAgreement == .endsRun)
+            {
+                // Nothing to send: the value is already observed, or the reading agrees with an
+                // assumed or inferred `loosened` that the camera cannot confirm (5.4.5; INC-33).
                 runs[k] = nil
                 continue
             }
@@ -219,9 +225,14 @@ public struct Gate: Sendable {
             }
             touches[key] = touch
         }
-        // A contact ends only after it has been absent for t_conf. Until then a brief absence
-        // (depth noise, a finger lifted) keeps its start, as in pyref v0 (report 7.1.5.4; INC-33).
-        touches = touches.filter { seen.contains($0.key) || t - $0.value.lastSeen < settings.tConf }
+        // A sent contact ends only after it has been absent for t_conf, so a brief absence (depth
+        // noise, a finger lifted) does not send it again. Before it is sent, an absence restarts
+        // min_time, or keeps its start as in pyref v0 (report 7.1.5.4): core.contact_onset (INC-33).
+        touches = touches.filter { key, touch in
+            if seen.contains(key) { return true }
+            if !touch.sent, settings.contactOnset == .restartsOnAbsence { return false }
+            return t - touch.lastSeen < settings.tConf
+        }
     }
 
     /// Below `h_touch`, and a tool's tip in the region or a hand mask over `touch_share` of it (5.4.4).

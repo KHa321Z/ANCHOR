@@ -6,10 +6,13 @@ import XCTest
 /// Report Table 6.3's starting values (t_conf, min_time) and pyref v0's for the bench values
 /// (INC-14), fixed here so that retuning config/anchor.default.json does not change what the
 /// tests check. Traces run at 8 frames a second, so every time is exact in binary.
-func settings(_ unknownFrame: Gate.UnknownFrame = .endsRun) throws -> Gate.Settings {
+func settings(
+    _ unknownFrame: Gate.UnknownFrame = .endsRun, agreement: Gate.UnobservedAgreement = .endsRun,
+    onset: Gate.ContactOnset = .restartsOnAbsence
+) throws -> Gate.Settings {
     try Gate.Settings(
         cHigh: 0.6, cLow: 0.3, occShare: 0.5, touchShare: 0.3, hTouch: 0.015, tConf: 0.5, minTime: 0.5,
-        unknownFrame: unknownFrame
+        unknownFrame: unknownFrame, unobservedAgreement: agreement, contactOnset: onset
     )
 }
 
@@ -63,12 +66,13 @@ func screwState(_ value: String = "present", _ known: Gate.Known = .observed) ->
     ["screw_1": Gate.Recorded(value, known)]
 }
 
-/// Runs frames through one gate. `waiting` gives the waiting facts per frame index.
+/// Runs frames through one gate. `waiting` gives the waiting facts per frame index; `custom`
+/// replaces the settings that `mode` picks.
 func feed(
     _ frames: [Gate.Frame], state: [String: Gate.Recorded] = screwState(), mode: Gate.UnknownFrame = .endsRun,
-    waiting: (Int) -> Set<String> = { _ in [] }
+    with custom: Gate.Settings? = nil, waiting: (Int) -> Set<String> = { _ in [] }
 ) throws -> [Gate.Output] {
-    var gate = Gate(settings: try settings(mode))
+    var gate = Gate(settings: try custom ?? settings(mode))
     return try frames.enumerated().map { i, f in try gate.step(f, state: state, waiting: waiting(i)) }
 }
 

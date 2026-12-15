@@ -10,6 +10,30 @@ extension Gate {
         case pausesRun = "pauses_run"
     }
 
+    /// What a clear reading does when it agrees with a recorded value that is only assumed or
+    /// inferred but is not equal to it: a screw head seen in a slot recorded as `loosened`. The
+    /// prose of 5.5.2, 5.4.5 and 5.2.1 and Algorithm 2's `=` disagree here (INC-33, open).
+    public enum UnobservedAgreement: String, Codable, Equatable, Sendable {
+        /// The prose reading, the default: nothing is sent and the run ends, as for an observed
+        /// value. The camera cannot confirm `loosened`; only a tap does (5.4.5).
+        case endsRun = "ends_run"
+        /// Algorithm 2 as written: the reading is not equal to S[k], so it is sent in Δ once it has
+        /// lasted `t_conf`.
+        case sendsChange = "sends_change"
+    }
+
+    /// What an absence does to a contact not yet sent. 5.5.3 asks for `min_time` below `h_touch`
+    /// and ends a contact only after `t_conf` of absence; it does not say which rule holds before
+    /// the contact is sent (INC-33, open).
+    public enum ContactOnset: String, Codable, Equatable, Sendable {
+        /// The literal reading, the default: any absence before the contact is sent restarts
+        /// `min_time`. Once sent, only `t_conf` of absence ends it.
+        case restartsOnAbsence = "restarts_on_absence"
+        /// pyref v0: an absence shorter than `t_conf` keeps the contact's start, so two touching
+        /// frames `min_time` apart make a contact.
+        case keepsStart = "keeps_start"
+    }
+
     /// The gate's settings, under the report's names in `config/anchor.default.json` (C3,
     /// report Table 6.3, Section 5.5).
     ///
@@ -33,11 +57,16 @@ extension Gate {
         public let minTime: Double
         /// `core.unknown_frame` (INC-11).
         public let unknownFrame: UnknownFrame
+        /// `core.unobserved_agreement` (INC-33). Not yet in C3; see `init(from:)`.
+        public let unobservedAgreement: UnobservedAgreement
+        /// `core.contact_onset` (INC-33). Not yet in C3; see `init(from:)`.
+        public let contactOnset: ContactOnset
 
         /// Checks the ranges C3 gives, so a gate never runs on settings the schema would reject.
         public init(
             cHigh: Double, cLow: Double, occShare: Double, touchShare: Double, hTouch: Double,
-            tConf: Double, minTime: Double, unknownFrame: UnknownFrame
+            tConf: Double, minTime: Double, unknownFrame: UnknownFrame,
+            unobservedAgreement: UnobservedAgreement = .endsRun, contactOnset: ContactOnset = .restartsOnAbsence
         ) throws {
             let shares = [("c_high", cHigh), ("c_low", cLow), ("occ_share", occShare), ("touch_share", touchShare)]
             for (name, value) in shares where !(0...1).contains(value) {
@@ -56,6 +85,8 @@ extension Gate {
             self.tConf = tConf
             self.minTime = minTime
             self.unknownFrame = unknownFrame
+            self.unobservedAgreement = unobservedAgreement
+            self.contactOnset = contactOnset
         }
     }
 
@@ -73,10 +104,15 @@ extension Gate.Settings: Decodable {
     }
 
     private enum CoreKey: String, CodingKey {
-        case unknownFrame = "unknown_frame"
+        case unknownFrame = "unknown_frame", unobservedAgreement = "unobserved_agreement"
+        case contactOnset = "contact_onset"
     }
 
     /// Reads the gate's keys from the whole configuration file (C3) and ignores the rest.
+    ///
+    /// `core.unobserved_agreement` and `core.contact_onset` are not in C3 yet: adding a key to the
+    /// contract needs the lane owner's approval (AGENTS.md Section 5). Until it is added, the
+    /// defaults hold; once it is, the file's value is read with no code change.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         let core = try c.nestedContainer(keyedBy: CoreKey.self, forKey: .core)
@@ -88,7 +124,10 @@ extension Gate.Settings: Decodable {
             hTouch: c.decode(Double.self, forKey: .hTouch),
             tConf: c.decode(Double.self, forKey: .tConf),
             minTime: c.decode(Double.self, forKey: .minTime),
-            unknownFrame: core.decode(Gate.UnknownFrame.self, forKey: .unknownFrame)
+            unknownFrame: core.decode(Gate.UnknownFrame.self, forKey: .unknownFrame),
+            unobservedAgreement: core.decodeIfPresent(Gate.UnobservedAgreement.self, forKey: .unobservedAgreement)
+                ?? .endsRun,
+            contactOnset: core.decodeIfPresent(Gate.ContactOnset.self, forKey: .contactOnset) ?? .restartsOnAbsence
         )
     }
 }

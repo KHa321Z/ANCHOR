@@ -146,15 +146,32 @@ final class GateFactTests: XCTestCase {
         }
     }
 
-    /// A captive screw's head stays in its hole: present agrees with loosened (5.5.2, D20).
+    /// A captive screw's head stays in its hole: present agrees with loosened (5.5.2, D20). An
+    /// observed `loosened` is never changed by it. An assumed or inferred one is left alone under
+    /// the prose reading, the default, and changed to present under Algorithm 2's `=` (INC-33).
     func testHeadInItsHoleAgreesWithLoosened() throws {
         let present = try screw(present: 0.9, absent: 0.05)
-        XCTAssertTrue(
-            try feed((0..<10).map { frame($0, [present]) }, state: screwState("loosened")).allSatisfy {
-                $0 == Gate.Output()
-            })
-        XCTAssertEqual(
-            try feed((0..<10).map { frame($0, [try clearAbsent()]) }, state: screwState("loosened")).changeFrames, [4])
+        let rows: [(Gate.Known, Gate.UnobservedAgreement, [Int])] = [
+            (.observed, .endsRun, []),
+            (.observed, .sendsChange, []),
+            (.assumed, .endsRun, []),
+            (.inferred, .endsRun, []),
+            (.assumed, .sendsChange, [4]),
+            (.inferred, .sendsChange, [4]),
+        ]
+        for (known, agreement, changeFrames) in rows {
+            let name = "\(known) loosened, \(agreement.rawValue)"
+            let custom = try settings(agreement: agreement)
+            let state = screwState("loosened", known)
+            let outs = try feed((0..<10).map { frame($0, [present]) }, state: state, with: custom)
+            XCTAssertEqual(outs.changeFrames, changeFrames, name)
+            XCTAssertEqual(outs.changes.map(\.value), changeFrames.map { _ in "present" }, name)
+            XCTAssertEqual(outs.confirmationFrames, [], name)
+            XCTAssertTrue(outs.allSatisfy { $0.unknown.isEmpty && $0.ambiguous.isEmpty }, name)
+            // An empty hole is a change whichever the reading.
+            let absent = try feed((0..<10).map { frame($0, [try clearAbsent()]) }, state: state, with: custom)
+            XCTAssertEqual(absent.changeFrames, [4], name)
+        }
     }
 
     func testConfidenceIsTheMeanScoreAndSourcesAreMerged() throws {
@@ -240,6 +257,17 @@ final class GateFactTests: XCTestCase {
                 XCTAssertNotNil($0 as? Gate.StepError)
             }
         }
+    }
+
+    /// Two frames with the same time are accepted: the second adds its score to the average but
+    /// no time to the run (INC-33).
+    func testEqualTimesAddScoreButNoTime() throws {
+        let strong = try screw(present: 0.05, absent: 0.9)
+        let weak = try screw(present: 0.05, absent: 0.7)
+        let frames = [frame(0, [strong]), frame(0, [weak])] + (1...4).map { frame($0, [strong]) }
+        let outs = try feed(frames)
+        XCTAssertEqual(outs.changeFrames, [5])
+        XCTAssertEqual(outs.changes.map(\.confidence), [(0.9 * 5 + 0.7) / 6])
     }
 
     /// No clock, randomness or I/O: the same frames give the same outputs.

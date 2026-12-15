@@ -136,7 +136,7 @@ extension Gate {
 
 extension Gate.Frame: Decodable {
     private enum Key: String, CodingKey {
-        case type, t, processed, registration, readings, contacts
+        case type, t, processed, registration, readings, contacts, tray
     }
 
     private enum RegistrationKey: String, CodingKey {
@@ -152,7 +152,8 @@ extension Gate.Frame: Decodable {
         let t = try c.decode(Double.self, forKey: .t)
         let fields: [Key] = [.registration, .readings, .contacts]
         guard try c.decode(Bool.self, forKey: .processed) else {
-            if let field = fields.first(where: { c.contains($0) }) {
+            // C2 also keeps the tray count off a skipped frame, though the gate does not read it.
+            if let field = (fields + [.tray]).first(where: { c.contains($0) }) {
                 throw Gate.InputError.skippedFrameCarries(field: field.rawValue)
             }
             self.init(t: t, observation: nil)
