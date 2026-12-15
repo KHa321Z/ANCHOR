@@ -4,13 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "anchor-server"
-version = "0.0.1"
-description = "ANCHOR server on the GPU PC: configuration, outlines, stores, VLM proxy"
+version = "0.1.0"
+description = "ANCHOR server on the GPU PC: configuration, outlines, stores (C5)"
 requires-python = ">=3.11"
-dependencies = []
+# Pinned; licences in notes/SRV-01.md. jsonschema, referencing and PyYAML match
+# contracts/requirements.txt.
+dependencies = [
+    "fastapi==0.168.1",
+    "uvicorn==0.57.0",
+    "jsonschema==4.26.0",
+    "referencing==0.37.0",
+    "PyYAML==6.0.3",
+]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+# httpx drives FastAPI's TestClient; openapi-spec-validator checks C5 itself.
+test = ["pytest>=8", "httpx==0.29.0", "openapi-spec-validator==0.9.0"]
 
 [tool.setuptools]
 packages = ["anchor_server"]
