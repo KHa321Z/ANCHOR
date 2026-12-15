@@ -6,8 +6,11 @@ import Foundation
 // MAJOR.MINOR it was built for, skips fields it does not know, and refuses another
 // MAJOR.MINOR with an error that names both. It also refuses every term outside the
 // closed lists, and a fact whose starting value its kind does not allow (invariant 2;
-// report Table 5.3; Algorithm 1's vocabulary error). Every other rule of C1, and the
-// checks of Algorithm 1, are the validator's (CORE-02), which reports all errors at once.
+// report Table 5.3; Algorithm 1's vocabulary error). It refuses null except in the five
+// fields C1 lets be null (`ExplicitNull`); an optional field may be left out but not set
+// to null (`NeverNull`). Every other rule of C1, and the checks of Algorithm 1, are the
+// validator's (CORE-02), which reports all errors at once. Unknown fields are gone once
+// decoded, so the validator's check for them must read the raw JSON.
 
 /// Why a C1 document could not be read, and where.
 public struct GraphDecodingError: Error, Hashable, Sendable, CustomStringConvertible {
@@ -122,27 +125,5 @@ extension ProcedureGraph {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self)
-    }
-}
-
-extension Fact {
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(FactID.self, forKey: .id)
-        kind = try container.decode(FactKind.self, forKey: .kind)
-        name = try container.decodeIfPresent(String.self, forKey: .name)
-        initial = try container.decode(FactValue.self, forKey: .initial)
-        known = try container.decode(Known.self, forKey: .known)
-        inside = try container.decodeIfPresent(Bool.self, forKey: .inside)
-        hazardRole = try container.decodeIfPresent(HazardRole.self, forKey: .hazardRole)
-        partClass = try container.decodeIfPresent(ClassName.self, forKey: .partClass)
-        fastener = try container.decodeIfPresent(FastenerGroupID.self, forKey: .fastener)
-        source = try container.decode(SourceRef.self, forKey: .source)
-        // Report Table 5.3: the kind fixes the values a fact can take.
-        guard kind.allows(initial) else {
-            throw GraphDecodingError(
-                .vocabulary, at: container.codingPath + [CodingKeys.initial],
-                "a \(kind.rawValue) fact cannot start \(initial.rawValue)")
-        }
     }
 }

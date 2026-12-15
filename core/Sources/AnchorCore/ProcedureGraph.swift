@@ -22,7 +22,7 @@ public struct ProcedureGraph: Codable, Hashable, Sendable {
     public internal(set) var goal: Condition
     public internal(set) var builtBy: BuiltBy
     /// ISO 8601 with its UTC offset.
-    public internal(set) var createdAt: String?
+    @NeverNull public internal(set) var createdAt: String?
     public internal(set) var sources: [RepairResource]
     public internal(set) var confidence: GraphConfidence
     /// Set when the graph passes Algorithm 1 (FR-20). Only a validated graph guides
@@ -49,11 +49,11 @@ public struct ProcedureGraph: Codable, Hashable, Sendable {
 public struct BuiltBy: Codable, Hashable, Sendable {
     public internal(set) var method: BuildMethod
     /// The VLM that built it.
-    public internal(set) var model: String?
+    @NeverNull public internal(set) var model: String?
     /// The version of the graph-building prompt.
-    public internal(set) var promptVersion: String?
+    @NeverNull public internal(set) var promptVersion: String?
     /// Absent means false; kept as written so the graph round-trips unchanged.
-    public internal(set) var handReviewed: Bool?
+    @NeverNull public internal(set) var handReviewed: Bool?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case method, model, promptVersion = "prompt_version", handReviewed = "hand_reviewed"
@@ -67,10 +67,10 @@ public struct RepairResource: Codable, Hashable, Sendable {
     /// The model the resource was written for. A related model's resource is supporting
     /// evidence only (report 5.3.5, invariant 17).
     public internal(set) var modelID: String
-    public internal(set) var title: String?
-    public internal(set) var url: String?
+    @NeverNull public internal(set) var title: String?
+    @NeverNull public internal(set) var url: String?
     /// Path in the resource store.
-    public internal(set) var file: String?
+    @NeverNull public internal(set) var file: String?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case id, type, modelID = "model_id", title, url, file
@@ -82,18 +82,18 @@ public struct Fact: Codable, Hashable, Sendable {
     public internal(set) var id: FactID
     public internal(set) var kind: FactKind
     /// Plain-language name, such as "screw 3".
-    public internal(set) var name: String?
+    @NeverNull public internal(set) var name: String?
     /// The value at session start; always one its kind allows (Table 5.3).
     public internal(set) var initial: FactValue
     public internal(set) var known: Known
     /// The part is inside the device (report 5.3.2).
-    public internal(set) var inside: Bool?
+    @NeverNull public internal(set) var inside: Bool?
     /// On every connector: whether it is the battery's (invariant 3, INC-04).
-    public internal(set) var hazardRole: HazardRole?
+    @NeverNull public internal(set) var hazardRole: HazardRole?
     /// A detection hint only; code never identifies a fact by it (INC-04).
-    public internal(set) var partClass: ClassName?
+    @NeverNull public internal(set) var partClass: ClassName?
     /// The fastener group of a fastener fact.
-    public internal(set) var fastener: FastenerGroupID?
+    @NeverNull public internal(set) var fastener: FastenerGroupID?
     public internal(set) var source: SourceRef
 
     /// How the starting value is known: seen, or assumed from the procedure, at its
@@ -109,11 +109,34 @@ public struct Fact: Codable, Hashable, Sendable {
     }
 }
 
+// In this file, so it can set the property wrappers' storage.
+extension Fact {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(FactID.self, forKey: .id)
+        kind = try container.decode(FactKind.self, forKey: .kind)
+        _name = try container.decode(NeverNull<String>.self, forKey: .name)
+        initial = try container.decode(FactValue.self, forKey: .initial)
+        known = try container.decode(Known.self, forKey: .known)
+        _inside = try container.decode(NeverNull<Bool>.self, forKey: .inside)
+        _hazardRole = try container.decode(NeverNull<HazardRole>.self, forKey: .hazardRole)
+        _partClass = try container.decode(NeverNull<ClassName>.self, forKey: .partClass)
+        _fastener = try container.decode(NeverNull<FastenerGroupID>.self, forKey: .fastener)
+        source = try container.decode(SourceRef.self, forKey: .source)
+        // Report Table 5.3: the kind fixes the values a fact can take.
+        guard kind.allows(initial) else {
+            throw GraphDecodingError(
+                .vocabulary, at: container.codingPath + [CodingKeys.initial],
+                "a \(kind.rawValue) fact cannot start \(initial.rawValue)")
+        }
+    }
+}
+
 /// Fasteners that share every detail (report Table 4.10, `fastener.*`).
 public struct FastenerGroup: Codable, Hashable, Sendable {
     public internal(set) var id: FastenerGroupID
     public internal(set) var count: Int
-    public internal(set) var lengthMM: Double?
+    @NeverNull public internal(set) var lengthMM: Double?
     public internal(set) var head: FastenerHead
     /// Screwdriver bit, as W3 names it, such as PH0 or T5.
     public internal(set) var bit: String
@@ -184,10 +207,10 @@ public struct EngagementCue: Codable, Hashable, Sendable {
 /// One movement of the structured motion field (INC-18), in the face frame.
 public struct Motion: Codable, Hashable, Sendable {
     public internal(set) var kind: MotionKind
-    public internal(set) var direction: MotionDirection?
-    public internal(set) var edge: FaceEdge?
-    public internal(set) var axis: MotionAxis?
-    public internal(set) var angleDeg: Double?
+    @NeverNull public internal(set) var direction: MotionDirection?
+    @NeverNull public internal(set) var edge: FaceEdge?
+    @NeverNull public internal(set) var axis: MotionAxis?
+    @NeverNull public internal(set) var angleDeg: Double?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case kind, direction, edge, axis, angleDeg = "angle_deg"
@@ -218,11 +241,11 @@ public struct LayoutEntry: Codable, Hashable, Sendable {
     public internal(set) var fact: FactID
     public internal(set) var face: Face
     /// 0 at the left edge, 1 at the right edge.
-    public internal(set) var x: Double?
+    @NeverNull public internal(set) var x: Double?
     /// 0 at the front edge, 1 at the back (hinge) edge.
-    public internal(set) var y: Double?
+    @NeverNull public internal(set) var y: Double?
     /// The part this one lies under, such as a screw under a foot.
-    public internal(set) var relativeTo: FactID?
+    @NeverNull public internal(set) var relativeTo: FactID?
     public internal(set) var source: SourceRef
 
     enum CodingKeys: String, CodingKey, CaseIterable {

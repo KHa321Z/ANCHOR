@@ -132,6 +132,45 @@ public struct ExplicitNull<Value: Codable & Hashable & Sendable>: Codable, Hasha
     }
 }
 
+/// An optional field: C1 lets it be left out but never null, as for a fact's `name`.
+/// Decoding refuses `null` at the field, and encoding leaves an absent value out, so a
+/// graph round-trips unchanged. The container overloads below make the key optional.
+@propertyWrapper
+public struct NeverNull<Value: Codable & Hashable & Sendable>: Codable, Hashable, Sendable {
+    public var wrappedValue: Value?
+
+    public init(wrappedValue: Value?) { self.wrappedValue = wrappedValue }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            throw GraphDecodingError(
+                .wrongType, at: decoder.codingPath, "null is not allowed here; leave the field out")
+        }
+        wrappedValue = try container.decode(Value.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Reads a ``NeverNull`` field: absent is nil, null is refused.
+    func decode<Value>(_: NeverNull<Value>.Type, forKey key: Key) throws -> NeverNull<Value> {
+        guard contains(key) else { return NeverNull(wrappedValue: nil) }
+        return try NeverNull(from: superDecoder(forKey: key))
+    }
+}
+
+extension KeyedEncodingContainer {
+    /// Writes a ``NeverNull`` field only when it has a value.
+    mutating func encode<Value>(_ field: NeverNull<Value>, forKey key: Key) throws {
+        if let value = field.wrappedValue { try encode(value, forKey: key) }
+    }
+}
+
 /// A coding key for any string or array index.
 struct JSONKey: CodingKey {
     let stringValue: String
