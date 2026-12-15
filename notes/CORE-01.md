@@ -47,6 +47,7 @@ None. One open question went into the register as **INC-32**.
   - 8 fail at decoding, each at its named place: 7 as `.vocabulary` and the missing `reassembly_exception` as `.missingField`.
   - 19 decode, and the validator must catch them: 15 C1 rules (see Decisions), the misspelt field, which readers skip, and the 3 `#check` rules.
   - Algorithm 1's vocabulary errors arrive as `GraphDecodingError` with kind `.vocabulary`.
+  - Eight cases are copied by hand into the tests: the 7 vocabulary cases, and the misspelt field, which decoding skips. Each names the rule it mirrors, and the tests check that `invalid.yaml` still has that rule with the same patch and expected place. If CORE-02 changes a rule's wording, these tests say which one.
 - **A decoded graph is a claim, not a validated graph.**
   - Properties are `public internal(set)`: code inside AnchorCore can add structure (CORE-02, invariant 3), and code outside it cannot edit a field by accident.
   - That does not protect a graph. Anyone can write JSON with `"validated": true` and decode it. As decoded, `validated` and everything else is what the document claims. Only the validator's own run may let a graph guide (invariant 4). See Follow-ups proposed.
@@ -77,7 +78,7 @@ None: the task has no hardware tag.
 
   Not built here: it is the validator's and the sequencer's design, not the model's.
 - A `Package.swift` resources entry is not needed: the tests find the contract files from their own path (`#filePath`).
-- Size: about 584 lines of code in `Sources` and 452 in `Tests`, without blank and comment lines. That is past the rough 600 of `AGENTS.md` Section 4 if tests count. No split is proposed: the closed lists, the model and their tests only make sense together. The lane owner may decide otherwise.
+- Size: about 612 lines of code in `Sources` and 548 in `Tests`, without blank and comment lines. That is past the rough 600 of `AGENTS.md` Section 4, `Sources` alone since review round 1 (the null checks). No split is proposed: the closed lists, the model and their tests only make sense together. The lane owner may decide otherwise.
 
 ## Record
 Nothing: the task's Record column is "-". No new dependencies.

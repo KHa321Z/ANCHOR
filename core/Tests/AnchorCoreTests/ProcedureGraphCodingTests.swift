@@ -110,35 +110,64 @@ final class ProcedureGraphCodingTests: XCTestCase {
     /// and so is a starting value its fact kind does not allow (report Table 5.3).
     func testTermsOutsideTheClosedListsAreRefused() throws {
         let fixture = try Repo.json(Repo.storageFixture)
-        let cases: [(place: String, value: JSON, fails: String)] = [
-            ("/facts/8/kind", .string("screw"), "/facts/8/kind"),
-            ("/facts/3/initial", .string("plugged"), "/facts/3/initial"),
+        // Copied by hand from contracts/fixtures/graph/invalid.yaml, each with the rule it
+        // mirrors there. The rule must still be there with the same patch and place.
+        let mirrored: [(rule: String, place: String, value: JSON, fails: String)] = [
+            (
+                "Fact kinds come from the closed list (Table 5.3, invariant 2)",
+                "/facts/8/kind", .string("screw"), "/facts/8/kind"
+            ),
+            (
+                "A fact's starting value is one its kind allows (Table 5.3)",
+                "/facts/3/initial", .string("plugged"), "/facts/3/initial"
+            ),
+            (
+                "A starting value is observed or assumed, never inferred (Table 4.10)",
+                "/facts/0/known", .string("inferred"), "/facts/0/known"
+            ),
+            (
+                "Action types come from the closed list (Table 5.4, invariant 2)",
+                "/steps/3/type", .string("unscrew"), "/steps/3/type"
+            ),
+            (
+                "A target region is a slot, a part or a named edge (report 5.3.3)",
+                "/steps/6/engagement_cue/region", .string("seam:front"), "/steps/6/engagement_cue/region"
+            ),
+            (
+                "Condition values come from the closed list of fact values",
+                "/goal/ssd", .array([.string("working")]), "/goal/ssd/0"
+            ),
+            (
+                "Graph confidence is normal or lower (FR-03)",
+                "/confidence", .string("high"), "/confidence"
+            ),
+        ]
+        // Only here: more terms outside the same closed lists.
+        let others: [(place: String, value: JSON, fails: String)] = [
             ("/facts/3/initial", .string("covered"), "/facts/3/initial"),
-            ("/facts/0/known", .string("inferred"), "/facts/0/known"),
             ("/facts/7/hazard_role", .string("battery"), "/facts/7/hazard_role"),
-            ("/steps/3/type", .string("unscrew"), "/steps/3/type"),
             ("/steps/3/eff/screw_1", .string("unscrewed"), "/steps/3/eff/screw_1"),
             ("/steps/3/phase", .string("teardown"), "/steps/3/phase"),
             ("/steps/3/widgets/0", .string("W7"), "/steps/3/widgets/0"),
             ("/steps/3/engagement_cue/objects/0", .string("finger"), "/steps/3/engagement_cue/objects/0"),
-            ("/steps/6/engagement_cue/region", .string("seam:front"), "/steps/6/engagement_cue/region"),
             ("/steps/6/engagement_cue/region", .string("edge:middle"), "/steps/6/engagement_cue/region"),
             ("/steps/6/engagement_cue/region", .string("slot"), "/steps/6/engagement_cue/region"),
             ("/steps/3/motion_spec/0/kind", .string("twist"), "/steps/3/motion_spec/0/kind"),
             ("/steps/3/motion_spec/0/direction", .string("up"), "/steps/3/motion_spec/0/direction"),
-            ("/goal/ssd", .array([.string("working")]), "/goal/ssd/0"),
             ("/hazard_rules/0/when/cover", .array([.string("open")]), "/hazard_rules/0/when/cover/0"),
             ("/task", .string("replace_screen"), "/task"),
-            ("/confidence", .string("high"), "/confidence"),
             ("/built_by/method", .string("human"), "/built_by/method"),
             ("/sources/0/type", .string("forum"), "/sources/0/type"),
             ("/fasteners/0/head", .string("flat"), "/fasteners/0/head"),
             ("/layout/0/face", .string("top"), "/layout/0/face"),
         ]
-        for item in cases {
-            let error = failure(try decodeGraph(fixture.patched(item.place, item.value)))
-            XCTAssertEqual(error?.kind, .vocabulary, "\(item.place) = \(item.value)")
-            XCTAssertEqual(error?.pointer, item.fails, "\(item.place) = \(item.value)")
+        for item in mirrored {
+            try assertMirrors(item.rule, place: item.place, value: item.value, expect: item.fails)
+        }
+        for item in mirrored.map({ ($0.place, $0.value, $0.fails) }) + others {
+            let error = failure(try decodeGraph(fixture.patched(item.0, item.1)))
+            XCTAssertEqual(error?.kind, .vocabulary, "\(item.0) = \(item.1)")
+            XCTAssertEqual(error?.pointer, item.2, "\(item.0) = \(item.1)")
         }
     }
 
@@ -160,8 +189,12 @@ final class ProcedureGraphCodingTests: XCTestCase {
     }
 
     /// A reader skips a field it does not know (ADR-BOOT-03-contract-conventions); the
-    /// validator in CI is what catches a misspelt one.
+    /// validator is what catches a misspelt one.
     func testUnknownFieldsAreSkipped() throws {
+        // The misspelt field is copied by hand from invalid.yaml, which the validator fails.
+        try assertMirrors(
+            "Objects are closed, so a misspelt field is caught",
+            place: "/steps/3/tools", value: .string("precision_screwdriver"), expect: "/steps/3")
         let fixture = try Repo.json(Repo.storageFixture)
         let plain = try ProcedureGraph(jsonData: fixture.data())
         let extended =
@@ -219,5 +252,25 @@ final class ProcedureGraphCodingTests: XCTestCase {
 
     private func success(_ result: Result<ProcedureGraph, GraphDecodingError>) -> ProcedureGraph? {
         if case .success(let graph) = result { graph } else { nil }
+    }
+
+    /// Checks that a case copied from `invalid.yaml` still matches the rule it mirrors
+    /// there: one patch at the same place, with the same value, failing at the same place.
+    private func assertMirrors(
+        _ rule: String, place: String, value: JSON, expect: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        let matches = try Repo.invalidGraphCases().filter { $0.rule == rule }
+        XCTAssertEqual(matches.count, 1, "rule in invalid.yaml: \(rule)", file: file, line: line)
+        guard let mirrored = matches.first else { return }
+        let spelt: String? =
+            switch value {
+            case .string(let text): text
+            case .array: "[" + value.strings.joined(separator: ", ") + "]"
+            default: nil
+            }
+        XCTAssertEqual(mirrored.paths, [place], rule, file: file, line: line)
+        XCTAssertEqual(mirrored.value, spelt, rule, file: file, line: line)
+        XCTAssertEqual(mirrored.expect, expect, rule, file: file, line: line)
     }
 }

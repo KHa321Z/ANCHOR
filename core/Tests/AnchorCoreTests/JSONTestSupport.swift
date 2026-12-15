@@ -128,6 +128,53 @@ enum Repo {
     }
 
     static let storageFixture = "contracts/fixtures/graph/valid/fixture-storage.json"
+
+    static let invalidGraphFixture = "contracts/fixtures/graph/invalid.yaml"
+
+    /// The cases of `contracts/fixtures/graph/invalid.yaml`, read as text: the tests have
+    /// no YAML reader, and each case is three lines of known shape.
+    static func invalidGraphCases() throws -> [InvalidGraphCase] {
+        let text = try String(contentsOf: url(invalidGraphFixture), encoding: .utf8)
+        var cases: [InvalidGraphCase] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            if let rule = field(line, "- rule: ") {
+                cases.append(InvalidGraphCase(rule: rule, patch: "", expect: ""))
+            } else if let patch = field(line, "  patch: "), !cases.isEmpty {
+                cases[cases.count - 1].patch = patch
+            } else if let expect = field(line, "  expect: "), !cases.isEmpty {
+                cases[cases.count - 1].expect = expect.trimmingCharacters(in: ["\""])
+            }
+        }
+        return cases
+    }
+
+    private static func field(_ line: Substring, _ prefix: String) -> String? {
+        guard line.hasPrefix(prefix) else { return nil }
+        return line.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+    }
+}
+
+/// One case of `invalid.yaml`: the rule, the patch line as written, and the place where
+/// the validator must report it.
+struct InvalidGraphCase {
+    var rule: String
+    var patch: String
+    var expect: String
+
+    /// The places the patch changes.
+    var paths: [String] {
+        patch.components(separatedBy: "path: ").dropFirst().map {
+            String($0.prefix { $0 != "," && $0 != "}" })
+        }
+    }
+
+    /// The value the patch writes, spelt as in the file without quotes; nil for a remove.
+    var value: String? {
+        guard let start = patch.range(of: "value: ")?.upperBound else { return nil }
+        var text = patch[start...]
+        if text.hasSuffix("}]") { text = text.dropLast(2) }
+        return text.trimmingCharacters(in: ["\""])
+    }
 }
 
 /// Decodes a graph from a JSON value, returning the error instead of throwing it.
