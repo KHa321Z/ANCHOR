@@ -45,6 +45,16 @@
   patch: [{op: replace, path: /core/unknown_frame, value: ignore}]
   expect: /core/unknown_frame
 
+- rule: The unobserved-agreement option is ends_run or sends_change (INC-33)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /core/unobserved_agreement, value: confirms}]
+  expect: /core/unobserved_agreement
+
+- rule: The contact-onset option is restarts_on_absence or keeps_start (INC-33)
+  base: ../../../config/anchor.default.json
+  patch: [{op: replace, path: /core/contact_onset, value: never}]
+  expect: /core/contact_onset
+
 - rule: The recovery path limit is a whole number of steps (report 5.7.2)
   base: ../../../config/anchor.default.json
   patch: [{op: replace, path: /L, value: 6.5}]

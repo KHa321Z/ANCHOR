@@ -1,6 +1,6 @@
 {
   "$schema": "../contracts/config.schema.json",
-  "schema_version": "0.1.0",
+  "schema_version": "0.1.1",
   "tau_ssim": 0.9,
   "t_conf": 0.5,
   "min_time": 0.5,
@@ -20,7 +20,12 @@
   "vlm_call_limit": 3,
   "vlm_cooldown": 5,
   "widget_limit": 4,
-  "core": {"unknown_frame": "ends_run", "step_note_dims_others": true},
+  "core": {
+    "unknown_frame": "ends_run",
+    "step_note_dims_others": true,
+    "unobserved_agreement": "ends_run",
+    "contact_onset": "restarts_on_absence"
+  },
   "models": {"screw_detector": null, "part_detector": null, "tool_model": null, "crop_embedder": null},
   "vlm": {"in_session": "mock", "graph_build": "mock"},
   "ml": {

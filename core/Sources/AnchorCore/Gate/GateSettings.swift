@@ -57,9 +57,9 @@ extension Gate {
         public let minTime: Double
         /// `core.unknown_frame` (INC-11).
         public let unknownFrame: UnknownFrame
-        /// `core.unobserved_agreement` (INC-33). Not yet in C3; see `init(from:)`.
+        /// `core.unobserved_agreement` (INC-33), optional since C3 0.1.1.
         public let unobservedAgreement: UnobservedAgreement
-        /// `core.contact_onset` (INC-33). Not yet in C3; see `init(from:)`.
+        /// `core.contact_onset` (INC-33), optional since C3 0.1.1.
         public let contactOnset: ContactOnset
 
         /// Checks the ranges C3 gives, so a gate never runs on settings the schema would reject.
@@ -110,9 +110,8 @@ extension Gate.Settings: Decodable {
 
     /// Reads the gate's keys from the whole configuration file (C3) and ignores the rest.
     ///
-    /// `core.unobserved_agreement` and `core.contact_onset` are not in C3 yet: adding a key to the
-    /// contract needs the lane owner's approval (AGENTS.md Section 5). Until it is added, the
-    /// defaults hold; once it is, the file's value is read with no code change.
+    /// `core.unobserved_agreement` and `core.contact_onset` are optional keys added in C3 0.1.1. A
+    /// file written against 0.1.0 lacks them, and the defaults C3 states hold (INC-33).
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Key.self)
         let core = try c.nestedContainer(keyedBy: CoreKey.self, forKey: .core)

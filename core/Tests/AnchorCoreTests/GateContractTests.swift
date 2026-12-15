@@ -104,16 +104,19 @@ final class GateContractTests: XCTestCase {
         for (key, value) in keys { XCTAssertEqual(json[key] as? Double, value, key) }
         let core = try XCTUnwrap(json["core"] as? [String: Any])
         XCTAssertEqual(core["unknown_frame"] as? String, loaded.unknownFrame.rawValue)
-        // Not in C3 yet: the defaults hold until the keys are added (INC-33).
-        XCTAssertNil(core["unobserved_agreement"])
-        XCTAssertNil(core["contact_onset"])
-        XCTAssertEqual(loaded.unobservedAgreement, .endsRun)
-        XCTAssertEqual(loaded.contactOnset, .restartsOnAbsence)
+        XCTAssertEqual(core["unobserved_agreement"] as? String, loaded.unobservedAgreement.rawValue)
+        XCTAssertEqual(core["contact_onset"] as? String, loaded.contactOnset.rawValue)
 
-        let fixture = try Data(
-            contentsOf: repoRoot.appendingPathComponent(
-                "contracts/fixtures/config/valid/pauses-run-partial-matching.json"))
-        XCTAssertEqual(try JSONDecoder().decode(Gate.Settings.self, from: fixture).unknownFrame, .pausesRun)
+        func fixture(_ name: String) throws -> Gate.Settings {
+            let url = repoRoot.appendingPathComponent("contracts/fixtures/config/valid/\(name).json")
+            return try JSONDecoder().decode(Gate.Settings.self, from: try Data(contentsOf: url))
+        }
+        XCTAssertEqual(try fixture("pauses-run-partial-matching").unknownFrame, .pausesRun)
+        // A 0.1.0 file has neither INC-33 key; the defaults hold (C3 0.1.1, optional keys).
+        XCTAssertEqual(try fixture("pauses-run-partial-matching").unobservedAgreement, .endsRun)
+        XCTAssertEqual(try fixture("pauses-run-partial-matching").contactOnset, .restartsOnAbsence)
+        XCTAssertEqual(try fixture("gate-options-alternatives").unobservedAgreement, .sendsChange)
+        XCTAssertEqual(try fixture("gate-options-alternatives").contactOnset, .keepsStart)
     }
 
     func testSettingsRejectWhatC3Rejects() throws {
