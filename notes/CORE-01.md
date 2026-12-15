@@ -59,7 +59,7 @@ None. One open question went into the register as **INC-32**.
 - **Names that are not the JSON words.** `FactValue.noFixes` is `"none"` and `HazardRole.otherConnector` is `"none"`, so neither is confused with `Optional.none`. `Fact.Known` has `observed` and `assumed` only; the state's `inferred` belongs to CORE-04.
 - **Foundation quirk.** A fraction in an integer field (`"group": 1.5`) is reported by Foundation with no place. The error is `.wrongType` at the root.
 - **Fixture against Table 5.4.**
-  - `plug_battery`'s cue lists `hand` and `tool`, but Table 5.4 starts plug connector with a hand, and 5.2.2 takes the cue's objects from the action type. Raised as an issue for the contract owners.
+  - `plug_battery`'s cue lists `hand` and `tool`, but Table 5.4 starts plug connector with a hand, and 5.2.2 takes the cue's objects from the action type. Raised as issue #122 for the contract owners.
   - `flip_device` and `flip_back` have no cue, though Table 5.4 starts them with hands. C1 allows a null cue, and orientation has no target region, so this is consistent.
   - The tests check widgets, changes, preconditions on the target, reversals and phases against Table 5.4, not cue objects.
 - **CORE-03 runs in parallel in the same module.** Its session has the list of public names this task adds, to avoid a duplicate type.
