@@ -323,3 +323,12 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Plan:** The detector lab found that the `.pt` scores, in the lab and in FYP-I, use the one-to-many head with non-maximum suppression, while the exported model that runs on the phone uses the one-to-one head without it. Exported, the original tools model scored 0.002 AP50 above its `.pt` and the original component model 0.001 above; the original screw model was not scored exported, and the distilled nano's export run stopped without a score (`PLAN.md` 2.5, L3). `ML-02` and `ML-12` now score every exported model beside its `.pt`, and `ML-12` sets deployment thresholds on the exported model.
 - **Answer:** Open, proposed in the plan revision of 2026-12-08: score the exported model and set its thresholds on it. The team confirms.
 - **Final report:** Chapter 9 says which head each score comes from, and gives the exported model's score for every model that runs on the phone.
+
+### Found in CORE-01 (#121), 2026-12-15
+
+#### INC-32: A step's expected duration: an integer, or any number
+
+- **Report:** Table 4.10 types `step.expected s` as an integer: the expected duration in seconds, for the stall timer. Table 5.5 gives 45 s, provisional.
+- **Plan:** C1 (`contracts/graph.schema.json`, `step.expected_s`) types it as any number above 0, so it allows a fraction of a second. `CORE-01` follows C1 and reads it as a `Double`, which takes every integer too.
+- **Answer:** Open. The team says whether C1 should require an integer. If it should, C1 changes in its own pull request (`AGENTS.md` Section 5), and the Swift reader then refuses a fraction.
+- **Final report:** Table 4.10 gives the type C1 settles on.

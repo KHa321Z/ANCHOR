@@ -4,6 +4,6 @@ AnchorCore, the guidance logic as a pure Swift package: graph model and validato
 
     cd core && swift test
 
-Today it holds a placeholder type and one test, so the app and CI have something to link. `CORE-01` starts the real code.
+Today it holds the procedure graph model, contract C1 (`CORE-01`): `ProcedureGraph(jsonData:)` reads a graph and `jsonData()` writes it. Fact kinds, action types and the other closed lists are enums that refuse any other term, and `FactKind` and `ActionType` carry report Tables 5.3 and 5.4. See `notes/CORE-01.md`.
 
 Lane: CORE. Owner: H-SYS. Tasks: `PLAN.md` Section 8. Rules: `AGENTS.md`.
