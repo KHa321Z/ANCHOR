@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code session "SRV-03: resource and graph store", supervised by KHa321Z
-Pull request: #PRNUM
+Pull request: #124
 Human hours spent: 0 (planned: 4)
 
 ## What was built

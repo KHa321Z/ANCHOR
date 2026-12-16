@@ -349,16 +349,16 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Answer:** Open. Defaults proposed in `CORE-03` (#120), not yet confirmed. The two options are the keys `core.unobserved_agreement` and `core.contact_onset`, added to C3 as optional keys in 0.1.1 (a compatible patch, ADR-BOOT-03) with the defaults above written into `config/anchor.default.json`. A file written against 0.1.0 lacks them, and the defaults hold. The other readings have no option.
 - **Final report:** 5.5.2 and 5.5.3 state each rule, or Algorithm 2 shows it.
 
-### Found in SRV-03 (#PRNUM), 2026-12-16
+### Found in SRV-03 (#124), 2026-12-16
 
 #### INC-37: What the versioned graph store does in cases the report leaves open
 
 - **Report:** 4.9.1 and 6.7.3 say a rebuilt or corrected graph is saved as a new version with a new identifier, and earlier versions are kept. 6.4.3 says a built graph is saved for reuse. C5 lists versions "newest first" and returns "the newest validated graph". Neither says what "newest" is measured by, whether a graph that failed the check is stored at all, what happens when the same identifier is saved again, or whether identifiers that differ only in case are one graph. C5 puts `listGraphVersions` at `/v1/graphs/versions` and `getGraph` at `/v1/graphs/{graph_id}`, and C1 allows `versions` as a `graph_id`, so a graph with that id could never be fetched.
-- **Plan:** `SRV-03` (#PRNUM) implements these readings, each with a test:
+- **Plan:** `SRV-03` (#124) implements these readings, each with a test:
   - Newest means saved last. Each version carries the store's own sequence number; the graph's `created_at` is shown in `GraphVersion` but does not order the list, so a hand graph saved late with an early `created_at` is still the newest. A version without `created_at` shows its save time.
   - A graph that breaks C1 is not stored. A graph that passes C1 is stored whatever its `validated` flag, so a failed build can still be read; it is listed with `validated: false` and is never the latest (invariant 4). The store does not run Algorithm 1 itself.
   - Saving an identifier that is stored already is refused, even with the same content. Identifiers that differ only in case are one identifier, on every disk.
   - The ids `versions` and `builds`, in any case, are refused, because they are C5 path segments under `/v1/graphs/`.
   - A resource's `file` must be a relative path inside the store, with no `..`.
-- **Answer:** Open. Readings proposed in `SRV-03` (#PRNUM), not yet confirmed. None has an option: each other reading either loses a version or leaves one unreadable. If C1 should forbid the two reserved ids itself, that is a C1 change in its own pull request (`AGENTS.md` Section 5).
+- **Answer:** Open. Readings proposed in `SRV-03` (#124), not yet confirmed. None has an option: each other reading either loses a version or leaves one unreadable. If C1 should forbid the two reserved ids itself, that is a C1 change in its own pull request (`AGENTS.md` Section 5).
 - **Final report:** 6.7.3 says that versions are ordered by when they were saved, and that a graph that fails the check is kept but never used.
