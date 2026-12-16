@@ -198,6 +198,10 @@ final class GraphValidatorTests: XCTestCase {
                 ["/steps/3/eff/screw_1", "/steps/15/pre/screw_1"]
             ),
             (
+                .missingDetail, "a fastener group names its bit, Algorithm 1's own example (Table 5.5)",
+                [.replace("/fasteners/0/bit", "")], ["/fasteners/0/bit"]
+            ),
+            (
                 .reference, "a fact named in a precondition is in the graph",
                 [.add("/steps/6/pre/screw_9", ["absent"])], ["/steps/6/pre/screw_9"]
             ),

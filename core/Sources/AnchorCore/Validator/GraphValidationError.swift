@@ -8,14 +8,18 @@ public struct GraphValidationError: Error, Codable, Hashable, Sendable, CustomSt
     /// `safety` and `structure` the structure code adds (report 5.3.2, invariant 3).
     public enum Kind: String, Codable, CaseIterable, Hashable, Sendable {
         /// A rule of C1 (`contracts/graph.schema.json`): the JSON itself, types, required
-        /// fields, patterns, ranges, sizes, closed objects and C1's conditional rules.
+        /// fields, patterns, ranges, sizes, closed objects and C1's conditional rules. A
+        /// field C1 requires that the document leaves out is a `schema` error, found by
+        /// decoding, even where the field is a detail such as a fastener's bit; the same
+        /// field present but empty is a missing detail.
         case schema
         /// A term outside the fixed lists, or a value its fact's kind does not allow
         /// (Table 5.3).
         case vocabulary
         /// A step lacks what its action type needs (Table 5.4, 5.2.2): its target of the
         /// type's kind, the type's starting values as its precondition, the type's change
-        /// as its effect, and a tool when a tool starts it.
+        /// as its effect, and a tool when a tool starts it. Also a fastener group with an
+        /// empty bit, Algorithm 1's own example (Table 5.5).
         case missingDetail = "missing_detail"
         /// A name that is not in the graph, or one used twice.
         case reference

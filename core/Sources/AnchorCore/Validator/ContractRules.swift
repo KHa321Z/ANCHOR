@@ -130,7 +130,9 @@ private struct ContractRules {
         id(group.id.rawValue, place + "/id")
         if group.count < 1 { list.add(.schema, place + "/count", "a fastener group has at least one fastener") }
         if let length = group.lengthMM, !(length > 0) { list.add(.schema, place + "/length_mm", "a length is above 0") }
-        if group.bit.isEmpty { list.add(.schema, place + "/bit", "a fastener group names its bit (Table 5.5)") }
+        if group.bit.isEmpty {
+            list.add(.missingDetail, place + "/bit", "a fastener group names its bit, for W3 (Table 5.5)")
+        }
         source(group.source, place)
     }
 
