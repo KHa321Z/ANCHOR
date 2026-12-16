@@ -375,6 +375,7 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
   - It follows C6 on `known`, and does not restrict `assumed` to `session_start`.
 - **Answer:** Open. The team says (1) whether the header's origin is always the graph's own record, and if so corrects `hand_reviewed` in the C6 fixture; (2) whether a log must start with `session_start` and end with `session_end`; (3) whether `assumed` belongs only to `session_start`. An answer that tightens C6 goes in its own contract pull request (`AGENTS.md` Section 5), and the writer then enforces it.
 - **Final report:** Table 4.10 names the header's graph origin and the order of events, and says which `known` values a state entry may take.
+
 ### Found in CORE-04 (#127), 2026-12-16
 
 #### INC-35: Sequencer cases that Section 5.6 leaves open
