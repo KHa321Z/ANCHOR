@@ -6,42 +6,89 @@ import XCTest
 /// PLAN.md CORE-04, Done when: only the sequencer writes the state (invariant 1; report 5.6).
 ///
 /// The rule is kept by access control, not by convention: the state S and the rest of the record
-/// are `private(set)` or `fileprivate(set)`, so only `Sequencer/Sequencer.swift` can write them.
-/// A test cannot hold code that does not compile, so this one hands the compiler snippets that try
-/// to write, with `@testable import`, which opens everything `internal`: what any other file of
-/// AnchorCore can do. Each write must be refused as inaccessible, and a snippet that only reads
-/// must compile, so the refusals are not down to a broken set-up.
+/// are `let`, `private(set)` or `fileprivate(set)`, so only `Sequencer/Sequencer.swift` can write
+/// them. A test cannot hold code that does not compile, so this one hands the compiler snippets
+/// that try to write, with `@testable import`, which opens everything `internal`: what any other
+/// file of AnchorCore can do. Each write must be refused as inaccessible or as a constant, and a
+/// snippet that only reads must compile, so the refusals are not down to a broken set-up.
+///
+/// The writes are listed per stored property, and the list must name every stored property the
+/// type has, so a property added later fails here until its refused write is listed (review R4).
 final class SequencerWriterTests: XCTestCase {
-    static let writes = [
-        "s.state = s.state",
-        "s.state.entries = [:]",
-        "s.state.entries[FactID(\"power\")] = nil",
-        "var copy = s.state; copy.entries = [:]; _ = copy",
-        "s.done = [:]",
-        "s.done[StepID(\"power_off\")] = .expected",
-        "s.pending = []",
-        "s.recovery = nil",
-        "s.held = [:]",
-        "s.unseen = []",
-        "s.warnings = []",
-        "s.dismissals = []",
-        "s.inquiries = []",
+    /// Each stored property of `Sequencer`, with writes to it that must not compile.
+    static let writes: [String: [String]] = [
+        "graph": ["s.graph = s.graph"],
+        "settings": ["s.settings = s.settings"],
+        "toolClasses": ["s.toolClasses = [:]"],
+        "state": [
+            "s.state = s.state", "s.state.entries = [:]", "s.state.entries[FactID(\"power\")] = nil",
+            "var copy = s.state; copy.entries = [:]; _ = copy",
+        ],
+        "done": ["s.done = [:]", "s.done[StepID(\"power_off\")] = .expected"],
+        "pending": ["s.pending = []"],
+        "recovery": ["s.recovery = nil"],
+        "held": ["s.held = [:]"],
+        "unseen": ["s.unseen = []"],
+        "warnings": ["s.warnings = []"],
+        "dismissals": ["s.dismissals = []"],
+        "liveContacts": ["s.liveContacts = []"],
+        "inquiries": ["s.inquiries = []", "s.inquiries[0].deferred = [:]"],
+        "lastID": ["s.lastID = 0"],
+        "facts": ["s.facts = [:]"],
+        "stepIndex": ["s.stepIndex = [:]"],
+        "planPosition": ["s.planPosition = [:]"],
     ]
 
+    /// The inputs (report 5.6): the only mutating members other code may call.
+    static let inputs: Set<String> = ["receive", "tap", "answer", "follow", "deferFix"]
+
+    func testEveryStoredPropertyHasARefusedWrite() throws {
+        let seq = try makeSequencer()
+        XCTAssertEqual(Set(Mirror(reflecting: seq).children.compactMap(\.label)), Set(Self.writes.keys))
+        XCTAssertEqual(Mirror(reflecting: seq.state).children.compactMap(\.label), ["entries"])
+    }
+
     func testNoOtherCodeCanWriteTheStateOrTheRecord() throws {
-        let lines = Self.writes.enumerated().map { "func write\($0.offset)(_ s: inout Sequencer) { \($0.element) }" }
+        let writes = Self.writes.keys.sorted().flatMap { Self.writes[$0] ?? [] }
+        let lines = writes.enumerated().map { "func write\($0.offset)(_ s: inout Sequencer) { \($0.element) }" }
         let refused = try typecheck(lines)
         XCTAssertNotEqual(refused.status, 0, "a write outside Sequencer.swift compiled")
         let errors = refused.errors
-        for (index, write) in Self.writes.enumerated() {
+        for (index, write) in writes.enumerated() {
             let line = index + 2  // after the import line
             let messages = errors.filter { $0.line == line }.map(\.message)
             XCTAssertFalse(messages.isEmpty, "not refused: \(write)")
             for message in messages {
-                XCTAssertTrue(message.contains("inaccessible"), "\(write): refused for another reason: \(message)")
+                XCTAssertTrue(
+                    message.contains("inaccessible") || message.contains("'let' constant"),
+                    "\(write): refused for another reason: \(message)")
             }
         }
-        XCTAssertEqual(Set(errors.map(\.line)), Set(Self.writes.indices.map { $0 + 2 }), refused.output)
+        XCTAssertEqual(Set(errors.map(\.line)), Set(writes.indices.map { $0 + 2 }), refused.output)
+    }
+
+    /// A mutating member that other code could call is one of the inputs; every other one is
+    /// private to `Sequencer.swift`, so it cannot be used to write the record from elsewhere.
+    func testOnlyTheInputsMutateFromOutside() throws {
+        let source = try String(
+            contentsOf: Repo.url("core/Sources/AnchorCore/Sequencer/Sequencer.swift"), encoding: .utf8)
+        let declarations = source.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { $0.contains("mutating func ") }
+        XCTAssertFalse(declarations.isEmpty)
+        for declaration in declarations {
+            if declaration.hasPrefix("private mutating func ") { continue }
+            let name = declaration.components(separatedBy: "public mutating func ").dropFirst().first?
+                .prefix { $0.isLetter || $0.isNumber }
+            XCTAssertTrue(name.map { Self.inputs.contains(String($0)) } ?? false, "not an input: \(declaration)")
+        }
+        let others = try FileManager.default.contentsOfDirectory(
+            atPath: Repo.url("core/Sources/AnchorCore/Sequencer").path
+        ).filter { $0 != "Sequencer.swift" }
+        for file in others {
+            let text = try String(
+                contentsOf: Repo.url("core/Sources/AnchorCore/Sequencer/\(file)"), encoding: .utf8)
+            XCTAssertFalse(text.contains("mutating func"), "\(file) mutates the sequencer")
+        }
     }
 
     func testTheRecordCanBeRead() throws {
