@@ -1,8 +1,11 @@
 # Linux CI (BOOT-02): `make ci-<lane>` for every lane with code (AGENTS.md
 # Section 6). A Python lane joins the matrix as soon as its tests folder exists
 # (`make ci-lanes`), so a new lane needs no change here. The iOS build is the IOS
-# lane's own workflow, ios-build.yml, on macOS. Branch protection should require
-# the job named "ci", which passes only when every lane passed.
+# lane's own workflow, ios-build.yml, on macOS. The ci-boot job also runs
+# `make check-log-schema` (contract C6 on core/'s session logs): the boot lane
+# runs on every pull request and has Python with the contracts' requirements.
+# Branch protection should require the job named "ci", which passes only when
+# every lane passed.
 name: ci
 
 on:
@@ -57,6 +60,9 @@ jobs:
             **/pyproject.toml
       - run: make setup-${{ matrix.lane }}
       - run: make ci-${{ matrix.lane }}
+      - name: Session logs against C6 (make check-log-schema)
+        if: matrix.lane == 'boot'
+        run: make check-log-schema
 
   core:
     name: ci-core

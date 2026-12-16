@@ -97,3 +97,10 @@ None from the report. `pyref/ruff.toml` excludes the eight pyref v0 files from l
 
 ## Record
 Pinned tool versions: the table above.
+
+## Follow-up: C6 log schema in the required check (2026-12-16)
+Review R1 on #125 (CORE-08), deferred to BOOT: `core-log-schema.yml` was not a required check, so a pull request that broke C6 in `core/Tests/SessionLog/*.jsonl`, or a contract change that tightened C6, could merge with it red.
+- `make check-log-schema` runs ruff on `core/Tests/SessionLog` and the CORE lane's `check_schema.py` (self-test against `contracts/fixtures/log/invalid.yaml`, then every committed `.jsonl` line against `contracts/log.schema.json`).
+- `ci.yml` runs it as a step of the `ci-boot` job. The boot lane is always in the matrix (`scripts/tests` exists), so it runs on every pull request and push to `main`, contracts-only ones included, and `ci` (`all-green`) fails with it. `ci-core` runs in a Swift container without Python, so it cannot host the check.
+- `.github/workflows/core-log-schema.yml` is removed: it ran the same three commands. `.github/` is BOOT's path, so `check_pr.py` allows it.
+- For the CORE lane: the docstring of `core/Tests/SessionLog/check_schema.py` still says CI runs it in `core-log-schema.yml`; the next CORE task touching it can say `make check-log-schema` (in `ci.yml`).
