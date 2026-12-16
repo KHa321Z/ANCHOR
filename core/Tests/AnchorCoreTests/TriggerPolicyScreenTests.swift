@@ -54,15 +54,16 @@ final class TriggerPolicyScreenTests: XCTestCase {
         XCTAssertEqual(commands.widget("remove_screw_1.W2")?.origin, .step)
     }
 
-    /// The corrective state (S5, Figure 4.5): a W6 for prying the cover with its screws in, with
-    /// the planner's fix; the step's widgets are dimmed; dismissing it takes it away (FR-11).
+    /// The corrective state (S5, Figure 4.5): a W6 for prying the cover with its screws in, whose
+    /// fix is "do U first" (Table 5.13), the steps that remove the screws; the step's widgets are
+    /// dimmed; dismissing it takes it away (FR-11).
     func testTheCorrectiveState() throws {
         var session = try PolicySession()
         try session.play(["power_off", "flip_device", "peel_foot"])
         try session.receive(gateOutput(contacts: [touch(4, .tool("plastic_pry_tool"), "edge:front")]))
         let warning = try XCTUnwrap(session.sequencer.warnings.first)
         let fix = [StepID("remove_screw_1"), StepID("remove_screw_2"), StepID("remove_screw_3")]
-        let commands = try session.run(fixes: [warning.id: fix])
+        let commands = try session.run()
         XCTAssertEqual(commands.screenState, .corrective)
         let card = try XCTUnwrap(commands.widget("warning.\(warning.id)"))
         XCTAssertTrue(card.dismissible)
@@ -75,6 +76,10 @@ final class TriggerPolicyScreenTests: XCTestCase {
                     label: .outOfOrderAttempt, mistake: .transposition,
                     text: "Stop. First: Remove screw 1. Remove screw 2. Remove screw 3.", fix: fix)))
         XCTAssertTrue(commands.widgets.dropFirst().allSatisfy { $0.dimReasons == [.corrective] })
+        let planned = try session.run(fixes: [warning.id: [StepID("remove_screw_3")]])
+        guard case .corrective(let content)? = planned.widget(card.id)?.content else { return XCTFail("no card") }
+        XCTAssertEqual(content.fix, [StepID("remove_screw_3")], "the planner's path, when given, is the fix")
+        XCTAssertEqual(content.text, "Stop. First: Remove screw 3.")
         try session.tap(.dismissWarning(track: 4))
         let after = try session.run()
         XCTAssertEqual(after.screenState, .normal)

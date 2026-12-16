@@ -1,0 +1,69 @@
+{
+  "group" : 13,
+  "schema_version" : "0.1.0",
+  "screen_state" : "normal",
+  "seq" : 0,
+  "step" : "refit_cover",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "shape" : "outline"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "group13.W1",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "refit_cover",
+      "targets" : [
+        "cover"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "lift_arrow",
+        "end_cue" : true,
+        "motion" : [
+          {
+            "kind" : "press"
+          }
+        ]
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "refit_cover.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "refit_cover",
+      "targets" : [
+        "cover"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 0.9,
+      "content" : {
+        "kind" : "reminder",
+        "text" : "Put the bottom cover back and press along its edges."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "face" : "inside",
+      "id" : "hazard.battery_live.reminder",
+      "new" : true,
+      "origin" : "reassembly_exception",
+      "override" : false,
+      "step" : "refit_cover"
+    }
+  ]
+}

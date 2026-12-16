@@ -1,0 +1,51 @@
+{
+  "group" : 2,
+  "schema_version" : "0.1.0",
+  "screen_state" : "normal",
+  "seq" : 0,
+  "step" : "flip_device",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "screen",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "lift_arrow",
+        "end_cue" : true,
+        "motion" : [
+          {
+            "axis" : "x",
+            "kind" : "flip"
+          }
+        ]
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "flip_device.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "flip_device"
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "pending",
+        "pending" : [
+          "flip_device"
+        ],
+        "text" : "Still to do: Close the lid and turn the laptop over."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "pending.W4",
+      "new" : true,
+      "origin" : "sequencer",
+      "override" : false
+    }
+  ]
+}

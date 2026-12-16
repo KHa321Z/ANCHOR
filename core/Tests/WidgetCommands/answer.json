@@ -1,0 +1,170 @@
+{
+  "group" : 4,
+  "schema_version" : "0.1.0",
+  "screen_state" : "hazard",
+  "seq" : 0,
+  "step" : "remove_screw_1",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "screen",
+      "class" : "W5",
+      "confidence" : 0.9,
+      "content" : {
+        "part" : "battery_connector",
+        "text" : "The battery looks swollen."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "vlm.3.5",
+      "new" : true,
+      "origin" : "vlm",
+      "override" : false
+    },
+    {
+      "anchor" : "face",
+      "class" : "W6",
+      "confidence" : 0.9,
+      "content" : {
+        "fix" : [
+
+        ],
+        "label" : "off_graph",
+        "mistake" : "insertion",
+        "text" : "Put the card back."
+      },
+      "dimmed" : false,
+      "dismissible" : true,
+      "face" : "underside",
+      "id" : "vlm.3.4",
+      "new" : true,
+      "origin" : "vlm",
+      "override" : false
+    },
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 0.9,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver"
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "vlm.3.3",
+      "new" : true,
+      "origin" : "vlm",
+      "override" : false,
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 1,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver"
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "remove_screw_1.W3",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 0.9,
+      "content" : {
+        "shape" : "outline"
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "vlm.3.2",
+      "new" : true,
+      "origin" : "vlm",
+      "override" : false,
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "shape" : "ring"
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "group4.W1",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1",
+        "screw_2",
+        "screw_3"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 0.9,
+      "content" : {
+        "kind" : "answer",
+        "text" : "The SSD sits under the fan."
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "vlm.3.0",
+      "new" : true,
+      "origin" : "vlm",
+      "override" : false
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "step",
+        "text" : "Remove screw 1."
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "group4.W4",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1"
+    }
+  ]
+}

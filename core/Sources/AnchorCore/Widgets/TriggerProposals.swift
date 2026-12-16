@@ -104,7 +104,10 @@ extension TriggerPolicy {
             let p =
                 involved.sortedByID().reduce(1.0) { $0 * confidence(of: $1, sequencer) }
                 * (warning.contact?.confidence ?? 1)
-            let fix = events.fixes[warning.id] ?? sequencer.recovery?.path ?? warning.missing
+            let fix =
+                events.fixes[warning.id] ?? sequencer.recovery?.path
+                ?? (warning.label == .outOfOrderAttempt && warning.missing.isEmpty
+                    ? establishing(warning.unmet, sequencer) : warning.missing)
             let damage = warning.label == .outOfOrder ? step.map { [$0.target] } : nil
             let text = WidgetText.corrective(
                 warning.label, fix: fix.compactMap { steps[$0]?.text },
@@ -270,6 +273,15 @@ extension TriggerPolicy {
     }
 
     func name(of fact: FactID) -> String { facts[fact]?.name ?? fact.rawValue.replacingOccurrences(of: "_", with: " ") }
+
+    /// Table 5.13's "do U first" before the planner's path is given: the steps not done whose
+    /// effects make a broken precondition hold, in graph order.
+    func establishing(_ unmet: Condition, _ sequencer: Sequencer) -> [StepID] {
+        graph.steps.filter { step in
+            sequencer.done[step.id] == nil
+                && step.eff.contains { fact, value in unmet[fact]?.contains(value) ?? false }
+        }.map(\.id)
+    }
 
     func unique<T: Hashable>(_ items: [T]) -> [T] {
         var seen = Set<T>()
