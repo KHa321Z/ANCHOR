@@ -349,7 +349,7 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Answer:** Open. Defaults proposed in `CORE-03` (#120), not yet confirmed. The two options are the keys `core.unobserved_agreement` and `core.contact_onset`, added to C3 as optional keys in 0.1.1 (a compatible patch, ADR-BOOT-03) with the defaults above written into `config/anchor.default.json`. A file written against 0.1.0 lacks them, and the defaults hold. The other readings have no option.
 - **Final report:** 5.5.2 and 5.5.3 state each rule, or Algorithm 2 shows it.
 
-### Found in CORE-02 (#PR-CORE-02), 2026-12-16
+### Found in CORE-02 (#126), 2026-12-16
 
 #### INC-34: What the code-added reassembly and safety structure holds
 
