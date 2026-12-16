@@ -83,7 +83,7 @@ public struct RecoveryPlanner: Sendable {
     // MARK: - Deletion and the pending list (5.7.2)
 
     /// One thing a deletion's path must reach: a step to do, or a fix to restore.
-    private enum Entry {
+    enum Entry: Equatable {
         case step(Step)
         case fix(Condition)
     }
@@ -143,7 +143,7 @@ public struct RecoveryPlanner: Sendable {
     /// place in π; a fix at the place of the first step whose effect restores one of its facts,
     /// after that step; a fix no step restores last, in the order of the pending list (INC-38).
     /// The refit itself is not an entry: the path leads up to it.
-    private func deletionEntries(_ warning: Sequencer.Warning, _ sequencer: Sequencer) -> [Entry] {
+    func deletionEntries(_ warning: Sequencer.Warning, _ sequencer: Sequencer) -> [Entry] {
         var stepIDs = warning.missing
         var fixes: [Condition] = []
         for entry in sequencer.pending {

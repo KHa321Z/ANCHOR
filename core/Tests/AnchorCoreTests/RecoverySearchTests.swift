@@ -142,7 +142,16 @@ final class RecoverySearchTests: XCTestCase {
         _ = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
         let closing = try seq.warning(.outOfOrderAttempt)
         XCTAssertEqual(closing.mistake, .deletion)
-        let path = try XCTUnwrap(try makePlanner().fix(for: closing, in: seq)?.path)
+        // Each fix sits after the step that would restore it.
+        let planner = try makePlanner()
+        let graphStep = { (id: String) in try XCTUnwrap(seq.step(step(id))) }
+        XCTAssertEqual(
+            planner.deletionEntries(closing, seq),
+            [
+                .step(try graphStep("refit_ssd_screw")), .fix([fact("ssd_screw"): [.present]]),
+                .step(try graphStep("plug_battery")), .fix([fact("battery_connector"): [.plugged]]),
+            ])
+        let path = try XCTUnwrap(planner.fix(for: closing, in: seq)?.path)
         XCTAssertEqual(path, [step("refit_ssd_screw"), step("plug_battery")])
         assertKeepsHardRules(path, from: seq)
     }
