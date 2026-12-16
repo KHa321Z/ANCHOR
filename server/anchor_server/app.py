@@ -1,8 +1,9 @@
 """The FastAPI app of C5 (``contracts/server.openapi.yaml``).
 
-SRV-01 serves ``GET /health`` and ``GET /v1/config``. The other C5 routes come
-with their tasks: the graph and resource stores (SRV-03), builds (GR lane) and
-outlines (SRV-02). Report 6.3.1: no route holds session state. Report 6.6.2:
+SRV-01 serves ``GET /health`` and ``GET /v1/config``. SRV-03 serves the graph
+store (``getLatestGraph``, ``listGraphVersions``, ``getGraph``) and the resource
+store (``listResources``, ``addResource``) over ``store.py``. The other C5 routes
+come with their tasks: builds (GR lane) and outlines (SRV-02). Report 6.3.1: no route holds session state. Report 6.6.2:
 messages are JSON.
 
 Every request needs the server's API key in ``X-API-Key`` (PLAN.md 2.3, C5
@@ -20,16 +21,17 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, Request
+from fastapi import Body, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .config_service import ServedConfig, default_config_path
-from .contracts import Contracts, default_contracts_dir
+from .contracts import GRAPH_SCHEMA, Contracts, default_contracts_dir
+from .store import AlreadyStored, GraphStore, InvalidDocument, ResourceStore
 
 API_KEY_HEADER = "X-API-Key"
 CONFIG_HASH_HEADER = "X-Config-Hash"
@@ -41,6 +43,9 @@ ENV_API_KEY = "ANCHOR_SERVER_API_KEY"
 ENV_CONFIG = "ANCHOR_SERVER_CONFIG"
 ENV_CONTRACTS = "ANCHOR_SERVER_CONTRACTS"
 ENV_REVISION = "ANCHOR_SERVER_REVISION"
+# The folder of the resource and graph stores. It has no default: the store holds
+# the team's graphs, so where it lives is the deployment's choice (SRV-04).
+ENV_STORE = "ANCHOR_SERVER_STORE"
 
 
 class SettingsError(Exception):
@@ -55,6 +60,7 @@ class Settings:
     config_path: Path
     contracts_dir: Path
     revision: str
+    store_dir: Path | None = None
 
     def __post_init__(self) -> None:
         if not self.api_key:
@@ -69,11 +75,16 @@ class Settings:
             raise SettingsError(
                 f"{ENV_API_KEY} must be printable ASCII with no space at either end"
             )
+        if self.store_dir is None or not str(self.store_dir):
+            raise SettingsError(
+                f"no store folder: set {ENV_STORE} (graphs and resources, SRV-03)"
+            )
 
     def __repr__(self) -> str:
         return (
             f"Settings(api_key=<hidden>, config_path={self.config_path!s}, "
-            f"contracts_dir={self.contracts_dir!s}, revision={self.revision!r})"
+            f"contracts_dir={self.contracts_dir!s}, revision={self.revision!r}, "
+            f"store_dir={self.store_dir!s})"
         )
 
     @classmethod
@@ -84,6 +95,7 @@ class Settings:
             config_path=Path(env.get(ENV_CONFIG) or default_config_path()),
             contracts_dir=Path(env.get(ENV_CONTRACTS) or default_contracts_dir()),
             revision=env.get(ENV_REVISION) or __version__,
+            store_dir=Path(env[ENV_STORE]) if env.get(ENV_STORE) else None,
         )
 
 
@@ -117,6 +129,26 @@ def create_app(settings: Settings) -> FastAPI:
     openapi = contracts.load_openapi()
     versions = contracts.versions(openapi)
     config = ServedConfig.load(settings.config_path, contracts)
+    if settings.store_dir is None:  # Settings refuses None; this is for the type
+        raise SettingsError(f"no store folder: set {ENV_STORE}")
+    graphs = GraphStore(settings.store_dir, contracts)
+    resources = ResourceStore(settings.store_dir, contracts)
+    # C5's own schemas for the query parameters, so no limit is copied into code.
+    model_id_schema = contracts.openapi_validator(
+        openapi, "/components/parameters/ModelId/schema"
+    )
+    task_schema = contracts.openapi_validator(
+        openapi, "/components/parameters/Task/schema"
+    )
+    graph_id_schema = contracts.validator(GRAPH_SCHEMA, "/properties/graph_id")
+
+    def checked(model_id: str, task: str | None = None) -> None:
+        """A query that breaks C5 is a 422, as for any request that breaks C5."""
+        bad = not model_id_schema.is_valid(model_id)
+        if task is not None:
+            bad = bad or not task_schema.is_valid(task)
+        if bad:
+            raise RequestValidationError([{"msg": "query breaks C5"}])
 
     app = FastAPI(
         title=openapi["info"]["title"],
@@ -166,5 +198,62 @@ def create_app(settings: Settings) -> FastAPI:
             media_type="application/json",
             headers={CONFIG_HASH_HEADER: config.sha256},
         )
+
+    app.state.graphs = graphs
+    app.state.resources = resources
+
+    # Plain ``def`` routes: store I/O runs in the thread pool, off the event loop.
+    # /v1/graphs/versions is declared before /v1/graphs/{graph_id}, so it is never
+    # read as a graph id; the store refuses that id anyway (INC-37).
+
+    @app.get("/v1/graphs", operation_id="getLatestGraph", tags=["graphs"])
+    def get_latest_graph(
+        model_id: str = Query(), task: str = Query()
+    ) -> dict[str, Any]:
+        """C5 ``getLatestGraph``: the newest validated version (invariant 4)."""
+        checked(model_id, task)
+        graph = graphs.latest(model_id, task)
+        if graph is None:
+            raise StarletteHTTPException(
+                404, f"no validated graph for {model_id} and {task}"
+            )
+        return graph
+
+    @app.get("/v1/graphs/versions", operation_id="listGraphVersions", tags=["graphs"])
+    def list_graph_versions(
+        model_id: str = Query(), task: str = Query()
+    ) -> list[dict[str, Any]]:
+        """C5 ``listGraphVersions``: every saved version, newest first (6.7.3)."""
+        checked(model_id, task)
+        return graphs.versions(model_id, task)
+
+    @app.get("/v1/graphs/{graph_id}", operation_id="getGraph", tags=["graphs"])
+    def get_graph(graph_id: str) -> dict[str, Any]:
+        """C5 ``getGraph``: one exact version, as a session log names it (4.9.1)."""
+        graph = graphs.get(graph_id) if graph_id_schema.is_valid(graph_id) else None
+        if graph is None:
+            raise StarletteHTTPException(404, f"no graph {graph_id!r}")
+        return graph
+
+    @app.get("/v1/resources", operation_id="listResources", tags=["resources"])
+    def list_resources(model_id: str = Query()) -> list[dict[str, Any]]:
+        """C5 ``listResources``: resources written for this exact model (FR-21)."""
+        checked(model_id)
+        return resources.list(model_id)
+
+    @app.post(
+        "/v1/resources", operation_id="addResource", tags=["resources"], status_code=201
+    )
+    def add_resource(resource: Annotated[Any, Body()]) -> Response:
+        """C5 ``addResource``: stored once, never replaced (409 if the id is taken)."""
+        if not isinstance(resource, dict):
+            return problem(422, "the resource breaks C1: not an object")
+        try:
+            stored = resources.add(resource)
+        except InvalidDocument as exc:
+            return problem(422, str(exc))
+        except AlreadyStored as exc:
+            return problem(409, str(exc))
+        return JSONResponse(stored, status_code=201)
 
     return app

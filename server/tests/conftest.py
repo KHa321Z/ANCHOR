@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import secrets
 from pathlib import Path
 from typing import Any
@@ -23,12 +24,13 @@ def api_key() -> str:
 
 
 @pytest.fixture
-def settings(api_key: str) -> Settings:
+def settings(api_key: str, tmp_path: Path) -> Settings:
     return Settings(
         api_key=api_key,
         config_path=default_config_path(),
         contracts_dir=default_contracts_dir(),
         revision="test-revision",
+        store_dir=tmp_path / "store",
     )
 
 
@@ -72,3 +74,16 @@ def config_copy(tmp_path: Path) -> Path:
     path = tmp_path / "anchor.json"
     path.write_bytes(default_config_path().read_bytes())
     return path
+
+
+@pytest.fixture
+def c1_graph() -> dict[str, Any]:
+    """The valid C1 fixture graph, a fresh copy per test."""
+    path = (
+        default_contracts_dir()
+        / "fixtures"
+        / "graph"
+        / "valid"
+        / "fixture-storage.json"
+    )
+    return json.loads(path.read_text(encoding="utf-8"))

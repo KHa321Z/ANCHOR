@@ -18,7 +18,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .app import ENV_REVISION, Settings, SettingsError, create_app
+from .app import ENV_REVISION, ENV_STORE, Settings, SettingsError, create_app
 from .config_service import ConfigError
 from .contracts import ContractError
 
@@ -43,6 +43,9 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, help="port (uvicorn's default if unset)")
     parser.add_argument("--config", type=Path, help="C3 document to serve")
     parser.add_argument("--contracts", type=Path, help="the contracts/ folder")
+    parser.add_argument(
+        "--store", type=Path, help="folder of the graph and resource stores"
+    )
     return parser.parse_args(argv)
 
 
@@ -54,6 +57,8 @@ def main(
     args = parse_args(argv)
     env = dict(os.environ) if env is None else env
     try:
+        if args.store:
+            env = {**env, ENV_STORE: str(args.store)}
         settings = Settings.from_env(env)
         if args.config:
             settings = replace(settings, config_path=args.config)
