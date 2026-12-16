@@ -93,6 +93,17 @@ final class RecoveryMistakeTests: XCTestCase {
         let refit = try seq.receive(gateOutput(contacts: [touch(5, .hand, "part:cover")]))
         XCTAssertEqual(refit.labels, [nil])
         XCTAssertEqual(refit.outcomes.first?.step, step("refit_cover"))
+
+        // Not caught as it starts: the cover already back with the battery unplugged (OUT OF
+        // ORDER, typed as a deletion). The fix is the same, with no damage check (INC-38).
+        var closed = try makeSequencer()
+        try closed.playThroughSwap()
+        try closed.play(["refit_ssd_screw"])
+        let shut = try closed.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        XCTAssertEqual(shut.labels, [.outOfOrder])
+        let done = try closed.warning(.outOfOrder)
+        XCTAssertEqual(done.mistake, .deletion)
+        XCTAssertEqual(planner.fix(for: done, in: closed)?.path, [step("plug_battery")])
     }
 
     /// Insertion: removing a screw the task does not need (harmless), or unplugging the antenna
