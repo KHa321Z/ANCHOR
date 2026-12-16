@@ -10,7 +10,8 @@ struct ValidateCommand {
 
     static let usage = """
         usage: anchor-validate [--json] <graph.json>...
-               anchor-validate --add-structure --output <out.json> [--json] <graph.json>
+               anchor-validate --add-structure --output <out.json> [--json]
+                               [--reversal-preconditions copy|mirror] <graph.json>
 
         Checks C1 procedure graphs: contract C1, report Algorithm 1, and the safety structure
         of AGENTS.md invariant 3. Prints "<file>: valid", or one line per error:
@@ -21,6 +22,10 @@ struct ValidateCommand {
           --add-structure  add the reversal steps, reassembly phase, safety rules and pending
                            fixes to a graph as the model wrote it, then validate it; write it
                            to --output, marked validated, only if it passes
+          --reversal-preconditions copy|mirror
+                           what else a reversal step needs (INC-34): copy the forward
+                           step's preconditions (the default), or also mirror the later
+                           steps that depended on it
 
         Exit status: 0 every graph passes, 1 a graph fails, 2 a usage or file error.
 
@@ -52,6 +57,7 @@ struct ValidateCommand {
         var json = false
         var addStructure = false
         var output: String?
+        var reversalPreconditions: ReversalPreconditions?
         var files: [String] = []
         var remaining = arguments[...]
         while let argument = remaining.popFirst() {
@@ -62,6 +68,11 @@ struct ValidateCommand {
             case "--output":
                 guard let path = remaining.popFirst() else { return Self.misuse("--output needs a file") }
                 output = path
+            case "--reversal-preconditions":
+                guard let name = remaining.popFirst(), let reading = ReversalPreconditions(rawValue: name) else {
+                    return Self.misuse("--reversal-preconditions takes copy or mirror")
+                }
+                reversalPreconditions = reading
             case let flag where flag.hasPrefix("-"): return Self.misuse("unknown option \(flag)")
             default: files.append(argument)
             }
@@ -71,9 +82,10 @@ struct ValidateCommand {
             guard let output, files.count == 1, let file = files.first else {
                 return Self.misuse("--add-structure takes one graph and --output")
             }
-            return complete(file, output: output, json: json)
+            return complete(file, output: output, json: json, reversalPreconditions: reversalPreconditions ?? .copy)
         }
         if output != nil { return Self.misuse("--output goes with --add-structure") }
+        if reversalPreconditions != nil { return Self.misuse("--reversal-preconditions goes with --add-structure") }
         var result = Result(status: 0)
         for file in files {
             guard let data = try? read(file) else {
@@ -92,7 +104,9 @@ struct ValidateCommand {
     }
 
     /// Adds the structure to one graph and writes it if it then passes.
-    private func complete(_ file: String, output: String, json: Bool) -> Result {
+    private func complete(
+        _ file: String, output: String, json: Bool, reversalPreconditions: ReversalPreconditions
+    ) -> Result {
         guard let data = try? read(file) else {
             let problem = "\(file): cannot read"
             let line = json ? report(file, [], json: true, valid: false, fileError: problem) : ""
@@ -100,7 +114,8 @@ struct ValidateCommand {
         }
         let validated: ValidatedGraph
         do throws(GraphValidationFailure) {
-            validated = try ValidatedGraph(try GraphValidator.read(jsonData: data).addingStructure())
+            let graph = try GraphValidator.read(jsonData: data)
+            validated = try ValidatedGraph(graph.addingStructure(reversalPreconditions: reversalPreconditions))
         } catch {
             return Result(status: 1, output: report(file, error.errors, json: json))
         }

@@ -87,6 +87,28 @@ final class ValidateCommandTests: XCTestCase {
         XCTAssertEqual(graph.plan, Array(1...17))
     }
 
+    /// INC-34's reading of reversal preconditions is chosen by name; `copy` is the default.
+    func testReversalPreconditionsOption() throws {
+        func plugBattery(_ arguments: [String]) throws -> Condition? {
+            let result = command.run(arguments + ["--output", "built.json", "model.json"])
+            XCTAssertEqual(result.status, 0, result.output + result.errorOutput)
+            let graph = try ProcedureGraph(jsonData: try XCTUnwrap(files.contents["built.json"]))
+            return graph.steps.first { $0.id == StepID("plug_battery") }?.pre
+        }
+        let ssdScrew = FactID("ssd_screw")
+        XCTAssertNil(try plugBattery(["--add-structure"])?[ssdScrew])
+        XCTAssertNil(try plugBattery(["--add-structure", "--reversal-preconditions", "copy"])?[ssdScrew])
+        XCTAssertEqual(
+            try plugBattery(["--add-structure", "--reversal-preconditions", "mirror"])?[ssdScrew], [.present])
+        for arguments in [
+            ["--add-structure", "--reversal-preconditions", "both", "--output", "built.json", "model.json"],
+            ["--reversal-preconditions", "mirror", "valid.json"],
+            ["--add-structure", "--output", "built.json", "model.json", "--reversal-preconditions"],
+        ] {
+            XCTAssertEqual(command.run(arguments).status, 2, "\(arguments)")
+        }
+    }
+
     func testAddStructureWritesNothingWhenTheGraphStillFails() {
         files.contents["model.json"] = files.contents["broken.json"]
         let result = command.run(["--add-structure", "--output", "built.json", "model.json"])

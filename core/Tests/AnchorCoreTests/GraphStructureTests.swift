@@ -192,6 +192,45 @@ final class GraphStructureTests: XCTestCase {
         for id in rules.map(\.id.rawValue) { XCTAssertTrue(isIdentifier(id), id) }
     }
 
+    /// INC-34's two readings of a reversal step's preconditions. Under `copy`, the default, it
+    /// takes the forward step's other preconditions. Under `mirror`, it also waits for the
+    /// reversals of the later steps that needed its forward step's effect: the foot goes back
+    /// once screw 3 is in, and the battery is plugged in once the SSD screw is back.
+    func testReversalPreconditionsUnderEachReading() throws {
+        func pre(_ graph: ProcedureGraph, _ id: String) -> Condition? {
+            graph.steps.first { $0.id == StepID(id) }?.pre
+        }
+        let battery = FactID("battery_connector")
+        let copy = try Self.modelOutput().addingStructure()
+        XCTAssertEqual(try Self.modelOutput().addingStructure(reversalPreconditions: .copy), copy)
+        XCTAssertEqual(pre(copy, "plug_battery"), [battery: [.unplugged]])
+        XCTAssertEqual(pre(copy, "refit_foot"), [FactID("foot_rear_left"): [.peeled]])
+        XCTAssertEqual(pre(copy, "refit_screw_1"), [FactID("screw_1"): [.absent]])
+
+        let mirror = try Self.modelOutput().addingStructure(reversalPreconditions: .mirror)
+        XCTAssertEqual(pre(mirror, "plug_battery"), [battery: [.unplugged], FactID("ssd_screw"): [.present]])
+        XCTAssertEqual(
+            pre(mirror, "refit_foot"), [FactID("foot_rear_left"): [.peeled], FactID("screw_3"): [.present]])
+        XCTAssertEqual(pre(mirror, "refit_screw_1"), [FactID("screw_1"): [.absent], FactID("cover"): [.attached]])
+        XCTAssertEqual(pre(mirror, "refit_cover"), pre(copy, "refit_cover"))
+        XCTAssertEqual(pre(mirror, "power_on"), pre(copy, "power_on"))
+
+        XCTAssertEqual(mirror.plan, copy.plan)
+        XCTAssertEqual(mirror.steps.map(\.id), copy.steps.map(\.id))
+        XCTAssertEqual(mirror.addingStructure(reversalPreconditions: .mirror), mirror)
+        XCTAssertEqual(mirror.addingStructure(), copy)
+        XCTAssertEqual(GraphValidator.errors(in: copy), [])
+        XCTAssertEqual(GraphValidator.errors(in: mirror), [])
+
+        // A later step that works either way up did not depend on the flip, so turning
+        // the laptop back over need not wait for it.
+        var either = try Self.modelOutput()
+        let position = try XCTUnwrap(either.steps.firstIndex { $0.id == StepID("remove_ssd_screw") })
+        either.steps[position].pre[FactID("orientation")] = [.lidUp, .undersideUp]
+        XCTAssertEqual(
+            pre(either.addingStructure(reversalPreconditions: .mirror), "flip_back"), pre(copy, "flip_back"))
+    }
+
     /// A graph code has changed is no longer validated: only ``ValidatedGraph`` marks one.
     func testAddingStructureDropsTheValidatedMark() throws {
         let graph = try ValidatedGraph(storageGraph()).graph

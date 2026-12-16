@@ -10,10 +10,25 @@ import Foundation
 // result like any other graph (StructureCheck.swift). Readings the report leaves open are
 // in the register as INC-34.
 
+/// Which preconditions a reversal step that code builds carries, besides its type's starting
+/// value on its target and the safety rules: report 5.2.2 says the others come from the
+/// resources, and no resource describes a step code builds (INC-34, open). The plan order is
+/// the same under both readings; they differ where the order is broken, for the sequencer's
+/// hard and soft preconditions (CORE-04, report 5.2.3) and the recovery planner (CORE-05).
+public enum ReversalPreconditions: String, CaseIterable, Hashable, Sendable {
+    /// The forward step's other preconditions, copied. The default proposed in INC-34.
+    case copy
+    /// Those, and the dependencies mirrored: the reversals of the later steps that needed
+    /// the forward step's effect come first. The foot is refitted once screw 3 is back, and
+    /// the battery plugged in once the SSD screw is back.
+    case mirror
+}
+
 extension ProcedureGraph {
-    /// The graph with the structure code adds. Applying it twice changes nothing more. The
-    /// result is not marked validated: only ``ValidatedGraph`` marks a graph.
-    public func addingStructure() -> ProcedureGraph {
+    /// The graph with the structure code adds. Applying it twice, with the same reading of
+    /// reversal preconditions, changes nothing more. The result is not marked validated:
+    /// only ``ValidatedGraph`` marks a graph.
+    public func addingStructure(reversalPreconditions: ReversalPreconditions = .copy) -> ProcedureGraph {
         var graph = self
         graph.validated = false
         let batteries = Set(facts.filter { $0.hazardRole == .batteryConnector }.map(\.id))
@@ -35,7 +50,10 @@ extension ProcedureGraph {
                     id: FactID(id), kind: .pendingFixes, name: "pending fixes", initial: .noFixes,
                     known: .observed, inside: nil, hazardRole: nil, partClass: nil, fastener: nil, source: .system))
         }
-        graph.addReassembly()
+        // The forward steps get the battery precondition first, so a mirrored dependency on
+        // the unplugged battery is the same whether the model wrote the precondition or not.
+        graph.addBatteryPreconditions()
+        graph.addReassembly(reversalPreconditions)
         graph.addBatteryPreconditions()
         graph.addBatteryRules()
         let pending = graph.facts.filter { $0.kind == .pendingFixes }
@@ -50,7 +68,7 @@ extension ProcedureGraph {
     /// The reversal steps in reverse order (report 5.2.3), one group for each group of the
     /// plan, after the swap. Only what is still in effect when the swap ends is undone, so a
     /// part taken out and put back is not taken out again (INC-34).
-    private mutating func addReassembly() {
+    private mutating func addReassembly(_ preconditions: ReversalPreconditions) {
         let groups = Set(steps.map(\.group))
         var seen: Set<Int> = []
         plan = plan.filter { groups.contains($0) && seen.insert($0).inserted }
@@ -64,7 +82,11 @@ extension ProcedureGraph {
         var names = Set(steps.map(\.id))
         var nextGroup = (plan + steps.map(\.group)).max().map { $0 + 1 } ?? 1
         var reassembly: [Step] = []
-        for (_, members) in index.planGroups.reversed() {
+        // The forward step each reversal step undoes, and its group's place in the plan.
+        var undone: [(forward: Int, rank: Int)] = []
+        let planGroups = index.planGroups
+        for rank in planGroups.indices.reversed() {
+            let members = planGroups[rank].steps
             var undo: [Step] = []
             for position in members
             where steps[position].phase != .reassembly
@@ -77,6 +99,7 @@ extension ProcedureGraph {
                 names.insert(id)
                 steps[position].reversal = id
                 undo.append(reversalStep(of: step, id: id, group: nextGroup, index: index))
+                undone.append((position, rank))
             }
             guard !undo.isEmpty else { continue }
             for step in undo {
@@ -85,6 +108,19 @@ extension ProcedureGraph {
             reassembly += undo
             plan.append(nextGroup)
             nextGroup += 1
+        }
+        if preconditions == .mirror {
+            for (first, done) in undone.enumerated() {
+                let forward = steps[done.forward]
+                guard let restored = reassembly[first].eff[forward.target] else { continue }
+                for (second, later) in undone.enumerated() where later.rank > done.rank {
+                    let dependent = steps[later.forward]
+                    guard let needed = dependent.pre[forward.target], !needed.contains(restored),
+                        let value = reassembly[second].eff[dependent.target]
+                    else { continue }
+                    reassembly[first].pre[dependent.target] = [value]
+                }
+            }
         }
         steps += reassembly
         // A step undone inside the swap, such as a part taken out and put back, names the
