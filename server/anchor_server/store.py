@@ -18,9 +18,10 @@ differ only in case are therefore one identifier on every disk (Windows and macO
 disks ignore case), and an identifier such as ``con`` never becomes a Windows
 device name.
 
-**Order.** Versions list newest first by save order: each record carries a
-sequence number, one more than the highest in its folder, taken under a lock.
-The graph's own ``created_at`` is shown but does not order (INC-37). The lock is
+**Order.** By default versions list newest first by save order: each record
+carries a sequence number, one more than the highest in its folder, taken under
+a lock, and the graph's own ``created_at`` is shown but does not order. The named
+option ``version_order`` switches to ``created_at`` order (INC-37). The lock is
 per store object: one server process is the design (SRV-04 runs one). Two
 processes saving at once still never overwrite each other; they may take the
 same number, and the save time and the identifier then break the tie.
@@ -36,6 +37,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import tempfile
 import threading
 from collections.abc import Callable
@@ -56,6 +58,17 @@ TEMP_SUFFIX = ".part"
 RECORD_SUFFIX = ".json"
 
 Clock = Callable[[], datetime]
+
+# The mode an ordinary new file gets: rw for everyone, less the process umask
+# (open(2)). mkstemp makes its file 0600 and the hard link keeps that mode, so on
+# POSIX each record is given this mode before it is linked (review round 1, R1).
+# The umask is read once, at import, when no other thread can be creating files:
+# os.umask can only be read by setting it.
+_DEFAULT_FILE_MODE = stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IWGRP
+_DEFAULT_FILE_MODE |= stat.S_IROTH | stat.S_IWOTH
+_UMASK = os.umask(0)
+os.umask(_UMASK)
+RECORD_MODE = _DEFAULT_FILE_MODE & ~_UMASK
 
 
 class StoreError(Exception):
@@ -116,6 +129,8 @@ def _create_new(folder: Path, name: str, data: bytes) -> bool:
     """
     fd, temp = tempfile.mkstemp(dir=folder, prefix=TEMP_PREFIX, suffix=TEMP_SUFFIX)
     try:
+        if os.name != "nt":  # Windows has no POSIX modes; mkstemp's file is 0o666 there
+            os.fchmod(fd, RECORD_MODE)
         with os.fdopen(fd, "wb") as handle:
             _write_all(handle, data)
             os.fsync(handle.fileno())
@@ -196,11 +211,41 @@ def _errors(validator: Any, document: Any) -> list[str]:
     return [f"/{'/'.join(str(p) for p in e.path)}: {e.message}" for e in found]
 
 
+# Named options for the open points of INC-37 (AGENTS.md Section 14). Each value
+# has a test; the first of each pair is the default proposed in SRV-03.
+# version_order: what "newest" means in listGraphVersions and getLatestGraph.
+ORDER_SAVED = "saved"  # saved last (the store's sequence number)
+ORDER_CREATED = "created_at"  # the graph's own created_at; its save time if it has none
+VERSION_ORDERS = (ORDER_SAVED, ORDER_CREATED)
+# identical_resave: what saving a stored graph_id again with the same content does.
+RESAVE_REFUSED = "refused"  # AlreadyStored, as for different content
+RESAVE_NO_OP = "no_op"  # returns the stored version; different content is still refused
+IDENTICAL_RESAVES = (RESAVE_REFUSED, RESAVE_NO_OP)
+
+
+def _moment(text: str) -> datetime:
+    """A C1 ``timestamp`` as an aware datetime (it always has its UTC offset)."""
+    return datetime.fromisoformat(text)  # Python 3.11 reads "Z"
+
+
 class GraphStore:
     """Saved C1 graphs, every version kept (report 4.9.1, 6.4.3, 6.7.3)."""
 
-    def __init__(self, root: Path, contracts: Contracts, now: Clock = utc_now) -> None:
+    def __init__(
+        self,
+        root: Path,
+        contracts: Contracts,
+        now: Clock = utc_now,
+        version_order: str = ORDER_SAVED,
+        identical_resave: str = RESAVE_REFUSED,
+    ) -> None:
+        if version_order not in VERSION_ORDERS:
+            raise ValueError(f"version_order must be one of {VERSION_ORDERS}")
+        if identical_resave not in IDENTICAL_RESAVES:
+            raise ValueError(f"identical_resave must be one of {IDENTICAL_RESAVES}")
         self.root = root
+        self.version_order = version_order
+        self.identical_resave = identical_resave
         self._records = _Records(root / GRAPHS, "graph", now)
         self._validator = contracts.validator(GRAPH_SCHEMA)
 
@@ -216,7 +261,14 @@ class GraphStore:
                 "the graph id",
                 [f"{graph_id!r} is a C5 path under /v1/graphs/ (INC-37)"],
             )
-        return self._version(self._records.add(graph_id, graph))
+        try:
+            return self._version(self._records.add(graph_id, graph))
+        except AlreadyStored:
+            if self.identical_resave == RESAVE_NO_OP:
+                stored = self._records.get(graph_id)
+                if stored is not None and stored["graph"] == graph:
+                    return self._version(stored)
+            raise
 
     def get(self, graph_id: str) -> dict[str, Any] | None:
         record = self._records.get(graph_id)
@@ -224,12 +276,15 @@ class GraphStore:
 
     def versions(self, model_id: str, task: str) -> list[dict[str, Any]]:
         """C5 ``GraphVersion`` of every saved version, newest first."""
-        found = [
-            self._version(r)
+        records = [
+            r
             for r in self._records.all()
             if r["graph"]["model_id"] == model_id and r["graph"]["task"] == task
         ]
-        return found[::-1]
+        if self.version_order == ORDER_CREATED:
+            # Stable sort: equal times keep save order.
+            records.sort(key=lambda r: _moment(self._version(r)["created_at"]))
+        return [self._version(r) for r in reversed(records)]
 
     def latest(self, model_id: str, task: str) -> dict[str, Any] | None:
         """The newest validated graph, or None (C5 ``getLatestGraph``)."""

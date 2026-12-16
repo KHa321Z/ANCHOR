@@ -31,7 +31,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from . import __version__
 from .config_service import ServedConfig, default_config_path
 from .contracts import GRAPH_SCHEMA, Contracts, default_contracts_dir
-from .store import AlreadyStored, GraphStore, InvalidDocument, ResourceStore
+from .store import (
+    IDENTICAL_RESAVES,
+    ORDER_SAVED,
+    RESAVE_REFUSED,
+    VERSION_ORDERS,
+    AlreadyStored,
+    GraphStore,
+    InvalidDocument,
+    ResourceStore,
+)
 
 API_KEY_HEADER = "X-API-Key"
 CONFIG_HASH_HEADER = "X-Config-Hash"
@@ -46,6 +55,9 @@ ENV_REVISION = "ANCHOR_SERVER_REVISION"
 # The folder of the resource and graph stores. It has no default: the store holds
 # the team's graphs, so where it lives is the deployment's choice (SRV-04).
 ENV_STORE = "ANCHOR_SERVER_STORE"
+# The named options of INC-37 (store.py); unset means the proposed defaults.
+ENV_VERSION_ORDER = "ANCHOR_SERVER_VERSION_ORDER"
+ENV_IDENTICAL_RESAVE = "ANCHOR_SERVER_IDENTICAL_RESAVE"
 
 
 class SettingsError(Exception):
@@ -61,6 +73,8 @@ class Settings:
     contracts_dir: Path
     revision: str
     store_dir: Path | None = None
+    version_order: str = ORDER_SAVED
+    identical_resave: str = RESAVE_REFUSED
 
     def __post_init__(self) -> None:
         if not self.api_key:
@@ -79,6 +93,12 @@ class Settings:
             raise SettingsError(
                 f"no store folder: set {ENV_STORE} (graphs and resources, SRV-03)"
             )
+        if self.version_order not in VERSION_ORDERS:
+            raise SettingsError(f"{ENV_VERSION_ORDER} must be one of {VERSION_ORDERS}")
+        if self.identical_resave not in IDENTICAL_RESAVES:
+            raise SettingsError(
+                f"{ENV_IDENTICAL_RESAVE} must be one of {IDENTICAL_RESAVES}"
+            )
 
     def __repr__(self) -> str:
         return (
@@ -96,6 +116,8 @@ class Settings:
             contracts_dir=Path(env.get(ENV_CONTRACTS) or default_contracts_dir()),
             revision=env.get(ENV_REVISION) or __version__,
             store_dir=Path(env[ENV_STORE]) if env.get(ENV_STORE) else None,
+            version_order=env.get(ENV_VERSION_ORDER) or ORDER_SAVED,
+            identical_resave=env.get(ENV_IDENTICAL_RESAVE) or RESAVE_REFUSED,
         )
 
 
@@ -131,7 +153,12 @@ def create_app(settings: Settings) -> FastAPI:
     config = ServedConfig.load(settings.config_path, contracts)
     if settings.store_dir is None:  # Settings refuses None; this is for the type
         raise SettingsError(f"no store folder: set {ENV_STORE}")
-    graphs = GraphStore(settings.store_dir, contracts)
+    graphs = GraphStore(
+        settings.store_dir,
+        contracts,
+        version_order=settings.version_order,
+        identical_resave=settings.identical_resave,
+    )
     resources = ResourceStore(settings.store_dir, contracts)
     # C5's own schemas for the query parameters, so no limit is copied into code.
     model_id_schema = contracts.openapi_validator(

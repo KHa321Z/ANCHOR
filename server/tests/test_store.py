@@ -18,6 +18,8 @@ from typing import Any
 import pytest
 from anchor_server import store as store_mod
 from anchor_server.store import (
+    ORDER_CREATED,
+    RESAVE_NO_OP,
     RESERVED_GRAPH_IDS,
     AlreadyStored,
     GraphStore,
@@ -468,3 +470,88 @@ def test_a_racing_writer_past_the_early_check_still_cannot_overwrite(
         graphs.save(graph(c1_graph, c1_graph["graph_id"], confidence="lower"))
     monkeypatch.undo()
     assert stored_files(tmp_path / "store") == before
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes only")
+def test_records_get_the_mode_of_an_ordinary_new_file(
+    graphs, resources, c1_graph, tmp_path
+):
+    """Not mkstemp's 0600: a backup or data/ sync under another account can read
+    them (review round 1, R1)."""
+    import stat
+
+    umask = os.umask(0)
+    os.umask(umask)
+    graphs.save(c1_graph)
+    resources.add(resource("manual_1"))
+    records = [p for p in (tmp_path / "store").rglob("*") if p.is_file()]
+    assert len(records) == 2
+    for record in records:
+        assert stat.S_IMODE(record.stat().st_mode) == 0o666 & ~umask
+
+
+# --- INC-37 named options: each reading has a test ---------------------------------
+
+
+def test_version_order_created_at_orders_by_the_graphs_own_time(
+    tmp_path, contracts, c1_graph
+):
+    graphs = GraphStore(
+        tmp_path / "store", contracts, now=Clock(), version_order=ORDER_CREATED
+    )
+    graphs.save(graph(c1_graph, "built-late", created_at="2026-12-10T10:00:00Z"))
+    graphs.save(graph(c1_graph, "built-early", created_at="2026-12-01T10:00:00Z"))
+    # +05:00 makes this 2026-12-05T05:00Z: between the two, though it reads later.
+    graphs.save(graph(c1_graph, "built-mid", created_at="2026-12-05T10:00:00+05:00"))
+    listed = graphs.versions("FIXTURE-1000", "replace_storage")
+    assert [v["graph_id"] for v in listed] == ["built-late", "built-mid", "built-early"]
+    assert graphs.latest("FIXTURE-1000", "replace_storage")["graph_id"] == "built-late"
+
+
+def test_version_order_created_at_uses_save_time_and_save_order_when_missing(
+    tmp_path, contracts, c1_graph
+):
+    graphs = GraphStore(
+        tmp_path / "store", contracts, now=Clock(), version_order=ORDER_CREATED
+    )
+    no_time = graph(c1_graph, "no-time")
+    no_time.pop("created_at", None)
+    graphs.save(graph(c1_graph, "same-a", created_at="2026-12-20T00:00:00Z"))
+    graphs.save(graph(c1_graph, "same-b", created_at="2026-12-20T00:00:00Z"))
+    graphs.save(no_time)  # saved 2026-12-16T09:00:03, before both created_at
+    listed = graphs.versions("FIXTURE-1000", "replace_storage")
+    assert [v["graph_id"] for v in listed] == ["same-b", "same-a", "no-time"]
+
+
+def test_identical_resave_no_op_returns_the_stored_version(
+    tmp_path, contracts, c1_graph
+):
+    graphs = GraphStore(
+        tmp_path / "store", contracts, now=Clock(), identical_resave=RESAVE_NO_OP
+    )
+    first = graphs.save(c1_graph)
+    before = stored_files(tmp_path / "store")
+    assert graphs.save(copy.deepcopy(c1_graph)) == first
+    assert stored_files(tmp_path / "store") == before
+    assert len(graphs.versions("FIXTURE-1000", "replace_storage")) == 1
+
+
+def test_identical_resave_no_op_still_refuses_different_content(
+    tmp_path, contracts, c1_graph
+):
+    graphs = GraphStore(tmp_path / "store", contracts, identical_resave=RESAVE_NO_OP)
+    graphs.save(graph(c1_graph, "Graph-A"))
+    before = stored_files(tmp_path / "store")
+    with pytest.raises(AlreadyStored):
+        graphs.save(graph(c1_graph, "Graph-A", confidence="lower"))
+    with pytest.raises(AlreadyStored):  # same content, other case: another id
+        graphs.save(graph(c1_graph, "graph-a"))
+    assert stored_files(tmp_path / "store") == before
+
+
+@pytest.mark.parametrize(
+    "option", [{"version_order": "newest"}, {"identical_resave": "maybe"}]
+)
+def test_an_unknown_option_value_is_refused(tmp_path, contracts, option):
+    with pytest.raises(ValueError):
+        GraphStore(tmp_path / "store", contracts, **option)

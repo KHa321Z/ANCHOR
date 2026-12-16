@@ -10,8 +10,10 @@ from anchor_server.app import (
     ENV_API_KEY,
     ENV_CONFIG,
     ENV_CONTRACTS,
+    ENV_IDENTICAL_RESAVE,
     ENV_REVISION,
     ENV_STORE,
+    ENV_VERSION_ORDER,
     Settings,
     SettingsError,
     create_app,
@@ -219,3 +221,30 @@ def test_app_is_built_fresh_per_settings(settings, api_key):
     other = replace(settings, api_key=api_key + "-other")
     client = TestClient(create_app(other))
     assert client.get("/health", headers={"X-API-Key": api_key}).status_code == 401
+
+
+def test_store_options_default_to_the_proposed_readings(api_key, tmp_path):
+    settings = Settings.from_env({ENV_API_KEY: api_key, ENV_STORE: str(tmp_path)})
+    graphs = create_app(settings).state.graphs
+    assert (graphs.version_order, graphs.identical_resave) == ("saved", "refused")
+
+
+def test_store_options_come_from_the_environment(api_key, tmp_path):
+    settings = Settings.from_env(
+        {
+            ENV_API_KEY: api_key,
+            ENV_STORE: str(tmp_path),
+            ENV_VERSION_ORDER: "created_at",
+            ENV_IDENTICAL_RESAVE: "no_op",
+        }
+    )
+    graphs = create_app(settings).state.graphs
+    assert (graphs.version_order, graphs.identical_resave) == ("created_at", "no_op")
+
+
+@pytest.mark.parametrize("env_name", [ENV_VERSION_ORDER, ENV_IDENTICAL_RESAVE])
+def test_settings_refuse_an_unknown_store_option(api_key, tmp_path, env_name):
+    with pytest.raises(SettingsError, match=env_name):
+        Settings.from_env(
+            {ENV_API_KEY: api_key, ENV_STORE: str(tmp_path), env_name: "other"}
+        )
