@@ -14,35 +14,42 @@ final class SequencerDismissalTests: XCTestCase {
     }
 
     /// End to end through the gate, at 8 frames a second with the default configuration: the pry
-    /// tool touches the seam for 2 s, lifts for 1 s, and touches again.
+    /// tool touches the seam for 2 s, lifts for 1 s, and touches again. The warning is dismissed
+    /// while the first contact lasts (frame 6), or after it has ended (frame 21, review R2): either
+    /// way the second contact raises it again.
     func testADismissedWarningReturnsOnlyAfterItsContactEnds() throws {
-        var seq = try screwThreeIn()
-        var gate = Gate(
-            settings: try JSONDecoder().decode(
-                Gate.Settings.self, from: Data(contentsOf: Repo.url("config/anchor.default.json"))))
-        let touching: Set<Int> = Set(0...15).union(24...31)
-        var raised: [Int] = []
-        var disputed: [Int] = []
-        var ended: [Int] = []
-        for i in 0...31 {
-            let contacts = touching.contains(i) ? [try tool(track: 1, "plastic_pry_tool")] : []
-            let out = try gate.step(frame(i, [], contacts: contacts), state: seq.gateState, waiting: seq.gateWaiting)
-            if !out.endedContacts.isEmpty { ended.append(i) }
-            let report = try seq.receive(out)
-            if !report.raised.isEmpty { raised.append(i) }
-            if i == 6 {
-                let dismissal = try seq.tap(.dismissWarning(track: 1))
-                XCTAssertEqual(dismissal.disputed.map(\.label), [.outOfOrderAttempt])
-                XCTAssertEqual(seq.warnings, [])
-                XCTAssertEqual(seq.dismissals.map(\.warning.label), [.outOfOrderAttempt])
-                disputed.append(i)
+        for dismissedAt in [6, 21] {
+            var seq = try screwThreeIn()
+            var gate = Gate(
+                settings: try JSONDecoder().decode(
+                    Gate.Settings.self, from: Data(contentsOf: Repo.url("config/anchor.default.json"))))
+            let touching: Set<Int> = Set(0...15).union(24...31)
+            var raised: [Int] = []
+            var disputed: [Int] = []
+            var ended: [Int] = []
+            for i in 0...31 {
+                let contacts = touching.contains(i) ? [try tool(track: 1, "plastic_pry_tool")] : []
+                let out = try gate.step(
+                    frame(i, [], contacts: contacts), state: seq.gateState, waiting: seq.gateWaiting)
+                if !out.endedContacts.isEmpty { ended.append(i) }
+                let report = try seq.receive(out)
+                if !report.raised.isEmpty { raised.append(i) }
+                if i == dismissedAt {
+                    let dismissal = try seq.tap(.dismissWarning(track: 1))
+                    XCTAssertEqual(dismissal.disputed.map(\.label), [.outOfOrderAttempt], "\(dismissedAt)")
+                    XCTAssertEqual(seq.warnings, [], "\(dismissedAt)")
+                    // A contact that has already ended cannot hold a dismissal (5.6.5).
+                    let held: [Sequencer.Label] = touching.contains(i) ? [.outOfOrderAttempt] : []
+                    XCTAssertEqual(seq.dismissals.map(\.warning.label), held, "\(dismissedAt)")
+                    disputed.append(i)
+                }
             }
+            XCTAssertEqual(raised, [4, 28], "\(dismissedAt)")
+            XCTAssertEqual(disputed, [dismissedAt], "\(dismissedAt)")
+            XCTAssertEqual(ended, [19], "\(dismissedAt)")
+            XCTAssertEqual(seq.dismissals, [], "\(dismissedAt)")
+            XCTAssertEqual(seq.warnings.map(\.label), [.outOfOrderAttempt], "\(dismissedAt)")
         }
-        XCTAssertEqual(raised, [4, 28])
-        XCTAssertEqual(disputed, [6])
-        XCTAssertEqual(ended, [19])
-        XCTAssertEqual(seq.dismissals, [])
-        XCTAssertEqual(seq.warnings.map(\.label), [.outOfOrderAttempt])
     }
 
     /// While its contact lasts, the same warning from the same track is not raised again, though

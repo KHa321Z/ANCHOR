@@ -66,6 +66,8 @@ public struct Sequencer: Sendable {
     public private(set) var warnings: [Warning] = []
     /// Dismissed warnings, until their contacts end (5.6.5).
     public private(set) var dismissals: [Dismissal] = []
+    /// The contacts the gate has sent and not yet reported ended.
+    private(set) var liveContacts: Set<ContactKey> = []
     /// The open questions and the changes waiting on them.
     private(set) var inquiries: [Inquiry] = []
     /// Numbers questions and warnings.
@@ -125,8 +127,10 @@ public struct Sequencer: Sendable {
         }
 
         for end in output.endedContacts {
+            liveContacts.remove(ContactKey(track: end.track, region: end.region))
             dismissals.removeAll { $0.warning.contact?.track == end.track && $0.warning.contact?.region == end.region }
         }
+        for contact in output.contacts { liveContacts.insert(ContactKey(track: contact.track, region: contact.region)) }
         var started = Set<StepID>()
         for contact in output.contacts {
             let decision = checkAttempt(contact)
@@ -187,7 +191,11 @@ public struct Sequencer: Sendable {
             let disputed = warnings.filter { $0.contact?.track == track }
             guard !disputed.isEmpty else { return Report() }
             warnings.removeAll { $0.contact?.track == track }
-            dismissals += disputed.map(Dismissal.init)
+            // The dismissal lasts until the causing contact ends; if it has ended already, there is
+            // nothing to wait for, and the next contact may raise the warning again (review R2).
+            dismissals += disputed.filter { warning in
+                warning.contact.map { liveContacts.contains(ContactKey(track: $0.track, region: $0.region)) } ?? false
+            }.map(Dismissal.init)
             report.disputed = disputed
         }
         return finish(report, doneBefore: doneBefore)

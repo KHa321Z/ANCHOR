@@ -218,6 +218,12 @@ extension Sequencer {
         var answers: [FactID: Settled] = [:]
     }
 
+    /// A sent contact, as the gate keys it when it ends: its track and its region.
+    struct ContactKey: Hashable, Sendable {
+        let track: Int
+        let region: String
+    }
+
     /// A confirmed or rejected answer to one fact of a question, by the VLM or by a tap.
     struct Settled: Equatable, Sendable {
         let value: FactValue
