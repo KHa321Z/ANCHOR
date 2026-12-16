@@ -68,7 +68,7 @@ ACTIVE_PY_LANES = $(foreach l,$(PY_LANES),$(if $(wildcard $(firstword $(TESTS_$(
 
 .PHONY: help setup setup-tools setup-swift test-core test-ml test-server \
 	lint lint-python lint-swift mat assets replay export ios-gen \
-	ci-core ci-ios ci-lanes check-pr \
+	ci-core ci-ios ci-lanes check-pr check-log-schema \
 	$(addprefix setup-,$(PY_LANES)) $(addprefix ci-,$(PY_LANES) $(NO_CODE_LANES))
 
 help:
@@ -85,6 +85,7 @@ help:
 	@echo "make ci-<lane>                      everything CI runs for one lane:"
 	@echo "                                    $(PY_LANES) core ios $(NO_CODE_LANES)"
 	@echo "make check-pr [BASE=origin/main]    scripts/check_pr.py on this branch"
+	@echo "make check-log-schema               core session logs against C6 (needs setup-boot)"
 
 # --- Setup ------------------------------------------------------------------------
 
@@ -169,6 +170,16 @@ ci-ios:
 
 $(addprefix ci-,$(NO_CODE_LANES)): ci-%:
 	@echo "ci-$*: this lane has no code (PLAN.md Section 3); nothing to check"
+
+# Contract C6 (CORE-08): the session logs that AnchorCore writes, line by line,
+# against contracts/log.schema.json. The entry point is the CORE lane's script; it
+# needs Python and jsonschema, so ci.yml runs it in the ci-boot job, not in ci-core
+# (a Swift container). It runs on every pull request, since a change to the writer
+# or to the contract can break it.
+check-log-schema:
+	$(RUFF) check core/Tests/SessionLog
+	$(RUFF) format --check core/Tests/SessionLog
+	$(PYTHON) core/Tests/SessionLog/check_schema.py
 
 # The Python lanes that CI runs (.github/workflows/ci.yml): those with tests.
 ci-lanes:
