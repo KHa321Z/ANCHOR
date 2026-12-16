@@ -39,7 +39,7 @@ public struct RecoveryPlanner: Sendable {
             // At the refit, a step still undone or a fix still pending: do it before closing.
             return deletionFix(warning, sequencer)
         case (.outOfOrderAttempt, _):
-            return transpositionFix(warning.unmet, sequencer)
+            return fix(restoring: warning.unmet, in: sequencer)
         case (.outOfOrder, _):
             guard let step = warning.step.flatMap(sequencer.step) else { return nil }
             return .checkDamage(actedOn(step))
@@ -48,8 +48,9 @@ public struct RecoveryPlanner: Sendable {
         }
     }
 
-    /// A transposition caught as it starts: Algorithm 5 from S to a state where U holds.
-    private func transpositionFix(_ unmet: Condition, _ sequencer: Sequencer) -> Fix {
+    /// A path back to a state where `unmet` holds (U), for a transposition caught as it starts:
+    /// Algorithm 5 from S. When there is none within L steps, the question for the VLM.
+    public func fix(restoring unmet: Condition, in sequencer: Sequencer) -> Fix {
         let simulation = Simulation(sequencer)
         guard
             let path = simulation.path(
@@ -232,6 +233,6 @@ public struct RecoveryPlanner: Sendable {
         }
         let blocked = !sequencer.unmet(next).isEmpty || !sequencer.refitMissing(next).isEmpty
         guard elsewhere || blocked else { return nil }
-        return transpositionFix(current.restores, sequencer)
+        return fix(restoring: current.restores, in: sequencer)
     }
 }
