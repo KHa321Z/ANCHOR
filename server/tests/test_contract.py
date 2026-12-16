@@ -21,16 +21,19 @@ from openapi_spec_validator.readers import read_from_filename
 
 # C5 operations that later tasks implement. When one lands, it moves to SERVED.
 PENDING = {
-    "getLatestGraph": "SRV-03",
-    "listGraphVersions": "SRV-03",
-    "getGraph": "SRV-03",
-    "listResources": "SRV-03",
-    "addResource": "SRV-03",
     "startGraphBuild": "GR lane",
     "getGraphBuild": "GR lane",
     "segment": "SRV-02",
 }
-SERVED = {"getHealth", "getConfig"}
+SERVED = {
+    "getHealth",
+    "getConfig",
+    "getLatestGraph",
+    "listGraphVersions",
+    "getGraph",
+    "listResources",
+    "addResource",
+}
 METHODS = {"get", "post", "put", "patch", "delete"}
 
 
