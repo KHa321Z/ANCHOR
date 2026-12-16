@@ -153,7 +153,8 @@ final class RecoveryMistakeTests: XCTestCase {
         // The mocked VLM: a substitution; put the card back (a step the graph lacks), then
         // remove the SSD.
         let answer = RecoveryPlanner.ProposedFix(
-            mistake: .substitution, steps: [.new(.insertComponent, target: fact("wifi_card")), .graph(step("remove_ssd"))])
+            mistake: .substitution,
+            steps: [.new(.insertComponent, target: fact("wifi_card")), .graph(step("remove_ssd"))])
         let fix = planner.fix(answering: asked, with: answer, in: seq)
         XCTAssertEqual(
             fix,

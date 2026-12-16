@@ -1,0 +1,140 @@
+import XCTest
+
+@testable import AnchorCore
+
+/// Report 5.8.4: the VLM's fixes are checked by simulating their steps from the current state. A
+/// fix that would break a hard rule is rejected and the VLM is asked once more; a fix that cannot
+/// be written as checkable steps is not shown, and the user is asked to pause. The VLM is mocked:
+/// each answer is written in the test.
+final class RecoveryFixCheckTests: XCTestCase {
+    /// The SSD screw out and the wireless card removed instead of the SSD: the planner's
+    /// `off_graph` question, with the sequencer at that point.
+    private func substitution() throws -> (Sequencer, RecoveryPlanner.Question) {
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        try seq.unplugBattery()
+        try seq.play(["remove_ssd_screw"])
+        let report = try seq.receive(gateOutput(changes: [update("wifi_card", "out", sources: ["depth"])]))
+        let outcome = try XCTUnwrap(report.outcomes.first)
+        return (seq, try XCTUnwrap(try makePlanner().fix(for: outcome, in: seq)?.question))
+    }
+
+    private let cardBack = RecoveryPlanner.FixStep.new(.insertComponent, target: FactID("wifi_card"))
+
+    /// A fix that would break a hard rule (the card put back with the battery plugged in) is
+    /// rejected and the question asked once more; a second rejected fix makes the user pause.
+    func testAFixThatBreaksAHardRuleIsAskedOnceMoreThenPauses() throws {
+        let planner = try makePlanner()
+        let (seq, asked) = try substitution()
+        let unsafe = RecoveryPlanner.ProposedFix(
+            mistake: .substitution, steps: [.graph(step("plug_battery")), cardBack])
+        let retry = planner.fix(answering: asked, with: unsafe, in: seq)
+        XCTAssertEqual(retry, .ask(asked.again()))
+        let again = try XCTUnwrap(retry.question)
+        XCTAssertEqual(again.attempt, 2)
+        XCTAssertEqual(planner.fix(answering: again, with: unsafe, in: seq), .pause(again))
+
+        // The same answer without the battery step passes on the second attempt.
+        let safe = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: [cardBack])
+        guard case .typed(let typed) = planner.fix(answering: again, with: safe, in: seq) else {
+            return XCTFail("the safe fix was rejected")
+        }
+        XCTAssertEqual(typed.restores, [fact("wifi_card"): [.seated]])
+    }
+
+    /// The fix must put back what changed: removing the SSD alone leaves the card out.
+    func testAFixMustChangeBackWhatNoStepExplained() throws {
+        let (seq, asked) = try substitution()
+        let answer = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: [.graph(step("remove_ssd"))])
+        XCTAssertEqual(try makePlanner().fix(answering: asked, with: answer, in: seq), .ask(asked.again()))
+    }
+
+    /// Answers are restricted to the allowed lists (invariant 11): `off_graph` allows insertion and
+    /// substitution, and needs one of them.
+    func testOnlyTheKindsTheQuestionAllowsPass() throws {
+        let (seq, asked) = try substitution()
+        for kind in [nil, Sequencer.MistakeKind.transposition, .deletion, .wrongExecution] {
+            let answer = RecoveryPlanner.ProposedFix(mistake: kind, steps: [cardBack])
+            XCTAssertEqual(
+                try makePlanner().fix(answering: asked, with: answer, in: seq), .ask(asked.again()),
+                "\(String(describing: kind))")
+        }
+    }
+
+    /// A fix that cannot be written as checkable steps is not shown: a step the graph does not
+    /// have, a type that cannot act on its target's kind, or no step at all.
+    func testStepsThatCannotBeCheckedAreRejected() throws {
+        let (seq, asked) = try substitution()
+        let unreadable: [[RecoveryPlanner.FixStep]] = [
+            [.graph(step("no_such_step"))],
+            [.new(.removeFastener, target: fact("wifi_card"))],
+            [.new(.insertComponent, target: fact("no_such_part"))],
+            [],
+        ]
+        for steps in unreadable {
+            let answer = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: steps)
+            XCTAssertEqual(
+                try makePlanner().fix(answering: asked, with: answer, in: seq), .ask(asked.again()), "\(steps)")
+        }
+    }
+
+    /// A new step inside the device needs the battery unplugged, as the code-added structure gives
+    /// every inside step (invariant 3): with the battery plugged in, putting the card back alone
+    /// fails, and unplugging the battery first passes. The checked fix names the graph's step by
+    /// its identifier and the new one by type and target; it cannot be followed as a path, since
+    /// a new step has no identifier.
+    func testANewStepInsideTheDeviceNeedsTheBatteryUnplugged() throws {
+        let planner = try makePlanner()
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        let report = try seq.receive(gateOutput(changes: [update("wifi_card", "out", sources: ["depth"])]))
+        let asked = try XCTUnwrap(planner.fix(for: try XCTUnwrap(report.outcomes.first), in: seq)?.question)
+        XCTAssertEqual(asked.expected, [.init(step: step("unplug_battery"), targetUntouched: true)])
+
+        let alone = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: [cardBack])
+        XCTAssertEqual(planner.fix(answering: asked, with: alone, in: seq), .ask(asked.again()))
+        let steps: [RecoveryPlanner.FixStep] = [.graph(step("unplug_battery")), cardBack]
+        let unplugged = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: steps)
+        XCTAssertEqual(
+            planner.fix(answering: asked, with: unplugged, in: seq),
+            .typed(
+                RecoveryPlanner.TypedFix(
+                    mistake: .substitution, steps: steps, restores: [fact("wifi_card"): [.seated]], recovery: nil)))
+    }
+
+    /// The answer to `no_recovery_path`: a fix of graph steps that makes U hold is a path the
+    /// sequencer can follow. A new step that is a graph step's type on that step's target is that
+    /// step. A fix that leaves U unmet is rejected.
+    func testANoPathAnswerOfGraphStepsIsAPath() throws {
+        let planner = try makePlanner()
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        let goal: Condition = [fact("ssd_screw"): [.absent]]
+        let asked = planner.noPathQuestion(goal, seq)
+        let answer = RecoveryPlanner.ProposedFix(steps: [
+            .new(.unplugConnector, target: fact("battery_connector")), .graph(step("remove_ssd_screw")),
+        ])
+        XCTAssertEqual(
+            planner.fix(answering: asked, with: answer, in: seq),
+            .path(Sequencer.Recovery(path: [step("unplug_battery"), step("remove_ssd_screw")], restores: goal)))
+
+        let short = RecoveryPlanner.ProposedFix(steps: [.graph(step("unplug_battery"))])
+        XCTAssertEqual(planner.fix(answering: asked, with: short, in: seq), .ask(asked.again()))
+    }
+
+    /// The VLM is told whether the target of the step the user should be doing is untouched: the
+    /// SSD out and then read raised, a value no step gives, leaves inserting it unable to start.
+    func testTheQuestionSaysWhetherTheExpectedTargetIsUntouched() throws {
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        try seq.unplugBattery()
+        try seq.play(["remove_ssd_screw", "remove_ssd"])
+        let report = try seq.receive(gateOutput(changes: [update("ssd", "raised", sources: ["depth"])]))
+        XCTAssertEqual(report.labels, [.offGraph])
+        let asked = try XCTUnwrap(try makePlanner().fix(for: try XCTUnwrap(report.outcomes.first), in: seq)?.question)
+        XCTAssertEqual(asked.changed, [fact("ssd"): .raised])
+        XCTAssertEqual(asked.expected, [.init(step: step("insert_ssd"), targetUntouched: false)])
+        XCTAssertEqual(asked.steps, seq.inPlanOrder(seq.graph.steps).map(\.id))
+        XCTAssertNil(try makePlanner().fix(for: Sequencer.Outcome(.noChange), in: seq))
+    }
+}

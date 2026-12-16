@@ -16,7 +16,8 @@ func makePlanner(disturbed: RecoveryPlanner.Disturbed = .restored) throws -> Rec
 
 /// The planner's settings as `config/anchor.default.json` gives them.
 func configuredSettings() throws -> RecoveryPlanner.Settings {
-    try JSONDecoder().decode(RecoveryPlanner.Settings.self, from: Data(contentsOf: Repo.url("config/anchor.default.json")))
+    try JSONDecoder().decode(
+        RecoveryPlanner.Settings.self, from: Data(contentsOf: Repo.url("config/anchor.default.json")))
 }
 
 /// The fixture's steps of the swap, after the access steps and the battery.
@@ -36,11 +37,12 @@ func chainGraph(_ length: Int) throws -> ProcedureGraph {
         let pending = graph.facts.first(where: { $0.kind == .pendingFixes }),
         let template = graph.steps.first(where: { $0.id == step("remove_screw_1") })
     else { throw CocoaError(.coderReadCorrupt) }
-    graph.facts = (1...length).map { index in
-        var link = fastener
-        link.id = fact("link_\(index)")
-        return link
-    } + [pending]
+    graph.facts =
+        (1...length).map { index in
+            var link = fastener
+            link.id = fact("link_\(index)")
+            return link
+        } + [pending]
     graph.steps = (1...length).map { index in
         var remove = template
         remove.id = step("remove_link_\(index)")

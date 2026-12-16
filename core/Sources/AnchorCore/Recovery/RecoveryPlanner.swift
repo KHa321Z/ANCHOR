@@ -91,8 +91,9 @@ public struct RecoveryPlanner: Sendable {
     /// A deletion: the missing steps and the pending entries are taken in plan order, and each
     /// is reached from the state the one before it leaves (report 5.7.2). A step is reached by
     /// Algorithm 5 to its preconditions and then done, so the fix is "do the missing step"
-    /// (Table 5.8); a fix entry by Algorithm 5 to the facts it restores. Under
-    /// `Disturbed.restored`, the path ends by putting back what it changed on the way.
+    /// (Table 5.8); a fix entry by Algorithm 5 to the facts it restores. Each part is at most L
+    /// steps long. Under `Disturbed.restored`, the path ends by putting back what it changed on
+    /// the way, and any entry a later one undid; under `leftAsIs` it ends at the last entry.
     private func deletionFix(_ warning: Sequencer.Warning, _ sequencer: Sequencer) -> Fix {
         let simulation = Simulation(sequencer)
         let entries = deletionEntries(warning, sequencer)
@@ -127,12 +128,11 @@ public struct RecoveryPlanner: Sendable {
             }
         }
         if settings.disturbed == .restored {
-            var back: Condition = [:]
+            // Put back what the path changed on the way, and any entry a later one undid.
             for (fact, value) in simulation.start.values where wanted[fact] == nil && node.values[fact] != value {
-                back[fact] = [value]
+                wanted[fact] = [value]
             }
-            if !back.isEmpty {
-                wanted.merge(back) { _, new in new }
+            if !node.holds(wanted) {
                 guard reach({ $0.holds(wanted) }) else { return .ask(noPathQuestion(wanted, sequencer)) }
             }
         }
@@ -140,9 +140,9 @@ public struct RecoveryPlanner: Sendable {
     }
 
     /// The missing steps of the refit rule and the pending entries, in plan order: a step at its
-    /// place in π, a fix at the place of the first step that acts on one of its facts, and a fix
-    /// no step acts on last, in the order of the pending list (INC-38). The refit itself is not
-    /// an entry: the path leads up to it.
+    /// place in π; a fix at the place of the first step whose effect restores one of its facts,
+    /// after that step; a fix no step restores last, in the order of the pending list (INC-38).
+    /// The refit itself is not an entry: the path leads up to it.
     private func deletionEntries(_ warning: Sequencer.Warning, _ sequencer: Sequencer) -> [Entry] {
         var stepIDs = warning.missing
         var fixes: [Condition] = []
@@ -155,12 +155,18 @@ public struct RecoveryPlanner: Sendable {
         let steps = sequencer.inPlanOrder(stepIDs.compactMap(sequencer.step).filter { $0.type != .refitCover })
         let ordered = sequencer.inPlanOrder(sequencer.graph.steps)
         func place(_ condition: Condition) -> (Int, Int)? {
-            ordered.first { condition[$0.target] != nil }.map(sequencer.planOrder)
+            ordered.first { step in
+                step.eff.contains { fact, value in condition[fact]?.contains(value) ?? false }
+            }.map(sequencer.planOrder)
         }
         var placed: [(place: (Int, Int), entry: Entry)] = steps.map { (sequencer.planOrder($0), .step($0)) }
         var unplaced: [Entry] = []
         for condition in fixes {
-            if let at = place(condition) { placed.append((at, .fix(condition))) } else { unplaced.append(.fix(condition)) }
+            if let at = place(condition) {
+                placed.append((at, .fix(condition)))
+            } else {
+                unplaced.append(.fix(condition))
+            }
         }
         // A stable sort: a fix placed at a step's place comes after that step.
         let sorted = placed.enumerated().sorted { first, second in
