@@ -21,6 +21,7 @@ from referencing.jsonschema import DRAFT202012
 # graphs, serves the C3 configuration, and implements C5.
 FOLLOWED = ("C1", "C3", "C5")
 CONFIG_SCHEMA = "config.schema.json"
+GRAPH_SCHEMA = "graph.schema.json"
 OPENAPI = "server.openapi.yaml"
 
 
@@ -58,8 +59,9 @@ class Contracts:
             resources.append(
                 (doc["$id"], Resource.from_contents(doc, DRAFT202012)),
             )
-        if CONFIG_SCHEMA not in schemas:
-            raise ContractError(f"{CONFIG_SCHEMA} is missing from {folder}")
+        for needed in (CONFIG_SCHEMA, GRAPH_SCHEMA):
+            if needed not in schemas:
+                raise ContractError(f"{needed} is missing from {folder}")
         return cls(folder, schemas, Registry().with_resources(resources))
 
     @property
@@ -70,6 +72,23 @@ class Contracts:
 
     def config_validator(self) -> Draft202012Validator:
         return Draft202012Validator(self.schemas[CONFIG_SCHEMA], registry=self.registry)
+
+    def validator(self, schema: str, pointer: str = "") -> Draft202012Validator:
+        """A validator for one contract file, or for a ``$defs`` entry in it."""
+        uri = self.schemas[schema]["$id"]
+        return Draft202012Validator(
+            {"$ref": f"{uri}#{pointer}"}, registry=self.registry
+        )
+
+    def openapi_validator(
+        self, openapi: dict[str, Any], pointer: str
+    ) -> Draft202012Validator:
+        """A validator for a schema inside C5, its file ``$ref``s resolved."""
+        uri = self.base + OPENAPI
+        registry = self.registry.with_resource(
+            uri, Resource(contents=openapi, specification=DRAFT202012)
+        )
+        return Draft202012Validator({"$ref": f"{uri}#{pointer}"}, registry=registry)
 
     def versions(self, openapi: dict[str, Any]) -> dict[str, str]:
         """``x-version`` of each contract in FOLLOWED (C5 from the OpenAPI ``info``).
