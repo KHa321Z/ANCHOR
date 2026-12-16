@@ -138,11 +138,11 @@ extension Sequencer {
         state[fact]?.known == .inferred || (fact != step.target && unknown.contains(fact))
     }
 
-    /// A step uses a tool class when its tool maps to that class in the asset manifest (C8). A
-    /// tool the manifest does not map cannot be told apart, so it counts as used (INC-35).
+    /// A step uses a tool class when its tool maps to that class in the asset manifest (C8). The
+    /// initializer refuses a graph with a tool the manifest does not map.
     private func uses(_ step: Step, _ toolClass: String) -> Bool {
         guard let tool = step.tool else { return false }
-        return toolClasses[tool].map { $0 == toolClass } ?? true
+        return toolClasses[tool] == toolClass
     }
 
     private func regionName(_ region: TargetRegion) -> String {

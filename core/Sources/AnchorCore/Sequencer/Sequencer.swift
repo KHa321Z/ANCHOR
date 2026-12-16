@@ -78,9 +78,14 @@ public struct Sequencer: Sendable {
     let planPosition: [Int: Int]
 
     /// Starts a session with the graph's starting values (report 5.2.1, invariant 16).
-    public init(graph: ProcedureGraph, settings: Settings, toolClasses: [ToolName: String] = [:]) throws {
+    /// `toolClasses` is the asset manifest's map from tool name to detector class (C8). Every tool
+    /// a step names must be in it, or the wrong-tool check could not tell that tool apart.
+    public init(graph: ProcedureGraph, settings: Settings, toolClasses: [ToolName: String]) throws {
         // Invariant 4. On `main` this is the document's claim; CORE-02's validator will vouch for it.
         guard graph.validated else { throw InputError.graphNotValidated }
+        if let tool = graph.steps.compactMap(\.tool).first(where: { toolClasses[$0] == nil }) {
+            throw InputError.unmappedTool(tool.rawValue)
+        }
         self.graph = graph
         self.settings = settings
         self.toolClasses = toolClasses

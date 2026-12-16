@@ -27,6 +27,27 @@ final class SequencerRecordTests: XCTestCase {
         }
     }
 
+    /// The wrong-tool check compares a step's tool with the detector class the asset manifest maps
+    /// it to (AGENTS.md 7, Identifiers). A graph step whose tool the map lacks could not be told
+    /// apart, so the sequencer refuses the graph rather than guess (review R5 on #127).
+    func testAStepWhoseToolTheManifestDoesNotMapIsRefused() throws {
+        let graph = try storageGraph()
+        let settings = try Sequencer.Settings(theta: 1)
+        XCTAssertNoThrow(try Sequencer(graph: graph, settings: settings, toolClasses: fixtureToolClasses()))
+        let tools = graph.steps.compactMap(\.tool)
+        XCTAssertGreaterThan(Set(tools).count, 1)
+        for tool in Set(tools) {
+            var classes = try fixtureToolClasses()
+            classes[tool] = nil
+            XCTAssertThrowsError(try Sequencer(graph: graph, settings: settings, toolClasses: classes)) {
+                XCTAssertEqual($0 as? Sequencer.InputError, .unmappedTool(tool.rawValue))
+            }
+        }
+        XCTAssertThrowsError(try Sequencer(graph: graph, settings: settings, toolClasses: [:])) {
+            XCTAssertEqual($0 as? Sequencer.InputError, .unmappedTool(tools[0].rawValue))
+        }
+    }
+
     func testSettingsComeFromTheConfigurationByName() throws {
         let config = try Data(contentsOf: Repo.url("config/anchor.default.json"))
         XCTAssertEqual(try JSONDecoder().decode(Sequencer.Settings.self, from: config).theta, 1)

@@ -50,6 +50,9 @@ extension Sequencer {
         /// A value outside the fact's kind (report Table 5.3).
         case unknownValue(fact: String, value: String)
         case unknownStep(String)
+        /// A graph step's tool that the asset manifest does not map to a detector class (C8), so
+        /// the wrong-tool check could not tell it apart (AGENTS.md 7, Identifiers).
+        case unmappedTool(String)
         /// A captive screw never shows an empty hole, so only the user's tap marks it loosened
         /// (invariant 15, D20).
         case loosenedOnlyByTap
