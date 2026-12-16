@@ -2,14 +2,15 @@ import Foundation
 
 /// The validator of procedure graphs: report 5.3.4, Algorithm 1 (ValidateGraph), with the
 /// rules of contract C1 that decoding leaves to it, and the structure code adds (report
-/// 5.3.2, invariant 3). It returns every error it finds, so the VLM can correct them in
-/// one attempt (report 5.3.4).
+/// 5.3.2, invariant 3).
 ///
 /// It checks in two stages, as `contracts/validate.py` does: first C1 (decoding, closed
 /// objects and the rules decoding skips); then, on a graph that meets C1, Algorithm 1 and
-/// the code-added structure. Simulating a graph that breaks C1 would only repeat its
-/// errors: a battery connector that starts unplugged also makes the unplug step unable
-/// to start.
+/// the code-added structure. Each stage returns every error it finds, but a graph that
+/// breaks C1 gets no plan or structure errors until its C1 errors are fixed, where
+/// Algorithm 1 runs in one pass (INC-34). Simulating a graph that breaks C1 would often
+/// only repeat its errors: a battery connector that starts unplugged also makes the unplug
+/// step unable to start.
 public enum GraphValidator {
     /// Every error in a C1 document; empty if it passes.
     public static func errors(inJSON jsonData: Data) -> [GraphValidationError] {
