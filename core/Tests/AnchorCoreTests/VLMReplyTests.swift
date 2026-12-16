@@ -275,6 +275,21 @@ final class VLMReplyTests: XCTestCase {
         }
     }
 
+    /// The VLM types a change no step explains as an insertion or a substitution, nothing else
+    /// (Table 5.8, 5.7.2): an OFF GRAPH reply naming any other kind of mistake is refused and counts
+    /// as no answer (invariant 11). Review R1.
+    func testAnOffGraphReplyNamesOnlyAnInsertionOrASubstitution() throws {
+        let offGraph = VLM.Subject.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")])
+        let fix: [VLM.FixStep] = [.step(step("remove_screw_1"))]
+        XCTAssertEqual(VLM.Reply.offGraphMistakes, [.insertion, .substitution])
+        for kind in Sequencer.MistakeKind.allCases {
+            let expected: VLM.Delivery.Verdict =
+                [.insertion, .substitution].contains(kind) ? .accepted : .outsideAllowedList(.mistakeNotAllowed(kind))
+            XCTAssertEqual(
+                try verdict(offGraph, VLM.Reply(outcome: .answered, mistake: kind, fix: fix)), expected, kind.rawValue)
+        }
+    }
+
     // MARK: - With the sequencer (CORE-04)
 
     /// End to end: the battery reads unplugged, so the sequencer asks `hazard_clear`. The first

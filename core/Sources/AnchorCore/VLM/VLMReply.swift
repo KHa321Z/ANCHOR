@@ -73,6 +73,11 @@ extension VLM {
             }
         }
 
+        /// The kinds of mistake an OFF GRAPH reply may name. Table 5.8 has the VLM type only these
+        /// two, from a change no step explains; 5.7.2 tells it how to tell them apart. Transposition
+        /// and deletion are found by the sequencer's rules, a wrong tool by its own check.
+        public static let offGraphMistakes: Set<Sequencer.MistakeKind> = [.insertion, .substitution]
+
         var filled: Set<Part> {
             var parts: Set<Part> = []
             if !results.isEmpty { parts.insert(.results) }
@@ -89,6 +94,9 @@ extension VLM {
     public enum ReplyProblem: Error, Equatable, Sendable {
         /// A part the call's reason does not allow.
         case notAllowed(Reply.Part)
+        /// An OFF GRAPH reply naming a kind of mistake other than an insertion or a substitution
+        /// (`Reply.offGraphMistakes`, Table 5.8).
+        case mistakeNotAllowed(Sequencer.MistakeKind)
         case factNotAsked(FactID)
         case valueNotAsked(fact: FactID, value: FactValue)
         /// Only the user's tap sets `loosened` (D20, invariant 15): the VLM neither confirms nor
@@ -109,14 +117,17 @@ extension VLM {
 
 extension VLM.Reply {
     /// The first way an answered reply breaks its call's allowed lists, or nil (invariant 11,
-    /// report 5.8.3): only the parts its reason allows; for a question about facts, only the facts
-    /// and values asked, never `loosened`, at most one value confirmed per fact; only the graph's
-    /// steps and facts; confidences from 0 to 1.
+    /// report 5.8.3): only the parts its reason allows; for OFF GRAPH, only an insertion or a
+    /// substitution; for a question about facts, only the facts and values asked, never `loosened`,
+    /// at most one value confirmed per fact; only the graph's steps and facts; confidences from 0
+    /// to 1.
     func problem(for subject: VLM.Subject, facts: Set<FactID>, steps: Set<StepID>) -> VLM.ReplyProblem? {
         let allowed = Self.allowed(subject.reason)
         if let part = VLM.Reply.Part.allCases.first(where: { filled.contains($0) && !allowed.contains($0) }) {
             return .notAllowed(part)
         }
+        // Only OFF GRAPH allows a mistake, so this checks it alone.
+        if let mistake, !Self.offGraphMistakes.contains(mistake) { return .mistakeNotAllowed(mistake) }
         if case .facts(let question) = subject {
             var confirmed: [FactID: FactValue] = [:]
             for result in results {
