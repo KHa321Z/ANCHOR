@@ -1,0 +1,120 @@
+import AnchorCore
+import Foundation
+
+/// `anchor-validate`: checks procedure graphs with the validator of report Algorithm 1, or
+/// adds the structure code adds (report 5.3.2) and writes the graph only if it then passes.
+/// Reading and writing are injected, so the command is tested without files.
+struct ValidateCommand {
+    var read: (String) throws -> Data
+    var write: (Data, String) throws -> Void
+
+    static let usage = """
+        usage: anchor-validate [--json] <graph.json>...
+               anchor-validate --add-structure --output <out.json> [--json] <graph.json>
+
+        Checks C1 procedure graphs: contract C1, report Algorithm 1, and the safety structure
+        of AGENTS.md invariant 3. Prints "<file>: valid", or one line per error:
+        "<file>: <kind> at \"<JSON Pointer>\": <message>".
+
+          --json           one JSON object per file: {"file", "valid", "errors"}
+          --add-structure  add the reversal steps, reassembly phase, safety rules and pending
+                           fixes to a graph as the model wrote it, then validate it; write it
+                           to --output, marked validated, only if it passes
+
+        Exit status: 0 every graph passes, 1 a graph fails, 2 a usage or file error.
+
+        """
+
+    /// What a run prints and returns.
+    struct Result: Equatable {
+        var status: Int32
+        var output = ""
+        var errorOutput = ""
+    }
+
+    /// One file's result, as `--json` writes it.
+    struct FileReport: Codable, Equatable {
+        var file: String
+        var valid: Bool
+        var errors: [GraphValidationError]
+    }
+
+    func run(_ arguments: [String]) -> Result {
+        var json = false
+        var addStructure = false
+        var output: String?
+        var files: [String] = []
+        var remaining = arguments[...]
+        while let argument = remaining.popFirst() {
+            switch argument {
+            case "--help", "-h": return Result(status: 0, output: Self.usage)
+            case "--json": json = true
+            case "--add-structure": addStructure = true
+            case "--output":
+                guard let path = remaining.popFirst() else { return Self.misuse("--output needs a file") }
+                output = path
+            case let flag where flag.hasPrefix("-"): return Self.misuse("unknown option \(flag)")
+            default: files.append(argument)
+            }
+        }
+        if files.isEmpty { return Self.misuse("no graph given") }
+        if addStructure {
+            guard let output, files.count == 1, let file = files.first else {
+                return Self.misuse("--add-structure takes one graph and --output")
+            }
+            return complete(file, output: output, json: json)
+        }
+        if output != nil { return Self.misuse("--output goes with --add-structure") }
+        var result = Result(status: 0)
+        for file in files {
+            guard let data = try? read(file) else {
+                result.errorOutput += "\(file): cannot read\n"
+                result.status = 2
+                continue
+            }
+            let errors = GraphValidator.errors(inJSON: data)
+            result.output += report(file, errors, json: json)
+            if !errors.isEmpty { result.status = max(result.status, 1) }
+        }
+        return result
+    }
+
+    /// Adds the structure to one graph and writes it if it then passes.
+    private func complete(_ file: String, output: String, json: Bool) -> Result {
+        guard let data = try? read(file) else { return Result(status: 2, errorOutput: "\(file): cannot read\n") }
+        let validated: ValidatedGraph
+        do throws(GraphValidationFailure) {
+            validated = try ValidatedGraph(try GraphValidator.read(jsonData: data).addingStructure())
+        } catch {
+            return Result(status: 1, output: report(file, error.errors, json: json))
+        }
+        do {
+            try write(validated.graph.jsonData(), output)
+        } catch {
+            return Result(status: 2, errorOutput: "\(output): cannot write: \(error)\n")
+        }
+        return Result(status: 0, output: report(file, [], json: json))
+    }
+
+    private func report(_ file: String, _ errors: [GraphValidationError], json: Bool) -> String {
+        if json {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            let line = FileReport(file: file, valid: errors.isEmpty, errors: errors)
+            return ((try? encoder.encode(line)).flatMap { String(data: $0, encoding: .utf8) } ?? "") + "\n"
+        }
+        if errors.isEmpty { return "\(file): valid\n" }
+        return errors.map { "\(file): \($0)\n" }.joined()
+    }
+
+    private static func misuse(_ problem: String) -> Result {
+        Result(status: 2, errorOutput: "anchor-validate: \(problem)\n\n" + usage)
+    }
+}
+
+extension ValidateCommand {
+    /// The command on the file system.
+    static let files = ValidateCommand(
+        read: { try Data(contentsOf: URL(fileURLWithPath: $0)) },
+        write: { try $0.write(to: URL(fileURLWithPath: $1)) })
+}
