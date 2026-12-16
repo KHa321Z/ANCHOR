@@ -348,3 +348,15 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
   - A fact is reported as ambiguous once, and again only after it has read clear. A covered, unread or untrusted frame restarts the count of unclear time.
 - **Answer:** Open. Defaults proposed in `CORE-03` (#120), not yet confirmed. The two options are the keys `core.unobserved_agreement` and `core.contact_onset`, added to C3 as optional keys in 0.1.1 (a compatible patch, ADR-BOOT-03) with the defaults above written into `config/anchor.default.json`. A file written against 0.1.0 lacks them, and the defaults hold. The other readings have no option.
 - **Final report:** 5.5.2 and 5.5.3 state each rule, or Algorithm 2 shows it.
+
+### Found in CORE-08 (#PRNUM), 2026-12-16
+
+#### INC-36: Session log points that C6 and Table 4.10 leave open
+
+- **Report:** Table 4.10 lists the session log's header fields and event fields. Its `event.state` holds "facts that changed", each "observed or inferred". 6.7.6 says graphs reviewed or built by hand "are marked in the log", but not where the mark comes from. 4.9.1 says a log is a header line followed by one event per line, and says nothing more about the order of the events.
+- **Plan:** C6 (`contracts/log.schema.json`) adds the header's `graph` (method, hand_reviewed, confidence), described as "where the graph came from". It leaves two rules to the writer: the header comes first, and `t` never decreases. Its `state_entry` takes any `known` value, `assumed` included, which `session_start` needs for the starting state (report 5.2.1). `CORE-08` (#PRNUM) writes the log as follows:
+  - The header's `graph` is copied from the graph in use: `built_by.method`, `built_by.hand_reviewed` (absent is false) and `confidence` (C1). The C6 fixture `fixture-session.jsonl` names the C1 fixture graph `fixture-1000-replace_storage-v1` but marks it `hand_reviewed: true`, where that graph says false. The tests write that fixture as it stands, through the header's own fields rather than from the graph.
+  - The writer refuses what C6 refuses, plus its two rules. An event at the same time as the one before is allowed. It does not require `session_start` first or `session_end` last, does not limit either to one, and does not refuse an event after `session_end`. That order is left to the sequencer (`CORE-04`) and `anchor-replay` (`CORE-09`).
+  - It follows C6 on `known`, and does not restrict `assumed` to `session_start`.
+- **Answer:** Open. The team says (1) whether the header's origin is always the graph's own record, and if so corrects `hand_reviewed` in the C6 fixture; (2) whether a log must start with `session_start` and end with `session_end`; (3) whether `assumed` belongs only to `session_start`. An answer that tightens C6 goes in its own contract pull request (`AGENTS.md` Section 5), and the writer then enforces it.
+- **Final report:** Table 4.10 names the header's graph origin and the order of events, and says which `known` values a state entry may take.
