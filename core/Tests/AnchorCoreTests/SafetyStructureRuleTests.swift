@@ -37,6 +37,11 @@ final class SafetyStructureRuleTests: XCTestCase {
             [expect(.safety, "/hazard_rules", "is missing")]
         ),
         (
+            "the battery rule shows the system's warning (5.3.2, W5)",
+            [.replace("/hazard_rules/0/text", "Mind the fan.")],
+            [expect(.safety, "/hazard_rules/0/text", "The battery is live")]
+        ),
+        (
             "pending fixes starts none (5.2.1)",
             [.replace("/facts/12/initial", "outstanding")],
             [

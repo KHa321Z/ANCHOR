@@ -113,8 +113,8 @@ final class GraphStructureTests: XCTestCase {
     }
 
     /// The model cannot remove or weaken the safety structure (invariant 3): a weakened
-    /// battery precondition is restored, a forged system rule is replaced, a reassembly the
-    /// model wrote is rebuilt, and the model's own hazard rule is kept.
+    /// battery precondition is restored, a forged system rule is replaced, and the model's
+    /// own hazard rule is kept.
     func testModelCannotWeakenTheSafetyStructure() throws {
         var graph = try Self.modelOutput()
         let battery = FactID("battery_connector")
@@ -127,17 +127,76 @@ final class GraphStructureTests: XCTestCase {
             id: HazardRuleID("fan_sharp"), when: [FactID("cover"): [.removed]], part: FactID("wifi_card"),
             text: "The fan blades are sharp.", reassemblyException: nil, source: .resource(ResourceID("manual_1")))
         graph.hazardRules = [forged, ownRule]
+        let built = graph.addingStructure()
+        let fixture = try storageGraph()
+        XCTAssertEqual(built.steps.first { $0.id == StepID("remove_ssd") }?.pre[battery], [.unplugged])
+        XCTAssertEqual(built.hazardRules, [ownRule] + fixture.hazardRules)
+        XCTAssertEqual(GraphValidator.errors(in: built), [])
+    }
+
+    /// Code deletes only what it rebuilds: the reversal steps in reassembly and the system's
+    /// battery rules. A step of another type that the model put in reassembly stays, so the
+    /// validator reports it, and a hazard the model marked `system` stays, so its warning
+    /// is shown (report 5.3.2: "The model may add further hazards").
+    func testWhatCodeDoesNotRebuildIsKept() throws {
+        var graph = try Self.modelOutput()
         var stray = graph.steps[0]
         stray.id = StepID("stray")
         stray.phase = .reassembly
         stray.group = 11
         graph.steps.append(stray)
+        let fan = HazardRule(
+            id: HazardRuleID("fan_sharp"), when: [FactID("cover"): [.removed]], part: FactID("wifi_card"),
+            text: "The fan blades are sharp.", reassemblyException: nil, source: .system)
+        graph.hazardRules = [fan]
         let built = graph.addingStructure()
-        let fixture = try storageGraph()
-        XCTAssertEqual(built.steps.first { $0.id == StepID("remove_ssd") }?.pre[battery], [.unplugged])
-        XCTAssertEqual(built.hazardRules, [ownRule] + fixture.hazardRules)
-        XCTAssertFalse(built.steps.contains { $0.id == StepID("stray") })
+        let position = try XCTUnwrap(built.steps.firstIndex { $0.id == StepID("stray") })
+        XCTAssertTrue(built.hazardRules.contains(fan))
+        let errors = GraphValidator.errors(in: built)
+        XCTAssertTrue(
+            errors.contains { $0.kind == .structure && $0.pointer == "/steps/\(position)/phase" }, "\(errors)")
+        graph.steps.removeLast()
+        XCTAssertEqual(GraphValidator.errors(in: graph.addingStructure()), [])
+    }
+
+    /// The names code gives never clash with the model's, and stay within C1's 64
+    /// characters: hazard rules, the pending fixes fact, and reversal steps.
+    func testNamesCodeGivesAreFreshAndShort() throws {
+        var graph = try Self.modelOutput()
+        let battery = FactID("battery_connector")
+        let own = HazardRule(
+            id: HazardRuleID("battery_live"), when: [battery: [.plugged]], part: battery,
+            text: "Unplug the battery first.", reassemblyException: nil, source: .resource(ResourceID("manual_1")))
+        graph.hazardRules = [own]
+        var namesake = try XCTUnwrap(graph.facts.first { $0.id == FactID("wifi_card") })
+        namesake.id = FactID("pending_fixes")
+        graph.facts.append(namesake)
+        let long = String(repeating: "a", count: 64)
+        let position = try XCTUnwrap(graph.steps.firstIndex { $0.id == StepID("remove_screw_1") })
+        graph.steps[position].id = StepID(long)
+        graph.steps[position].reversal = nil
+        let built = graph.addingStructure()
         XCTAssertEqual(GraphValidator.errors(in: built), [])
+        XCTAssertTrue(built.hazardRules.contains(own))
+        XCTAssertEqual(built.facts.filter { $0.kind == .pendingFixes }.count, 1)
+        let undo = try XCTUnwrap(built.steps.first { $0.reversal == StepID(long) })
+        XCTAssertEqual(built.steps[position].reversal, undo.id)
+        XCTAssertEqual(built.addingStructure(), built)
+
+        var covers = try Self.modelOutput()
+        var door = try XCTUnwrap(covers.facts.first { $0.kind == .cover })
+        door.id = FactID(String(repeating: "d", count: 60))
+        covers.facts.append(door)
+        let rules = covers.addingStructure().hazardRules
+        XCTAssertEqual(Set(rules.map(\.id)).count, 2)
+        for id in rules.map(\.id.rawValue) { XCTAssertTrue(isIdentifier(id), id) }
+    }
+
+    /// A graph code has changed is no longer validated: only ``ValidatedGraph`` marks one.
+    func testAddingStructureDropsTheValidatedMark() throws {
+        let graph = try ValidatedGraph(storageGraph()).graph
+        XCTAssertTrue(graph.validated)
+        XCTAssertFalse(graph.addingStructure().validated)
     }
 
     /// Every cover fact gets its own battery rule: the hazard holds once any cover over the

@@ -4,16 +4,21 @@ import Foundation
 // without the model": each step's default widgets and engagement objects (Table 5.4), the
 // reversal steps and the reassembly phase, the standard battery rules and pending fixes
 // (invariant 3). The model writes the access and swap steps; whatever it wrote of this
-// structure is replaced, so it can neither remove nor weaken it. The validator checks the
+// structure is replaced, so it can neither remove nor weaken it. Code deletes only what it
+// rebuilds, the reversal steps in reassembly and the system's battery rules; anything else
+// stays, for the validator to report or for the user to see. The validator checks the
 // result like any other graph (StructureCheck.swift). Readings the report leaves open are
 // in the register as INC-34.
 
 extension ProcedureGraph {
-    /// The graph with the structure code adds. Applying it twice changes nothing more.
+    /// The graph with the structure code adds. Applying it twice changes nothing more. The
+    /// result is not marked validated: only ``ValidatedGraph`` marks a graph.
     public func addingStructure() -> ProcedureGraph {
         var graph = self
-        graph.steps.removeAll { $0.phase == .reassembly }
-        graph.hazardRules.removeAll { $0.source == .system }
+        graph.validated = false
+        let batteries = Set(facts.filter { $0.hazardRole == .batteryConnector }.map(\.id))
+        graph.steps.removeAll { $0.phase == .reassembly && $0.type.isReversalType }
+        graph.hazardRules.removeAll { $0.source == .system && batteries.contains($0.part) }
         for position in graph.steps.indices {
             let type = graph.steps[position].type
             graph.steps[position].widgets = type.defaultWidgets
@@ -24,12 +29,14 @@ extension ProcedureGraph {
             }
         }
         if !graph.facts.contains(where: { $0.kind == .pendingFixes }) {
+            let id = StandardStructure.freshIdentifier("pending_fixes", taken: Set(graph.facts.map(\.id.rawValue)))
             graph.facts.append(
                 Fact(
-                    id: FactID("pending_fixes"), kind: .pendingFixes, name: "pending fixes", initial: .noFixes,
+                    id: FactID(id), kind: .pendingFixes, name: "pending fixes", initial: .noFixes,
                     known: .observed, inside: nil, hazardRole: nil, partClass: nil, fastener: nil, source: .system))
         }
         graph.addReassembly()
+        graph.addBatteryPreconditions()
         graph.addBatteryRules()
         let pending = graph.facts.filter { $0.kind == .pendingFixes }
         if pending.count == 1, let fact = pending.first?.id {
@@ -50,7 +57,7 @@ extension ProcedureGraph {
         let index = GraphIndex(self)
         var state = index.initialState
         for (_, members) in index.planGroups {
-            for position in members {
+            for position in members where steps[position].phase != .reassembly {
                 for (fact, value) in steps[position].eff where index.usable(fact, [value]) { state[fact] = value }
             }
         }
@@ -59,11 +66,14 @@ extension ProcedureGraph {
         var reassembly: [Step] = []
         for (_, members) in index.planGroups.reversed() {
             var undo: [Step] = []
-            for position in members where StandardStructure.isStillInPlace(steps[position], state, index.initialState) {
+            for position in members
+            where steps[position].phase != .reassembly
+                && StandardStructure.isStillInPlace(steps[position], state, index.initialState)
+            {
                 let step = steps[position]
                 let given = step.reversal.flatMap { names.contains($0) ? nil : $0 }
-                var id = given ?? StepID("undo_" + step.id.rawValue)
-                while names.contains(id) { id = StepID("undo_" + id.rawValue) }
+                let taken = Set(names.map(\.rawValue))
+                let id = given ?? StepID(StandardStructure.freshIdentifier("undo_" + step.id.rawValue, taken: taken))
                 names.insert(id)
                 steps[position].reversal = id
                 undo.append(reversalStep(of: step, id: id, group: nextGroup, index: index))
@@ -115,25 +125,32 @@ extension ProcedureGraph {
             widgets: type.defaultWidgets, source: .system)
     }
 
-    /// The standard battery rules (report 5.3.2), when exactly one connector is marked as
-    /// the battery's: a hazard rule for each cover, with its reassembly exception, and the
-    /// battery connector unplugged before any step inside the device.
-    private mutating func addBatteryRules() {
-        let marked = facts.filter { $0.hazardRole == .batteryConnector }
-        guard marked.count == 1, let battery = marked.first?.id else { return }
+    /// The battery connector unplugged before any step inside the device (report 5.3.2),
+    /// when exactly one connector is marked as the battery's.
+    private mutating func addBatteryPreconditions() {
+        guard let battery = StandardStructure.battery(self) else { return }
         let index = GraphIndex(self)
         for position in steps.indices where StandardStructure.needsBatteryUnplugged(steps[position], index, battery) {
             steps[position].pre[battery] = [.unplugged]
         }
+    }
+
+    /// The standard battery hazard rules (report 5.3.2, 5.2.4), when exactly one connector
+    /// is marked as the battery's: one for each cover, with its reassembly exception. Their
+    /// names are not the model's: a model rule called `battery_live` keeps its name.
+    private mutating func addBatteryRules() {
+        guard let battery = StandardStructure.battery(self) else { return }
         let plug = StandardStructure.plugStep(self, battery)
         let conditions = StandardStructure.batteryConditions(self, battery)
+        var taken = Set(hazardRules.map(\.id.rawValue))
         for when in conditions {
             let cover = when.keys.first { $0 != battery }
-            let id = conditions.count > 1 ? "battery_live_\(cover?.rawValue ?? "")" : "battery_live"
+            let base = conditions.count > 1 ? "battery_live_\(cover?.rawValue ?? "")" : "battery_live"
+            let id = StandardStructure.freshIdentifier(base, taken: taken)
+            taken.insert(id)
             hazardRules.append(
                 HazardRule(
-                    id: HazardRuleID(id), when: when, part: battery,
-                    text: "The battery is live: unplug its connector before touching anything inside.",
+                    id: HazardRuleID(id), when: when, part: battery, text: StandardStructure.batteryWarning,
                     reassemblyException: plug, source: .system))
         }
     }
@@ -141,6 +158,29 @@ extension ProcedureGraph {
 
 /// The standard structure, as both the code that adds it and the validator read it.
 enum StandardStructure {
+    /// The battery rule's warning, shown by W5 (report 5.2.4, 5.9).
+    static let batteryWarning = "The battery is live: unplug its connector before touching anything inside."
+
+    /// The battery connector, if exactly one connector is marked as the battery's (INC-04).
+    static func battery(_ graph: ProcedureGraph) -> FactID? {
+        let marked = graph.facts.filter { $0.hazardRole == .batteryConnector }
+        return marked.count == 1 ? marked.first?.id : nil
+    }
+
+    /// An identifier made from `base` that `taken` does not hold, within C1's 64 characters
+    /// (`isIdentifier`): cut to length, then numbered from 2 if it is taken.
+    static func freshIdentifier(_ base: String, taken: Set<String>) -> String {
+        let length = 64
+        var candidate = String(base.prefix(length))
+        var number = 2
+        while taken.contains(candidate) {
+            let suffix = "_\(number)"
+            candidate = String(base.prefix(length - suffix.count)) + suffix
+            number += 1
+        }
+        return candidate
+    }
+
     /// The battery rule's conditions: each cover removed with the battery connector
     /// plugged, one rule per cover, since the hazard holds once any cover over the inside
     /// is off (report 5.2.4, INC-34); the connector plugged alone if there is no cover.

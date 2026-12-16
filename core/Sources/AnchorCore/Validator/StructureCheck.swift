@@ -25,7 +25,8 @@ private struct StructureCheck {
     var graph: ProcedureGraph { index.graph }
 
     /// One battery connector, marked by `hazard_role` (INC-04); its hazard rule for each
-    /// cover, with its reassembly exception; its precondition on every step inside.
+    /// cover, with its warning and its reassembly exception; its precondition on every step
+    /// inside.
     mutating func battery() {
         let marked = graph.facts.filter { $0.hazardRole == .batteryConnector }
         guard marked.count == 1, let battery = marked.first?.id else {
@@ -46,6 +47,11 @@ private struct StructureCheck {
                 list.add(
                     .safety, jsonPointer("hazard_rules", position, "reassembly_exception"),
                     "the exception is the reassembly step that plugs the battery back in: \(plug?.rawValue ?? "none")")
+            }
+            for (position, rule) in rules where rule.text != StandardStructure.batteryWarning {
+                list.add(
+                    .safety, jsonPointer("hazard_rules", position, "text"),
+                    "the system's battery rule shows its own warning: \"\(StandardStructure.batteryWarning)\"")
             }
         }
         for (position, step) in graph.steps.enumerated()
