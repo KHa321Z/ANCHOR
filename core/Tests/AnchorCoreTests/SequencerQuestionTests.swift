@@ -118,6 +118,31 @@ final class SequencerQuestionTests: XCTestCase {
 
     /// Once the battery has been plugged back in as an expected step of reassembly, the rule's
     /// reassembly exception holds (5.9.1), and refitting the cover needs no hazard question.
+    /// An effect written as inferred (Table 5.7) is no evidence either: with partial matching, a
+    /// step identified by another of its effects does not unplug the battery in S. The VLM is asked,
+    /// and its confirmation writes the withheld effect, labelling nothing again.
+    func testAnInferredEffectDoesNotEndAHazard() throws {
+        let graph = try storageGraph([("/steps/7/eff/wifi_card", .string("raised"))])
+        var seq = try makeSequencer(graph, theta: 0.5)
+        try seq.play(accessSteps)
+        let rule = try XCTUnwrap(seq.graph.hazardRules.first)
+        let report = try seq.receive(gateOutput(changes: [update("wifi_card", "raised")]))
+        XCTAssertEqual(report.labels, [.expected])
+        XCTAssertEqual(report.outcomes.first?.step, step("unplug_battery"))
+        XCTAssertEqual(report.questions.map(\.reason), [.hazardClear])
+        XCTAssertEqual(report.questions.first?.asked, [fact("battery_connector"): [.unplugged]])
+        XCTAssertEqual(seq.value("battery_connector"), .plugged)
+        XCTAssertTrue(seq.state.holds(rule.when))
+
+        let confirmed = try seq.answer(vlm("battery_connector", .unplugged, .confirmed))
+        XCTAssertEqual(confirmed.outcomes, [])
+        XCTAssertEqual(
+            seq.entry("battery_connector"),
+            .init(value: .unplugged, known: .observed, confidence: 0.86, sources: ["vlm"]))
+        XCTAssertFalse(seq.state.holds(rule.when))
+        XCTAssertEqual(seq.done[step("unplug_battery")], .expected)
+    }
+
     func testTheReassemblyExceptionLetsTheCoverCloseWithoutAQuestion() throws {
         var seq = try makeSequencer()
         try seq.play(accessSteps)

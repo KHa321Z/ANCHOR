@@ -196,7 +196,8 @@ extension Sequencer {
 
     /// A value on its way into S: from the gate's Δ, a tap, or an answer.
     struct Change: Equatable, Sendable {
-        enum Origin: Equatable, Sendable { case gate, tap, vlm }
+        /// `effect`: an effect of a labelled step that Δ did not show, to be written as inferred.
+        enum Origin: Equatable, Sendable { case gate, tap, vlm, effect }
 
         let fact: FactID
         let value: FactValue
@@ -211,6 +212,9 @@ extension Sequencer {
     struct Inquiry: Equatable, Sendable {
         let question: Question
         var deferred: [FactID: Change]
+        /// Effects of a step already labelled, held back because writing them would end a hazard:
+        /// a confirmation writes them, and labels nothing again.
+        var withheld: Assignment = [:]
         var answers: [FactID: Settled] = [:]
     }
 

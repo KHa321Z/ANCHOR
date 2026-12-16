@@ -350,17 +350,24 @@ public struct Sequencer: Sendable {
     }
 
     /// Applies eff(a): the effects seen in Δ as observed, the rest as inferred, at the mean
-    /// confidence of the changes that identified the step (Table 5.7; INC-35).
+    /// confidence of the changes that identified the step (Table 5.7; INC-35). An inferred value
+    /// is no evidence, so one that would end a hazard is withheld and asked about (5.9.1).
     private mutating func applyEffects(of step: Step, _ explained: [Change], _ report: inout Report) {
-        let seen = Dictionary(explained.map { ($0.fact, $0) }, uniquingKeysWith: { first, _ in first })
+        for change in explained.sorted(by: { $0.fact.rawValue < $1.fact.rawValue }) {
+            write(change.fact, observed(change), &report)
+        }
+        let seen = Set(explained.map(\.fact))
         let confidence = explained.map(\.confidence).reduce(0, +) / Double(max(explained.count, 1))
-        let waiting = waitingFacts
-        for fact in step.eff.keys.sortedByID() {
-            guard let value = step.eff[fact] else { continue }
-            if let change = seen[fact] {
-                write(fact, observed(change), &report)
-            } else if state[fact]?.value != value, !waiting.contains(fact) {
+        for fact in step.eff.keys.sortedByID() where !seen.contains(fact) && !waitingFacts.contains(fact) {
+            guard let value = step.eff[fact], state[fact]?.value != value else { continue }
+            let inferred = Change(
+                fact: fact, value: value, confidence: confidence, sources: [], origin: .effect, vlmConfirmed: false)
+            if hazardEnding([fact: inferred]).isEmpty {
                 write(fact, State.Entry(value: value, known: .inferred, confidence: confidence, sources: []), &report)
+            } else {
+                ask(
+                    .hazardClear, asked: [fact: [value]], step: step.id, deferring: [], withholding: [fact: value],
+                    &report)
             }
         }
     }
@@ -370,7 +377,8 @@ public struct Sequencer: Sendable {
     /// Opens a question, at most one per fact (5.6.4). Facts already waiting are not asked again;
     /// changes that wait on them join the question that asks about them.
     private mutating func ask(
-        _ reason: Question.Reason, asked: Condition, step: StepID?, deferring changes: [Change], _ report: inout Report
+        _ reason: Question.Reason, asked: Condition, step: StepID?, deferring changes: [Change],
+        withholding withheld: Assignment = [:], _ report: inout Report
     ) {
         let waiting = waitingFacts
         let fresh = asked.filter { !waiting.contains($0.key) }
@@ -386,7 +394,7 @@ public struct Sequencer: Sendable {
         lastID += 1
         let question = Question(id: lastID, reason: reason, asked: fresh, step: step)
         let deferred = Dictionary(changes.map { ($0.fact, $0) }, uniquingKeysWith: { _, last in last })
-        inquiries.append(Inquiry(question: question, deferred: deferred))
+        inquiries.append(Inquiry(question: question, deferred: deferred, withheld: withheld))
         report.questions.append(question)
     }
 
@@ -409,7 +417,14 @@ public struct Sequencer: Sendable {
             guard let answer = inquiry.answers[fact] else { continue }
             let waited = deferred.removeValue(forKey: fact)
             let agreeing = waited.flatMap { $0.value == answer.value ? $0 : nil }
-            if answer.holds {
+            if answer.holds, inquiry.withheld[fact] == answer.value {
+                // The withheld effect of a step already labelled: written, not labelled again.
+                let sources = [answer.byTap ? "tap" : "vlm"]
+                write(
+                    fact,
+                    State.Entry(value: answer.value, known: .observed, confidence: answer.confidence, sources: sources),
+                    &report)
+            } else if answer.holds {
                 let sources = Set((agreeing?.sources ?? []) + [answer.byTap ? "tap" : "vlm"]).sorted()
                 let change = Change(
                     fact: fact, value: answer.value, confidence: answer.confidence, sources: sources,
