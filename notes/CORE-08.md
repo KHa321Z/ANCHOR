@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code cloud session `session_01VcA9aQZbh2twHcDPosDsxS`, supervised by KHa321Z
-Pull request: #PRNUM
+Pull request: #125
 Human hours spent: none recorded yet; the review is still to come (planned: 2)
 
 ## What was built
