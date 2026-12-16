@@ -24,8 +24,10 @@ final class SequencerQuestionTests: XCTestCase {
         XCTAssertEqual(report.labels, [.expected, .expected])
         XCTAssertEqual(report.outcomes.map(\.step), [step("unplug_battery"), step("remove_ssd_screw")])
         XCTAssertEqual(
-            seq.entry("battery_connector"), .init(value: .unplugged, known: .observed, confidence: 0.8, sources: ["vlm"]))
-        XCTAssertEqual(seq.entry("ssd_screw"), .init(value: .absent, known: .observed, confidence: 0.9, sources: ["crop"]))
+            seq.entry("battery_connector"),
+            .init(value: .unplugged, known: .observed, confidence: 0.8, sources: ["vlm"]))
+        XCTAssertEqual(
+            seq.entry("ssd_screw"), .init(value: .absent, known: .observed, confidence: 0.9, sources: ["crop"]))
         XCTAssertEqual(seq.waitingFacts, [])
         XCTAssertEqual(seq.questions, [])
     }
@@ -162,7 +164,9 @@ final class SequencerQuestionTests: XCTestCase {
     /// to confirm the clip first; once it is observed, the same pull is an allowed start.
     func testAnInferredPreconditionIsConfirmedBeforeAStart() throws {
         let graph = try storageGraph([
-            try appended("/facts", copying: 10, ["id": .string("ssd_clip"), "kind": .string("clip"), "initial": .string("engaged")]),
+            try appended(
+                "/facts", copying: 10,
+                ["id": .string("ssd_clip"), "kind": .string("clip"), "initial": .string("engaged")]),
             try appended(
                 "/steps", copying: 9,
                 [
@@ -172,7 +176,9 @@ final class SequencerQuestionTests: XCTestCase {
                         "battery_connector": .array([.string("unplugged")]),
                     ]),
                     "eff": .object(["ssd_clip": .string("released"), "ssd": .string("raised")]),
-                    "engagement_cue": .object(["objects": .array([.string("hand")]), "region": .string("part:ssd_clip")]),
+                    "engagement_cue": .object([
+                        "objects": .array([.string("hand")]), "region": .string("part:ssd_clip"),
+                    ]),
                     "reversal": .null, "group": .number(7),
                 ]),
             ("/steps/9/pre/ssd_clip", .array([.string("released")])),
@@ -180,7 +186,8 @@ final class SequencerQuestionTests: XCTestCase {
         var seq = try makeSequencer(graph, theta: 0.5)
         try seq.play(accessSteps)
         try seq.unplugBattery()
-        let raised = try seq.receive(gateOutput(changes: [update("ssd", "raised", confidence: 0.8, sources: ["depth"])]))
+        let raised = try seq.receive(
+            gateOutput(changes: [update("ssd", "raised", confidence: 0.8, sources: ["depth"])]))
         XCTAssertEqual(raised.labels, [.expected])
         XCTAssertEqual(raised.outcomes.first?.step, step("release_ssd_clip"))
         XCTAssertEqual(seq.entry("ssd_clip"), .init(value: .released, known: .inferred, confidence: 0.8, sources: []))

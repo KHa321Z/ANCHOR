@@ -32,7 +32,8 @@ final class SequencerLabelTests: XCTestCase {
         XCTAssertEqual(report.outcomes.first?.step, step("flip_device"))
         XCTAssertEqual(report.outcomes.first?.facts, [fact("orientation")])
         XCTAssertEqual(
-            seq.entry("orientation"), .init(value: .undersideUp, known: .observed, confidence: 0.85, sources: ["change"]))
+            seq.entry("orientation"),
+            .init(value: .undersideUp, known: .observed, confidence: 0.85, sources: ["change"]))
         XCTAssertEqual(seq.done[step("flip_device")], .expected)
         XCTAssertEqual(seq.next, [step("peel_foot")])
 
@@ -119,7 +120,8 @@ final class SequencerLabelTests: XCTestCase {
         XCTAssertEqual(outcome.step, step("pry_cover"))
         XCTAssertEqual(outcome.unmet, [fact("screw_3"): [.absent]])
         XCTAssertEqual(outcome.mistake, .transposition)
-        XCTAssertEqual(seq.entry("cover"), .init(value: .removed, known: .observed, confidence: 0.9, sources: ["depth", "change"]))
+        XCTAssertEqual(
+            seq.entry("cover"), .init(value: .removed, known: .observed, confidence: 0.9, sources: ["depth", "change"]))
         XCTAssertEqual(seq.done[step("pry_cover")], .outOfOrder)
         XCTAssertEqual(seq.next, [step("remove_screw_3")])
         XCTAssertEqual(report.raised.map(\.label), [.outOfOrder])
@@ -200,7 +202,8 @@ final class SequencerLabelTests: XCTestCase {
         XCTAssertEqual(report.labels, [.offGraph])
         XCTAssertNil(report.outcomes.first?.step)
         XCTAssertEqual(report.outcomes.first?.facts, [fact("wifi_card")])
-        XCTAssertEqual(seq.entry("wifi_card"), .init(value: .raised, known: .observed, confidence: 0.9, sources: ["depth"]))
+        XCTAssertEqual(
+            seq.entry("wifi_card"), .init(value: .raised, known: .observed, confidence: 0.9, sources: ["depth"]))
         XCTAssertEqual(seq.next, [step("unplug_battery")])
     }
 
@@ -211,7 +214,8 @@ final class SequencerLabelTests: XCTestCase {
         let report = try seq.receive(
             gateOutput(confirmations: [update("screw_1", "present", confidence: 0.93, sources: ["crop"])]))
         XCTAssertEqual(report.labels, [.noChange])
-        XCTAssertEqual(seq.entry("screw_1"), .init(value: .present, known: .observed, confidence: 0.93, sources: ["crop"]))
+        XCTAssertEqual(
+            seq.entry("screw_1"), .init(value: .present, known: .observed, confidence: 0.93, sources: ["crop"]))
         XCTAssertEqual(seq.done, [:])
         XCTAssertEqual(seq.next, [step("power_off")])
     }

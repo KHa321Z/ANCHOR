@@ -8,7 +8,8 @@ import XCTest
 final class SequencerRecordTests: XCTestCase {
     func testTheStartingStateIsTheGraphsStartingValues() throws {
         let seq = try makeSequencer()
-        XCTAssertEqual(seq.entry("battery_connector"), .init(value: .plugged, known: .assumed, confidence: 1, sources: []))
+        XCTAssertEqual(
+            seq.entry("battery_connector"), .init(value: .plugged, known: .assumed, confidence: 1, sources: []))
         XCTAssertEqual(seq.entry("orientation")?.known, .observed)
         XCTAssertEqual(seq.state.entries.count, seq.graph.facts.count)
         XCTAssertEqual(seq.gateState["battery_connector"], Gate.Recorded("plugged", .assumed))
@@ -48,11 +49,23 @@ final class SequencerRecordTests: XCTestCase {
                 { try seq.receive(gateOutput(changes: [update("screw_1", "absent"), update("screw_9", "absent")])) },
                 .unknownFact("screw_9")
             ),
-            ("unknown value", { try seq.receive(gateOutput(changes: [update("screw_1", "open")])) }, .unknownValue(fact: "screw_1", value: "open")),
-            ("value of another kind", { try seq.receive(gateOutput(changes: [update("screw_1", "plugged")])) }, .unknownValue(fact: "screw_1", value: "plugged")),
+            (
+                "unknown value", { try seq.receive(gateOutput(changes: [update("screw_1", "open")])) },
+                .unknownValue(fact: "screw_1", value: "open")
+            ),
+            (
+                "value of another kind", { try seq.receive(gateOutput(changes: [update("screw_1", "plugged")])) },
+                .unknownValue(fact: "screw_1", value: "plugged")
+            ),
             ("unknown step", { try seq.tap(.markDone(step("remove_screw_9"))) }, .unknownStep("remove_screw_9")),
-            ("unknown recovery step", { try seq.follow(.init(path: [step("fly")], restores: [:])) }, .unknownStep("fly")),
-            ("score out of range", { try seq.answer(vlm("battery_connector", .unplugged, .confirmed, confidence: 1.2)) }, .notAScore(1.2)),
+            (
+                "unknown recovery step", { try seq.follow(.init(path: [step("fly")], restores: [:])) },
+                .unknownStep("fly")
+            ),
+            (
+                "score out of range",
+                { try seq.answer(vlm("battery_connector", .unplugged, .confirmed, confidence: 1.2)) }, .notAScore(1.2)
+            ),
         ]
         for (name, call, expected) in refusals {
             XCTAssertThrowsError(try call(), name) { XCTAssertEqual($0 as? Sequencer.InputError, expected, name) }

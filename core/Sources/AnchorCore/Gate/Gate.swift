@@ -209,6 +209,7 @@ public struct Gate: Sendable {
     // MARK: - Contacts (5.5.3)
 
     private mutating func readContacts(_ contacts: [Contact], trusted: Bool, at t: Double, out: inout Output) {
+        let sentKeys = Set(touches.filter(\.value.sent).keys)
         var seen = Set<TouchKey>()
         // When registration is not trusted, only targets found by their appearance are checked.
         for contact in contacts where (trusted || contact.byAppearance) && isTouching(contact) {
@@ -235,6 +236,11 @@ public struct Gate: Sendable {
             if !touch.sent, settings.contactOnset == .restartsOnAbsence { return false }
             return t - touch.lastSeen < settings.tConf
         }
+        // A sent contact that has gone is reported as ended (5.6.5).
+        let ended = seen.union(touches.keys)
+        out.endedContacts = sentKeys.subtracting(ended)
+            .map { ContactEnd(track: $0.track, region: $0.region) }
+            .sorted { ($0.track, $0.region) < ($1.track, $1.region) }
     }
 
     /// Below `h_touch`, and a tool's tip in the region or a hand mask over `touch_share` of it (5.4.4).

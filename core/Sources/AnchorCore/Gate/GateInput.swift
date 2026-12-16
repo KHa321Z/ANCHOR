@@ -9,7 +9,7 @@ extension Gate {
     public typealias Value = String
 
     /// How a value in the state is known (report 5.2.1; `known` in the vocabulary).
-    public enum Known: String, Codable, Equatable, Sendable {
+    public enum Known: String, Codable, CaseIterable, Equatable, Sendable {
         case observed, assumed, inferred
     }
 

@@ -16,6 +16,7 @@ final class SequencerWriterTests: XCTestCase {
         "s.state = s.state",
         "s.state.entries = [:]",
         "s.state.entries[FactID(\"power\")] = nil",
+        "var copy = s.state; copy.entries = [:]; _ = copy",
         "s.done = [:]",
         "s.done[StepID(\"power_off\")] = .expected",
         "s.pending = []",
@@ -79,7 +80,8 @@ final class SequencerWriterTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let snippet = folder.appendingPathComponent("snippet.swift")
-        try (["@testable import AnchorCore"] + lines).joined(separator: "\n").write(to: snippet, atomically: true, encoding: .utf8)
+        try (["@testable import AnchorCore"] + lines).joined(separator: "\n").write(
+            to: snippet, atomically: true, encoding: .utf8)
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
