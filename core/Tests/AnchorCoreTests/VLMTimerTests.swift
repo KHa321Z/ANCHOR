@@ -204,6 +204,17 @@ final class VLMTimerTests: XCTestCase {
         try unanswered.show(["power_off"], at: 0)
         try unanswered.run(until: 100)
         XCTAssertEqual(unanswered.sendTimes(.secondStall), [90])
+
+        // A heartbeat answered before the last restart describes an older state: not reused.
+        var stale = try Simulation(try vlmSettings(secondStall: .reuseHeartbeat))
+        stale.reply = { request in request.id == 1 ? VLM.Reply(outcome: .answered) : VLM.Reply(outcome: .timedOut) }
+        try stale.show(["power_off"], at: 0)
+        try stale.run(until: 41.5)
+        try stale.progress(at: 42)
+        try stale.run(until: 140)
+        XCTAssertEqual(stale.sendTimes(.heartbeat), [40, 80, 120])
+        XCTAssertEqual(stalls(stale).map(\.0), [87, 132])
+        XCTAssertEqual(stale.sendTimes(.secondStall), [132])
     }
 
     /// Time comes from outside and never goes back (AGENTS.md Section 7).
