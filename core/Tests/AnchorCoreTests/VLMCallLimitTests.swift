@@ -64,7 +64,7 @@ final class VLMCallLimitTests: XCTestCase {
     /// second, each answered in a second: no span of 60 s holds more than `vlm_call_limit` starts,
     /// and the limit is reached, not undershot.
     func testAtMostThreeCallsAMinute() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         let limit = sim.scheduler.settings.callLimit
         XCTAssertEqual(limit, 3)
         for i in 0..<600 { try sim.ask([verify(i + 1)], at: Double(i)) }
@@ -85,7 +85,7 @@ final class VLMCallLimitTests: XCTestCase {
         let settings = try VLM.Settings(
             heartbeat: base.heartbeat, stallTimer: base.stallTimer, callLimit: base.callLimit, cooldown: 0,
             cooldownFrom: .callStart)
-        var sim = try Simulation(settings)
+        var sim = try SchedulerSimulation(settings)
         try sim.ask((1...10).map { verify($0) }, at: 0)
         try sim.run(until: 130)
         XCTAssertEqual(sim.sendTimes(.verify), [0, 0, 0, 60, 60, 60, 120, 120, 120])
@@ -98,7 +98,7 @@ final class VLMCallLimitTests: XCTestCase {
         let settings = try VLM.Settings(
             heartbeat: base.heartbeat, stallTimer: base.stallTimer, callLimit: 2.5, cooldown: 0,
             cooldownFrom: .callStart)
-        var sim = try Simulation(settings)
+        var sim = try SchedulerSimulation(settings)
         try sim.ask((1...9).map { verify($0) }, at: 0)
         try sim.run(until: 150)
         XCTAssertEqual(sim.sendTimes(.verify), [0, 0, 0, 72, 72, 72, 144, 144, 144])
@@ -109,7 +109,7 @@ final class VLMCallLimitTests: XCTestCase {
     func testTheCooldownRunsFromTheEndOrTheStartOfACall() throws {
         let expected: [(VLM.CooldownFrom, [Double])] = [(.callEnd, [0, 8 + 5]), (.callStart, [0, 5])]
         for (from, times) in expected {
-            var sim = try Simulation(try vlmSettings(cooldownFrom: from))
+            var sim = try SchedulerSimulation(try vlmSettings(cooldownFrom: from))
             sim.latency = 8
             try sim.ask([verify(1), verify(2, "screw_2")], at: 0)
             try sim.run(until: 30)

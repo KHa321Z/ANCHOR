@@ -17,7 +17,7 @@ final class VLMReplyTests: XCTestCase {
     }
 
     /// The events other than sends and unanswered calls of other reasons.
-    private func questionNotices(_ sim: Simulation) -> [(Double, VLM.Event)] {
+    private func questionNotices(_ sim: SchedulerSimulation) -> [(Double, VLM.Event)] {
         sim.notices.compactMap { entry in
             switch entry.event {
             case .moveCamera, .askTap: (entry.t, entry.event)
@@ -43,7 +43,7 @@ final class VLMReplyTests: XCTestCase {
     /// (FR-07), and the VLM is not asked again.
     func testAVerifyWithNoAnswerIsAskedOnceMoreThenGoesToATap() throws {
         for outcome in [VLM.CallOutcome.inconclusive, .timedOut, .refused] {
-            var sim = try Simulation()
+            var sim = try SchedulerSimulation()
             sim.reply = { _ in VLM.Reply(outcome: outcome) }
             try sim.ask([.facts(screw)], at: 0)
             try sim.run(until: 100)
@@ -61,7 +61,7 @@ final class VLMReplyTests: XCTestCase {
 
     /// An answer outside the question's allowed list counts as no answer (invariant 11, IOS-12).
     func testAnAnswerOutsideTheAllowedListCountsAsNoAnswer() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         sim.reply = { request in
             request.reason == .verify
                 ? VLM.Reply(outcome: .answered, results: [self.result("screw_1", .present, .confirmed)])
@@ -79,7 +79,7 @@ final class VLMReplyTests: XCTestCase {
     /// Only the facts still unsettled are asked again, so each call stays one specific question.
     func testOnlyTheUnsettledFactsAreAskedAgain() throws {
         let tie = question(3, .verify, [fact("screw_1"): [.absent], fact("screw_2"): [.absent]])
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         sim.reply = { request in
             guard request.attempt == 1 else { return plainReply(request) }
             return VLM.Reply(
@@ -99,7 +99,7 @@ final class VLMReplyTests: XCTestCase {
     /// asked to move the camera, and is never handed to a tap (5.8.4, invariant 5).
     func testAHazardQuestionIsRepeatedAndNeverGoesToATap() throws {
         let hazard = question(4, .hazardClear, [fact("battery_connector"): [.unplugged]])
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         sim.reply = { _ in VLM.Reply(outcome: .inconclusive) }
         try sim.ask([.facts(hazard)], at: 0)
         try sim.run(until: 200)
@@ -111,7 +111,7 @@ final class VLMReplyTests: XCTestCase {
 
     /// The reasons that are not questions about facts are not asked again; the caller is told.
     func testOtherReasonsAreNotAskedAgain() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         sim.reply = { _ in VLM.Reply(outcome: .timedOut) }
         try sim.ask([.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")])], at: 0)
         try sim.run(until: 30)
@@ -124,7 +124,7 @@ final class VLMReplyTests: XCTestCase {
     /// A reply to a question the sequencer has closed meanwhile is not passed on: it could settle a
     /// newer question about the same fact (INC-40).
     func testAReplyToAClosedQuestionIsNotPassedOn() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.ask([.facts(screw)], at: 0)
         try sim.retain([], at: 0.5)
         try sim.run(until: 2)

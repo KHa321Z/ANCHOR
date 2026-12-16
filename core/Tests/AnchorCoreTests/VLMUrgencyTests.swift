@@ -29,7 +29,7 @@ final class VLMUrgencyTests: XCTestCase {
     /// out, they leave most urgent first, and asked in the same tier, first asked, first sent. The
     /// heartbeat comes 40 s after the last of them.
     func testWaitingCallsLeaveInUrgencyOrder() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.ask([.user("Is this the right drive?")], at: 0)
         let waiting: [VLM.Subject] = [
             .secondStall(steps: [step("pry_cover")]), .user("Which screwdriver?"),
@@ -55,7 +55,7 @@ final class VLMUrgencyTests: XCTestCase {
     /// questions that keep arriving do not get ahead of it, and neither does one asked at the same
     /// moment it becomes free.
     func testAHazardQuestionIsNeverStarved() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.ask((1...6).map { verify($0) } + [.user("Which screwdriver?")], at: 0)
         try sim.run(until: 20)
         XCTAssertEqual(sim.sendTimes(.verify), [0, 6, 12])
@@ -70,7 +70,7 @@ final class VLMUrgencyTests: XCTestCase {
 
     /// A hazard question asked again after no answer stays at the head of the queue (5.8.4).
     func testAHazardQuestionAskedAgainStaysAtTheHead() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         sim.reply = { request in
             request.reason == .hazardClear ? VLM.Reply(outcome: .inconclusive) : plainReply(request)
         }
@@ -83,7 +83,7 @@ final class VLMUrgencyTests: XCTestCase {
 
     /// A question already waiting, out or waiting for a tap is not queued twice.
     func testAQuestionIsAskedOnce() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.ask([verify(1), verify(2), verify(1)], at: 0)
         try sim.ask([verify(1), verify(2)], at: 0.5)
         try sim.run(until: 30)
@@ -97,7 +97,7 @@ final class VLMUrgencyTests: XCTestCase {
 
     /// A question the sequencer has closed, by a tap or another answer, leaves the queue (5.6.4).
     func testAClosedQuestionLeavesTheQueue() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         let first = question(1, .verify, [fact("screw_1"): [.absent]])
         let second = question(2, .verify, [fact("screw_2"): [.absent]])
         try sim.ask([.facts(first), .facts(second)], at: 0)

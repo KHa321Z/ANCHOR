@@ -5,7 +5,7 @@ import XCTest
 
 /// The heartbeat and the stall timer (report 5.7.3, 5.8.2), on a simulated clock.
 final class VLMTimerTests: XCTestCase {
-    private func stalls(_ sim: Simulation) -> [(Double, VLM.Event)] {
+    private func stalls(_ sim: SchedulerSimulation) -> [(Double, VLM.Event)] {
         sim.notices.filter { entry in
             switch entry.event {
             case .firstStall, .secondStall: true
@@ -15,7 +15,8 @@ final class VLMTimerTests: XCTestCase {
     }
 
     private func assertStalls(
-        _ sim: Simulation, _ expected: [(Double, VLM.Event)], file: StaticString = #filePath, line: UInt = #line
+        _ sim: SchedulerSimulation, _ expected: [(Double, VLM.Event)], file: StaticString = #filePath,
+        line: UInt = #line
     ) {
         let got = stalls(sim)
         XCTAssertEqual(got.map(\.0), expected.map(\.0), file: file, line: line)
@@ -27,7 +28,7 @@ final class VLMTimerTests: XCTestCase {
     /// Done when: heartbeat 40 s. With no other call, the heartbeat calls 40 s after the session
     /// starts and 40 s after each call, never sooner.
     func testTheHeartbeatCallsFortySecondsAfterTheLastCall() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         XCTAssertEqual(sim.scheduler.settings.heartbeat, 40)
         try sim.run(until: 39.5)
         XCTAssertTrue(sim.sent.isEmpty)
@@ -39,7 +40,7 @@ final class VLMTimerTests: XCTestCase {
     /// Every call restarts the heartbeat, so two calls never happen back to back without reason
     /// (5.8.2).
     func testEveryCallRestartsTheHeartbeat() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.ask([.facts(question(1, .verify, [fact("screw_1"): [.absent]]))], at: 30)
         try sim.run(until: 115)
         XCTAssertEqual(sim.sendTimes(.verify), [30])
@@ -49,7 +50,7 @@ final class VLMTimerTests: XCTestCase {
     /// A heartbeat that falls due while other calls wait is skipped (5.8.5): it is not even queued,
     /// and the call that goes restarts it.
     func testAHeartbeatDueWhileCallsWaitIsSkipped() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         let asked = (1...4).map { VLM.Subject.facts(question($0, .verify, [FactID("screw_\($0)"): [.absent]])) }
         try sim.ask(asked, at: 0)
         // Sent at 0, 6 and 12; the fourth waits for the minute. The heartbeat falls due at 52.
@@ -63,7 +64,7 @@ final class VLMTimerTests: XCTestCase {
     /// A heartbeat queued because the minute's limit was used up is dropped when another call goes
     /// first, since that call restarts it.
     func testAQueuedHeartbeatIsDroppedWhenAnotherCallGoes() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         let asked = (1...3).map { VLM.Subject.facts(question($0, .verify, [FactID("screw_\($0)"): [.absent]])) }
         try sim.ask(asked, at: 0)
         try sim.run(until: 52)
@@ -82,7 +83,7 @@ final class VLMTimerTests: XCTestCase {
     func testTheFirstStallComesAtFortyFiveSecondsAndOnlyTheSecondCalls() throws {
         let graph = try storageGraph()
         XCTAssertEqual(graph.steps.first { $0.id == step("power_off") }?.expectedS, 45)
-        var sim = try Simulation(graph: graph)
+        var sim = try SchedulerSimulation(graph: graph)
         XCTAssertEqual(sim.scheduler.settings.stallTimer, 45)
         try sim.show(["power_off"], at: 0)
         try sim.run(until: 44.5)
@@ -104,7 +105,7 @@ final class VLMTimerTests: XCTestCase {
 
     /// The timer restarts whenever a change is confirmed (5.7.3).
     func testAConfirmedChangeRestartsTheStallTimer() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.show(["power_off"], at: 0)
         try sim.progress(at: 30)
         try sim.run(until: 130)
@@ -118,7 +119,7 @@ final class VLMTimerTests: XCTestCase {
 
     /// A change confirmed at the very moment a stall falls due wins: no stall.
     func testProgressAtTheMomentOfAStallPreventsIt() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.show(["power_off"], at: 0)
         try sim.progress(at: 45)
         try sim.run(until: 89.5)
@@ -127,7 +128,7 @@ final class VLMTimerTests: XCTestCase {
 
     /// A new displayed step restarts the timer; showing the same step again does not.
     func testANewStepRestartsTheTimer() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.show(["power_off"], at: 0)
         try sim.show(["power_off"], at: 20)
         try sim.show(["flip_device"], at: 40)
@@ -151,7 +152,7 @@ final class VLMTimerTests: XCTestCase {
             (["remove_hidden_screw"], 12),
         ]
         for (steps, first) in cases {
-            var sim = try Simulation(settings, graph: graph)
+            var sim = try SchedulerSimulation(settings, graph: graph)
             try sim.show(steps, at: 0)
             try sim.run(until: 2 * first)
             XCTAssertEqual(stalls(sim).map(\.0), [first, 2 * first], "\(steps)")
@@ -160,7 +161,7 @@ final class VLMTimerTests: XCTestCase {
 
     /// A second-stall call still waiting when progress comes is dropped: the step is moving again.
     func testAWaitingSecondStallCallIsDroppedOnProgress() throws {
-        var sim = try Simulation()
+        var sim = try SchedulerSimulation()
         try sim.show(["power_off"], at: 0)
         try sim.run(until: 49.5)
         let asked = (1...2).map { VLM.Subject.facts(question($0, .verify, [FactID("screw_\($0)"): [.absent]])) }
@@ -180,12 +181,12 @@ final class VLMTimerTests: XCTestCase {
     /// question (Table 5.9). `reuse_heartbeat`: a heartbeat answered since the timer last restarted
     /// is reused instead of a new call (5.8.2).
     func testTheSecondStallCallsOrReusesARecentHeartbeat() throws {
-        var called = try Simulation(try vlmSettings(secondStall: .newCall))
+        var called = try SchedulerSimulation(try vlmSettings(secondStall: .newCall))
         try called.show(["power_off"], at: 0)
         try called.run(until: 100)
         XCTAssertEqual(called.sendTimes(.secondStall), [90])
 
-        var reused = try Simulation(try vlmSettings(secondStall: .reuseHeartbeat))
+        var reused = try SchedulerSimulation(try vlmSettings(secondStall: .reuseHeartbeat))
         try reused.show(["power_off"], at: 0)
         try reused.run(until: 100)
         let heartbeat = try XCTUnwrap(reused.sent.last { $0.request.reason == .heartbeat })
@@ -199,14 +200,14 @@ final class VLMTimerTests: XCTestCase {
         XCTAssertEqual(reused.sendTimes(.secondStall), [])
 
         // With no heartbeat answered since the restart, the second stall calls after all.
-        var unanswered = try Simulation(try vlmSettings(secondStall: .reuseHeartbeat))
+        var unanswered = try SchedulerSimulation(try vlmSettings(secondStall: .reuseHeartbeat))
         unanswered.reply = { _ in VLM.Reply(outcome: .timedOut) }
         try unanswered.show(["power_off"], at: 0)
         try unanswered.run(until: 100)
         XCTAssertEqual(unanswered.sendTimes(.secondStall), [90])
 
         // A heartbeat answered before the last restart describes an older state: not reused.
-        var stale = try Simulation(try vlmSettings(secondStall: .reuseHeartbeat))
+        var stale = try SchedulerSimulation(try vlmSettings(secondStall: .reuseHeartbeat))
         stale.reply = { request in request.id == 1 ? VLM.Reply(outcome: .answered) : VLM.Reply(outcome: .timedOut) }
         try stale.show(["power_off"], at: 0)
         try stale.run(until: 41.5)

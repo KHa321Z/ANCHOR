@@ -48,7 +48,7 @@ func plainReply(_ request: VLM.Request) -> VLM.Reply {
 
 /// A session of the scheduler on a simulated clock. Each tick delivers the replies that are due,
 /// then lets the scheduler act; every call it sends is answered `latency` seconds later.
-struct Simulation {
+struct SchedulerSimulation {
     var scheduler: VLM.Scheduler
     /// Seconds a reply takes.
     var latency = 1.0
