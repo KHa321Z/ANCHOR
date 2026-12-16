@@ -132,8 +132,8 @@ public struct TriggerPolicy: Sendable {
     /// The C8 motion asset that draws each motion kind.
     public let motionAssets: [MotionKind: AssetName]
 
-    /// The hazard rules and the reassembly exceptions that stand.
-    public private(set) var hazards: HazardDisplay
+    /// The hazard rules, as read from the sequencer.
+    public let hazards: HazardDisplay
     /// The ids shown by the last run.
     public private(set) var onScreen: Set<String> = []
     /// The number of runs so far, so the next run's `seq`.
@@ -164,8 +164,6 @@ public struct TriggerPolicy: Sendable {
     public mutating func run(_ sequencer: Sequencer, _ events: Events) throws -> WidgetCommands {
         try check(sequencer, events)
         lastT = events.t
-        hazards.follow(events.reports)
-        hazards.check(sequencer)
         follow(events.reports, sequencer)
         let current = currentStep(sequencer)
         if let underWay, underWay.step != current?.id { self.underWay = nil }

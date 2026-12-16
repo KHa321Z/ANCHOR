@@ -86,6 +86,30 @@ final class HazardDisplayTests: XCTestCase {
         assertNoWarningGaveWay(session.runs)
     }
 
+    /// While the exception is withdrawn, the sequencer holds the rule like any other: closing the
+    /// cover waits for the VLM, the W5 stays meanwhile, and only a confirmed answer ends it (5.9.1,
+    /// invariant 5, INC-39). With the exception standing, the cover is refit without a question.
+    func testAWithdrawnExceptionLetsOnlyTheVLMEndTheWarning() throws {
+        var session = try reassembled()
+        try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        try session.receive(gateOutput(contacts: [touch(10, .hand, "part:ssd")]))
+        XCTAssertEqual(session.sequencer.withdrawnExceptions, [HazardRuleID("battery_live")])
+        try session.receive(gateOutput(changes: [update("cover", "attached")]))
+        XCTAssertEqual(session.reports.last?.questions.map(\.reason), [.hazardClear])
+        XCTAssertEqual(session.sequencer.value("cover"), .removed)
+        XCTAssertEqual(try session.run().hazardBanners.count, 1)
+        try session.answer(vlm("cover", .attached, .confirmed))
+        XCTAssertEqual(session.sequencer.value("cover"), .attached)
+        XCTAssertTrue(try session.run().hazardBanners.isEmpty)
+
+        var standing = try reassembled()
+        try standing.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        try standing.receive(gateOutput(changes: [update("cover", "attached")]))
+        XCTAssertEqual(standing.reports.last?.questions, [])
+        XCTAssertEqual(standing.sequencer.value("cover"), .attached)
+        XCTAssertTrue(try standing.run().hazardBanners.isEmpty)
+    }
+
     /// The contact that plugs the battery in comes before the step is done, even in the same
     /// gate output, so it does not withdraw the exception.
     func testTheContactThatPlugsTheBatteryDoesNotCount() throws {
@@ -111,7 +135,7 @@ final class HazardDisplayTests: XCTestCase {
         let commands = try session.run()
         XCTAssertEqual(commands.hazardBanners.count, 1)
         XCTAssertNil(commands.widget("hazard.battery_live.reminder"))
-        XCTAssertTrue(session.policy.hazards.excepted.isEmpty)
+        XCTAssertFalse(session.sequencer.excepted(try XCTUnwrap(session.sequencer.graph.hazardRules.first)))
     }
 
     /// Plugged in early, out of plan order, the battery gets no exception (5.9.1).
@@ -141,12 +165,18 @@ final class HazardDisplayTests: XCTestCase {
         assertNoWarningGaveWay(session.runs)
     }
 
-    /// The policy needs every report: one it never saw grants nothing, so the warning shows.
-    func testAMissedReportGrantsNoException() throws {
+    /// The exception is the sequencer's, the one writer, not the policy's: a run that never saw
+    /// the report still shows what the sequencer holds, and so does a new policy.
+    func testTheExceptionIsTheSequencers() throws {
         var session = try reassembled()
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         session.reports = []
-        XCTAssertEqual(try session.run().hazardBanners.count, 1)
+        XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"))
+        var fresh = try TriggerPolicy(
+            graph: storageGraph(), settings: configPolicySettings(), motionAssets: fixtureMotionAssets())
+        let commands = try fresh.run(session.sequencer, .init(t: 100))
+        XCTAssertNotNil(commands.widget("hazard.battery_live.reminder"))
+        XCTAssertTrue(commands.hazardBanners.isEmpty)
     }
 
     /// The session to the end of the swap: battery unplugged, every inside step done.
