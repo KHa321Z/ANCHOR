@@ -11,7 +11,8 @@ decreases. And it checks that a reader splitting lines as validate.py does
 First it checks itself: every C6 case in contracts/fixtures/log/invalid.yaml, a header
 moved to the second line and a time that goes back must each fail.
 
-CI runs it in .github/workflows/core-log-schema.yml. From the repository root:
+CI runs it as `make check-log-schema`, in the ci-boot job of .github/workflows/ci.yml.
+From the repository root:
 
     python core/Tests/SessionLog/check_schema.py            # the .jsonl files here
     python core/Tests/SessionLog/check_schema.py FILE ...   # any other C6 logs
