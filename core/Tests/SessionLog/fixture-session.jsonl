@@ -1,0 +1,14 @@
+{"app":{"build":"17","device":"iPhone14,3","version":"0.1.0"},"config_hash":"0000000000000000000000000000000000000000000000000000000000000001","frames_recorded":false,"graph":{"confidence":"normal","hand_reviewed":true,"method":"vlm"},"graph_id":"fixture-1000-replace_storage-v1","model_id":"FIXTURE-1000","schema_version":"0.1.0","session_id":"s7f3k2q9","started_at":"2026-12-08T14:02:11+05:00","task":"replace_storage","type":"header"}
+{"group":1,"state":{"battery_connector":{"confidence":1,"known":"assumed","value":"plugged"},"cover":{"confidence":0.93,"known":"observed","sources":["change"],"value":"attached"},"power":{"confidence":1,"known":"assumed","value":"on"}},"step":"power_off","t":0,"type":"session_start"}
+{"group":1,"step":"power_off","t":0.1,"type":"step_shown","widget":"W4"}
+{"label":"expected","state":{"power":{"confidence":1,"known":"observed","sources":["tap"],"value":"off"}},"step":"power_off","t":6.4,"type":"step_done"}
+{"state":{"cover":{"confidence":0.88,"known":"observed","sources":["change","contact"],"value":"removed"}},"step":"unplug_battery","t":412.7,"type":"state_change"}
+{"override":true,"rule":"battery_live","step":"unplug_battery","t":412.7,"text":"Battery connected: unplug it before touching anything inside.","type":"hazard","widget":"W5"}
+{"t":430.2,"text":"Which way does the connector come out?","type":"question"}
+{"t":431,"type":"vlm_call","vlm":{"image":"frame","latency_ms":1810,"model":"mock-vlm","outcome":"answered","prompt_version":"user_question-0.1.0","provider":"mock","reason":"user_question","request_id":"req-0011","tokens":{"input":1450,"output":60}}}
+{"confidence":0.41,"label":"out_of_order_attempt","recovery":["unplug_battery"],"step":"unplug_battery","t":440.5,"text":"Stop: unplug the battery first.","type":"warning","widget":"W6"}
+{"label":"out_of_order_attempt","step":"unplug_battery","t":442,"type":"warning_disputed","widget":"W6"}
+{"t":455.3,"type":"vlm_call","vlm":{"facts":["battery_connector"],"image":"crops","latency_ms":2140,"model":"mock-vlm","outcome":"answered","prompt_version":"hazard_clear-0.1.0","provider":"mock","reason":"hazard_clear","request_id":"req-0007","results":[{"confidence":0.86,"fact":"battery_connector","result":"confirmed","value":"unplugged"}],"tokens":{"input":980,"output":40}}}
+{"label":"expected","state":{"battery_connector":{"confidence":0.86,"known":"observed","sources":["change","vlm"],"value":"unplugged"}},"step":"unplug_battery","t":457.5,"type":"step_done"}
+{"rule":"battery_live","t":457.5,"type":"hazard_cleared"}
+{"outcome":"completed","t":1520,"type":"session_end"}
