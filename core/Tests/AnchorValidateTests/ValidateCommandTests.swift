@@ -110,4 +110,39 @@ final class ValidateCommandTests: XCTestCase {
         XCTAssertTrue(result.errorOutput.hasPrefix("missing.json: cannot read"), result.errorOutput)
         XCTAssertEqual(result.output, "valid.json: valid\n")
     }
+
+    /// With `--json`, every file named gets its line, even one that cannot be read or
+    /// written, so a caller can pair the lines with its files.
+    func testJSONHasALineForEveryFileEvenOnAFileError() throws {
+        func reports(_ result: ValidateCommand.Result) throws -> [ValidateCommand.FileReport] {
+            try result.output.split(separator: "\n").map {
+                try JSONDecoder().decode(ValidateCommand.FileReport.self, from: Data($0.utf8))
+            }
+        }
+        var result = command.run(["--json", "missing.json", "valid.json"])
+        XCTAssertEqual(result.status, 2)
+        var lines = try reports(result)
+        XCTAssertEqual(lines.map(\.file), ["missing.json", "valid.json"])
+        XCTAssertEqual(lines.map(\.valid), [false, true])
+        XCTAssertEqual(lines[0].errors, [])
+        XCTAssertEqual(lines[0].fileError, "missing.json: cannot read")
+        XCTAssertNil(lines[1].fileError)
+        XCTAssertFalse(result.output.contains("file_error\":null"), result.output)
+
+        result = command.run(["--json", "--add-structure", "--output", "built.json", "missing.json"])
+        XCTAssertEqual(result.status, 2)
+        lines = try reports(result)
+        XCTAssertEqual(lines.map(\.file), ["missing.json"])
+        XCTAssertEqual(lines.first?.fileError, "missing.json: cannot read")
+
+        let readOnly = ValidateCommand(
+            read: command.read, write: { _, _ in throw CocoaError(.fileWriteNoPermission) })
+        result = readOnly.run(["--json", "--add-structure", "--output", "built.json", "model.json"])
+        XCTAssertEqual(result.status, 2)
+        lines = try reports(result)
+        XCTAssertEqual(lines.map(\.file), ["model.json"])
+        XCTAssertEqual(lines.first?.valid, true)
+        XCTAssertEqual(lines.first?.fileError?.hasPrefix("built.json: cannot write"), true)
+        XCTAssertNil(files.contents["built.json"])
+    }
 }

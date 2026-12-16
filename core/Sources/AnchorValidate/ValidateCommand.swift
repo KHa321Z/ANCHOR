@@ -16,7 +16,8 @@ struct ValidateCommand {
         of AGENTS.md invariant 3. Prints "<file>: valid", or one line per error:
         "<file>: <kind> at \"<JSON Pointer>\": <message>".
 
-          --json           one JSON object per file: {"file", "valid", "errors"}
+          --json           one JSON object per file named: {"file", "valid", "errors"}, and
+                           "file_error" if the file could not be read or the output written
           --add-structure  add the reversal steps, reassembly phase, safety rules and pending
                            fixes to a graph as the model wrote it, then validate it; write it
                            to --output, marked validated, only if it passes
@@ -32,11 +33,19 @@ struct ValidateCommand {
         var errorOutput = ""
     }
 
-    /// One file's result, as `--json` writes it.
+    /// One file's result, as `--json` writes it. A file that cannot be read, or whose
+    /// built graph cannot be written, still gets its line, with `file_error` saying why
+    /// (`valid` is about the graph: false when it was not read).
     struct FileReport: Codable, Equatable {
         var file: String
         var valid: Bool
         var errors: [GraphValidationError]
+        var fileError: String?
+
+        enum CodingKeys: String, CodingKey {
+            case file, valid, errors
+            case fileError = "file_error"
+        }
     }
 
     func run(_ arguments: [String]) -> Result {
@@ -69,6 +78,9 @@ struct ValidateCommand {
         for file in files {
             guard let data = try? read(file) else {
                 result.errorOutput += "\(file): cannot read\n"
+                if json {
+                    result.output += report(file, [], json: true, valid: false, fileError: "\(file): cannot read")
+                }
                 result.status = 2
                 continue
             }
@@ -81,7 +93,11 @@ struct ValidateCommand {
 
     /// Adds the structure to one graph and writes it if it then passes.
     private func complete(_ file: String, output: String, json: Bool) -> Result {
-        guard let data = try? read(file) else { return Result(status: 2, errorOutput: "\(file): cannot read\n") }
+        guard let data = try? read(file) else {
+            let problem = "\(file): cannot read"
+            let line = json ? report(file, [], json: true, valid: false, fileError: problem) : ""
+            return Result(status: 2, output: line, errorOutput: problem + "\n")
+        }
         let validated: ValidatedGraph
         do throws(GraphValidationFailure) {
             validated = try ValidatedGraph(try GraphValidator.read(jsonData: data).addingStructure())
@@ -91,16 +107,20 @@ struct ValidateCommand {
         do {
             try write(validated.graph.jsonData(), output)
         } catch {
-            return Result(status: 2, errorOutput: "\(output): cannot write: \(error)\n")
+            let problem = "\(output): cannot write: \(error)"
+            let line = json ? report(file, [], json: true, fileError: problem) : ""
+            return Result(status: 2, output: line, errorOutput: problem + "\n")
         }
         return Result(status: 0, output: report(file, [], json: json))
     }
 
-    private func report(_ file: String, _ errors: [GraphValidationError], json: Bool) -> String {
+    private func report(
+        _ file: String, _ errors: [GraphValidationError], json: Bool, valid: Bool? = nil, fileError: String? = nil
+    ) -> String {
         if json {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            let line = FileReport(file: file, valid: errors.isEmpty, errors: errors)
+            let line = FileReport(file: file, valid: valid ?? errors.isEmpty, errors: errors, fileError: fileError)
             return ((try? encoder.encode(line)).flatMap { String(data: $0, encoding: .utf8) } ?? "") + "\n"
         }
         if errors.isEmpty { return "\(file): valid\n" }
