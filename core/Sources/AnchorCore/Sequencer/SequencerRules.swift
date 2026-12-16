@@ -227,9 +227,14 @@ extension Sequencer {
 
     // MARK: - Hazards (5.9.1)
 
-    /// The changes not confirmed by the VLM that would end a hazard rule, which therefore wait for
-    /// it (5.9.1, invariant 5). A change ends a rule when the rule holds without it and not with it,
-    /// or when the rule holds without all the unconfirmed changes to its facts together.
+    /// The changes not confirmed by the VLM that would end a hazard rule, or stop it from starting,
+    /// which therefore wait for it (5.8.1, 5.9.1; invariants 5 and 16).
+    ///
+    /// A change that moves a rule's own part (`battery_connector`) out of the rule's values always
+    /// waits, whether or not the rule holds now: otherwise a tap while the cover is still on would
+    /// keep the hazard from ever starting (review R1). A change to another fact of the rule waits
+    /// when the rule holds without it and not with it, or holds without all the unconfirmed changes
+    /// to its facts together.
     func hazardEnding(_ delta: [FactID: Change]) -> [FactID] {
         var after: [FactID: FactValue] = state.entries.mapValues(\.value)
         for (fact, change) in delta { after[fact] = change.value }
@@ -242,6 +247,13 @@ extension Sequencer {
             return values
         }
         var ending = Set<FactID>()
+        for rule in graph.hazardRules {
+            if let change = delta[rule.part], !change.vlmConfirmed, let dangerous = rule.when[rule.part],
+                !dangerous.contains(change.value)
+            {
+                ending.insert(rule.part)
+            }
+        }
         for rule in graph.hazardRules where !excepted(rule) && !holds(rule.when, after) {
             let open = rule.when.keys.filter { delta[$0].map { !$0.vlmConfirmed } ?? false }
             if holds(rule.when, reverted(open)) {

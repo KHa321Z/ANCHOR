@@ -116,8 +116,43 @@ final class SequencerQuestionTests: XCTestCase {
         XCTAssertEqual(seq.value("battery_connector"), .plugged)
     }
 
-    /// Once the battery has been plugged back in as an expected step of reassembly, the rule's
-    /// reassembly exception holds (5.9.1), and refitting the cover needs no hazard question.
+    /// No tap can stop the battery hazard from starting (review R1). With the cover still attached,
+    /// or released mid-pry, the rule does not hold yet, but a tap that would unplug the connector
+    /// still waits for the VLM (5.8.1, 5.9.1; invariants 5 and 16). So when the cover comes off,
+    /// the hazard holds at once, and nothing inside may start.
+    func testATapBeforeTheCoverComesOffDoesNotUnplugTheBattery() throws {
+        let taps: [Sequencer.Tap] = [
+            .markDone(step("unplug_battery")), .confirmValue(fact("battery_connector"), .unplugged),
+        ]
+        for cover in ["attached", "released"] {
+            for tap in taps {
+                let name = "\(cover), \(tap)"
+                var seq = try makeSequencer()
+                try seq.play(accessSteps.dropLast().map { $0 })
+                let rule = try XCTUnwrap(seq.graph.hazardRules.first)
+                if cover == "released" { _ = try seq.receive(gateOutput(changes: [update("cover", "released")])) }
+
+                let tapped = try seq.tap(tap)
+                XCTAssertEqual(tapped.outcomes, [], name)
+                XCTAssertEqual(tapped.questions.map(\.reason), [.hazardClear], name)
+                XCTAssertEqual(seq.value("battery_connector"), .plugged, name)
+                XCTAssertNil(seq.done[step("unplug_battery")], name)
+
+                let opened = try seq.receive(gateOutput(changes: [update("cover", "removed")]))
+                XCTAssertEqual(opened.labels, [.expected], name)
+                XCTAssertTrue(seq.state.holds(rule.when), name)
+                XCTAssertEqual(seq.questions.map(\.reason), [.hazardClear], name)
+                let reach = try seq.receive(gateOutput(contacts: [touch(3, .tool("screwdriver"), "slot:ssd_screw")]))
+                XCTAssertNotEqual(reach.labels, [nil], name)
+
+                // Only the VLM's answer unplugs it.
+                let confirmed = try seq.answer(vlm("battery_connector", .unplugged, .confirmed))
+                XCTAssertEqual(confirmed.labels, [.expected], name)
+                XCTAssertFalse(seq.state.holds(rule.when), name)
+            }
+        }
+    }
+
     /// An effect written as inferred (Table 5.7) is no evidence either: with partial matching, a
     /// step identified by another of its effects does not unplug the battery in S. The VLM is asked,
     /// and its confirmation writes the withheld effect, labelling nothing again.
@@ -143,6 +178,8 @@ final class SequencerQuestionTests: XCTestCase {
         XCTAssertEqual(seq.done[step("unplug_battery")], .expected)
     }
 
+    /// Once the battery has been plugged back in as an expected step of reassembly, the rule's
+    /// reassembly exception holds (5.9.1), and refitting the cover needs no hazard question.
     func testTheReassemblyExceptionLetsTheCoverCloseWithoutAQuestion() throws {
         var seq = try makeSequencer()
         try seq.play(accessSteps)
