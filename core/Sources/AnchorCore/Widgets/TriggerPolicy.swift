@@ -185,8 +185,9 @@ public struct TriggerPolicy: Sendable {
         }
         // A step's highlight on a part its hazard's W1 already marks is that W1 (hazard.json).
         let marked = Set(proposals.filter { $0.forHazard != nil }.flatMap(\.targets))
-        proposals.removeAll { $0.origin != .vlm && $0.widgetClass == .w1 && $0.forHazard == nil && !$0.targets.isEmpty
-            && Set($0.targets).isSubset(of: marked)
+        proposals.removeAll {
+            $0.origin != .vlm && $0.widgetClass == .w1 && $0.forHazard == nil && !$0.targets.isEmpty
+                && Set($0.targets).isSubset(of: marked)
         }
 
         // 4. Priority order; the sort is stable, so equal ranks keep the order of collection.
@@ -295,7 +296,9 @@ public struct TriggerPolicy: Sendable {
                 throw InputError.noTargets(widgetClass)
             }
         }
-        for step in events.fixes.values.joined() where steps[step] == nil { throw InputError.unknownStep(step.rawValue) }
+        for step in events.fixes.values.joined() where steps[step] == nil {
+            throw InputError.unknownStep(step.rawValue)
+        }
     }
 }
 
@@ -314,7 +317,8 @@ extension TriggerPolicy.Settings: Decodable {
         let tau = try c.decode([String: Double].self, forKey: .tau)
         let core = try c.nestedContainer(keyedBy: CoreKey.self, forKey: .core)
         try self.init(
-            tau: Dictionary(uniqueKeysWithValues: WidgetClass.allCases.compactMap { w in tau[w.rawValue].map { (w, $0) } }),
+            tau: Dictionary(
+                uniqueKeysWithValues: WidgetClass.allCases.compactMap { w in tau[w.rawValue].map { (w, $0) } }),
             widgetLimit: c.decode(Int.self, forKey: .widgetLimit),
             stepNoteDimsOthers: core.decode(Bool.self, forKey: .stepNoteDimsOthers))
     }

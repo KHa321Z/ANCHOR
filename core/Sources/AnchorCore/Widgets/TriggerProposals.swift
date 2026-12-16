@@ -107,7 +107,8 @@ extension TriggerPolicy {
             let fix = events.fixes[warning.id] ?? sequencer.recovery?.path ?? warning.missing
             let damage = warning.label == .outOfOrder ? step.map { [$0.target] } : nil
             let text = WidgetText.corrective(
-                warning.label, fix: fix.compactMap { steps[$0]?.text }, damage: damage?.compactMap { name(of: $0) } ?? [])
+                warning.label, fix: fix.compactMap { steps[$0]?.text },
+                damage: damage?.compactMap { name(of: $0) } ?? [])
             let id = "warning.\(warning.id)"
             let content = WidgetCommand.Corrective(
                 label: warning.label, mistake: warning.mistake, text: text, fix: fix, checkDamage: damage)
@@ -173,7 +174,9 @@ extension TriggerPolicy {
                     content: .tool(WidgetCommand.Tool(tool: tool, bit: bit(for: current))), forceNew: stalled))
         }
         if current.widgets.contains(.w1) {
-            let marked = graph.steps.filter { $0.group == current.group && $0.widgets.contains(.w1) && isPart($0.target) }
+            let marked = graph.steps.filter {
+                $0.group == current.group && $0.widgets.contains(.w1) && isPart($0.target)
+            }
             let targets = unique(marked.map(\.target))
             let done = unique(marked.filter { sequencer.done[$0.id] != nil }.map(\.target))
             if !targets.isEmpty {
@@ -192,7 +195,8 @@ extension TriggerPolicy {
                 Candidate(
                     id: "\(current.id.rawValue).W2", origin: .step, step: current.id, anchor: part ? .part : .screen,
                     targets: part ? [current.target] : [], confidence: p,
-                    content: .movement(WidgetCommand.Movement(motion: current.motionSpec, asset: asset, endCue: endCue))))
+                    content: .movement(WidgetCommand.Movement(motion: current.motionSpec, asset: asset, endCue: endCue))
+                ))
         }
         if current.widgets.contains(.w4) {
             proposals.append(
