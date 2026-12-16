@@ -109,4 +109,17 @@ final class GateContactTests: XCTestCase {
         XCTAssertEqual(outs.contacts.map(\.region), ["edge:front", "edge:left", "slot:screw_1"])
         XCTAssertEqual(outs.contacts.last?.object, .hand)
     }
+
+    /// A sent contact is reported as ended once it has been absent for t_conf, so the sequencer can
+    /// keep a dismissed W6 suppressed until then (5.6.5, FR-11). A contact never sent never ends.
+    func testASentContactIsReportedOnceWhenItEnds() throws {
+        let touching: Set<Int> = Set(0...5).union(18...19)
+        for onset in [Gate.ContactOnset.restartsOnAbsence, .keepsStart] {
+            let outs = try feedContacts({ touching.contains($0) ? [try tool()] : [] }, frames: 31, onset: onset)
+            XCTAssertEqual(outs.contactFrames, [4], onset.rawValue)
+            // Last seen at frame 5 (0.625 s); t_conf of absence is reached at frame 9 (1.125 s).
+            XCTAssertEqual(outs.indices.filter { !outs[$0].endedContacts.isEmpty }, [9], onset.rawValue)
+            XCTAssertEqual(outs.flatMap(\.endedContacts), [Gate.ContactEnd(track: 1, region: "edge:front")])
+        }
+    }
 }

@@ -32,6 +32,13 @@ extension Gate {
         public let confidence: Double
     }
 
+    /// A sent contact that has ended: absent for `t_conf` (5.5.3). The sequencer keeps a dismissed
+    /// W6 from returning until the contact that caused it has ended (5.6.5, FR-11).
+    public struct ContactEnd: Equatable, Sendable {
+        public let track: Int
+        public let region: String
+    }
+
     /// What the gate sends the sequencer after one frame (Algorithm 2's output).
     public struct Output: Equatable, Sendable {
         /// Δ: facts whose value has clearly and lastingly changed from S.
@@ -44,6 +51,8 @@ extension Gate {
         public var unknown: [FactID] = []
         /// Facts in view and uncovered whose reading stayed unclear for `t_conf`, each reported once.
         public var ambiguous: [FactID] = []
+        /// Contacts sent in E earlier that have now ended, each reported once, sorted.
+        public var endedContacts: [ContactEnd] = []
 
         public init() {}
     }
