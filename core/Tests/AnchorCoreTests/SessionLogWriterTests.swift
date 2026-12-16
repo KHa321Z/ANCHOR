@@ -34,14 +34,17 @@ final class SessionLogWriterTests: XCTestCase {
     }
 
     /// The writer writes the contract's own valid fixtures, line by line, value for value.
+    /// Only the fixtures transcribed here: a fixture C6 adds later is validated by
+    /// `contracts/validate.py` and can be transcribed in a later core pull request, so a
+    /// contracts-only pull request can add one (review round 1, R2).
     func testWritesTheContractFixtures() throws {
-        let fixtures = try FileManager.default.contentsOfDirectory(
-            atPath: Repo.url("contracts/fixtures/log/valid").path)
-        XCTAssertEqual(
-            Set(fixtures), ["fixture-session.jsonl", "captive-screws.jsonl"], "transcribe a new fixture here")
         for (name, data) in try LogSessions.written() where name != "coverage" {
-            let fixture = try String(
-                contentsOf: Repo.url("contracts/fixtures/log/valid/\(name).jsonl"), encoding: .utf8)
+            let url = Repo.url("contracts/fixtures/log/valid/\(name).jsonl")
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                XCTFail("the contract fixture \(name).jsonl transcribed here is gone")
+                continue
+            }
+            let fixture = try String(contentsOf: url, encoding: .utf8)
             let expected = fixture.split(separator: "\n")
             let lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
             XCTAssertEqual(lines.count, expected.count, name)
@@ -52,9 +55,12 @@ final class SessionLogWriterTests: XCTestCase {
         }
     }
 
-    /// Each case of `contracts/fixtures/log/invalid.yaml` is either refused by the writer
-    /// at the place the case names, or cannot be written at all, because the Swift types
-    /// leave no way to: a closed list, a required field, or a closed object.
+    /// Each case of `contracts/fixtures/log/invalid.yaml` named here is either refused by
+    /// the writer at the place the case names, or cannot be written at all, because the
+    /// Swift types leave no way to: a closed list, a required field, or a closed object.
+    /// A case named here must still be in `invalid.yaml`. A case C6 adds later is applied
+    /// by `check_schema.py`'s self-test, so a contracts-only pull request can add one, and
+    /// its Swift mirror follows in a core pull request (review round 1, R2).
     func testRefusesWhatEachInvalidCaseBreaks() throws {
         let cases = try invalidLogCases()
         let header = LogSessions.fixtureHeader
@@ -125,9 +131,8 @@ final class SessionLogWriterTests: XCTestCase {
             "The log never holds the API key or other extra fields (AGENTS.md Section 10)":
                 "closed object: testFieldsAreTheContracts",
         ]
-        XCTAssertEqual(
-            Set(cases.keys), Set(refused.map(\.rule)).union(unwritable.keys),
-            "every case of invalid.yaml is accounted for here, and only those")
+        let named = Set(refused.map(\.rule)).union(unwritable.keys)
+        XCTAssertEqual(named.subtracting(cases.keys), [], "rules named here that invalid.yaml no longer has")
         for item in refused {
             XCTAssertEqual(refusal(item.header, item.events)?.place, cases[item.rule], item.rule)
         }

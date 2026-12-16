@@ -42,8 +42,8 @@ No ADR.
 **Why not in `make ci-core`.** The Makefile is BOOT's, and `check_pr.py` treats it as a gate file (`AGENTS.md` Section 5). The `swift:6.1.2-noble` image of the `ci-core` job has neither Python nor `jsonschema`. A lane workflow is the CORE lane's own path, so the check went there.
 
 **The other C6 rules, in Swift.** The writer checks every rule of C6, so that it never writes a line the schema rejects. The tests show this rule by rule:
-- Each case of `contracts/fixtures/log/invalid.yaml` is either refused at the place the case names (14 cases), or cannot be written, because a type rules it out (12: a closed list, a required field or a closed object).
-- The test fails if `invalid.yaml` gains or renames a case.
+- Each case of `contracts/fixtures/log/invalid.yaml` that the test names is either refused at the place the case names (14 cases), or cannot be written, because a type rules it out (12: a closed list, a required field or a closed object). Today that is every case.
+- The test fails if a case it names is renamed or removed, or now fails at another place. A case added to `invalid.yaml` does not fail it: `check_schema.py`'s self-test applies every C6 case, so a contracts-only pull request can add one, and its Swift mirror follows in a core pull request. The same holds for a new valid fixture (review round 1, R2).
 - The test fails if a closed list, a required field or a property of C6 changes and the Swift types do not follow.
 
 ## Departures from the report or the plan

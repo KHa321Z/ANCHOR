@@ -88,7 +88,8 @@ extension SessionLog {
         }
     }
 
-    /// The header as one line: `type` and `schema_version` first, then its fields.
+    /// The header as one line: its fields, with `type` and `schema_version` added. The
+    /// writer sorts the keys, so `type` is not the first key.
     struct HeaderLine: Encodable {
         let header: Header
 
