@@ -182,6 +182,9 @@ extension Sequencer {
     public struct Report: Equatable, Sendable {
         public internal(set) var outcomes: [Outcome] = []
         public internal(set) var questions: [Question] = []
+        /// The steps this call marked done, in order. A step whose hazard effect waited for the VLM
+        /// is done by the call that confirms it, not by the one that labelled it.
+        public internal(set) var completed: [StepID] = []
         public internal(set) var raised: [Warning] = []
         public internal(set) var cleared: [Warning] = []
         /// Warnings the user dismissed: C6 `warning_disputed`.
@@ -215,7 +218,17 @@ extension Sequencer {
         /// Effects of a step already labelled, held back because writing them would end a hazard:
         /// a confirmation writes them, and labels nothing again.
         var withheld: Assignment = [:]
+        /// The step those effects belong to, done once they are confirmed (review R3).
+        var completes: Completion?
         var answers: [FactID: Settled] = [:]
+    }
+
+    /// What marking a labelled step done involves (Table 5.7).
+    struct Completion: Equatable, Sendable {
+        let step: StepID
+        let label: Label
+        /// M, for SKIPPED: the steps that go on the pending list.
+        let missing: [StepID]
     }
 
     /// A sent contact, as the gate keys it when it ends: its track and its region.

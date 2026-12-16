@@ -322,6 +322,7 @@ public struct Sequencer: Sendable {
             // It has physically happened: S shows what did, and the step is done (5.6.4).
             for change in explained { write(change.fact, observed(change), &report) }
             done[step.id] = .outOfOrder
+            report.completed.append(step.id)
             outcome = Outcome(.outOfOrder, step: step.id)
             outcome.unmet = unmet
             outcome.missing = missing
@@ -329,26 +330,20 @@ public struct Sequencer: Sendable {
             raise(.outOfOrder, mistake, outcome, &report)
 
         case .recoveryStep, .expected, .skipped:
-            applyEffects(of: step, explained, &report)
+            var completion = Completion(step: step.id, label: .expected, missing: [])
             if case .skipped(let missing) = decision {
-                done[step.id] = .skipped
-                outcome = Outcome(.skipped, step: step.id)
-                outcome.missing = missing
-                for id in missing where !pending.contains(.skipped(id)) { pending.append(.skipped(id)) }
+                completion = Completion(step: step.id, label: .skipped, missing: missing)
             } else if decision == .recoveryStep {
-                done[step.id] = .recoveryStep
-                outcome = Outcome(.recoveryStep, step: step.id)
-                if let path = recovery?.path, let restores = recovery?.restores {
-                    recovery = Recovery(path: Array(path.dropFirst()), restores: restores)
-                }
-            } else {
-                done[step.id] = .expected
-                outcome = Outcome(.expected, step: step.id)
+                completion = Completion(step: step.id, label: .recoveryStep, missing: [])
             }
+            outcome = Outcome(completion.label, step: step.id)
+            outcome.missing = completion.missing
+            // A step whose effect would end a hazard is done only once the VLM confirms it (R3).
+            if applyEffects(of: step, explained, completing: completion, &report) { complete(completion, &report) }
 
         case .undone(let reversed):
             // A self-correction: the reversed step is asked for again.
-            applyEffects(of: step, explained, &report)
+            _ = applyEffects(of: step, explained, completing: nil, &report)
             done[reversed] = nil
             outcome = Outcome(.undone, step: step.id)
             outcome.reversed = reversed
@@ -357,27 +352,49 @@ public struct Sequencer: Sendable {
         return outcome
     }
 
+    /// Marks a labelled step done, with what its label adds to the record (Table 5.7).
+    private mutating func complete(_ completion: Completion, _ report: inout Report) {
+        done[completion.step] = completion.label
+        report.completed.append(completion.step)
+        for id in completion.missing where !pending.contains(.skipped(id)) { pending.append(.skipped(id)) }
+        if completion.label == .recoveryStep, let path = recovery?.path, path.first == completion.step,
+            let restores = recovery?.restores
+        {
+            recovery = Recovery(path: Array(path.dropFirst()), restores: restores)
+        }
+    }
+
     /// Applies eff(a): the effects seen in Δ as observed, the rest as inferred, at the mean
     /// confidence of the changes that identified the step (Table 5.7; INC-35). An inferred value
-    /// is no evidence, so one that would end a hazard is withheld and asked about (5.9.1).
-    private mutating func applyEffects(of step: Step, _ explained: [Change], _ report: inout Report) {
+    /// is no evidence, so one that would end a hazard is withheld and asked about (5.9.1), and the
+    /// step waits for the answer; if its fact already waits on a question, that answer brings the
+    /// value in instead. Returns whether the step can be marked done now (review R3).
+    private mutating func applyEffects(
+        of step: Step, _ explained: [Change], completing completion: Completion?, _ report: inout Report
+    ) -> Bool {
         for change in explained.sorted(by: { $0.fact.rawValue < $1.fact.rawValue }) {
             write(change.fact, observed(change), &report)
         }
         let seen = Set(explained.map(\.fact))
         let confidence = explained.map(\.confidence).reduce(0, +) / Double(max(explained.count, 1))
-        for fact in step.eff.keys.sortedByID() where !seen.contains(fact) && !waitingFacts.contains(fact) {
+        var doneNow = true
+        for fact in step.eff.keys.sortedByID() where !seen.contains(fact) {
             guard let value = step.eff[fact], state[fact]?.value != value else { continue }
             let inferred = Change(
                 fact: fact, value: value, confidence: confidence, sources: [], origin: .effect, vlmConfirmed: false)
-            if hazardEnding([fact: inferred]).isEmpty {
+            let endsHazard = !hazardEnding([fact: inferred]).isEmpty
+            if waitingFacts.contains(fact) {
+                if endsHazard { doneNow = false }
+            } else if !endsHazard {
                 write(fact, State.Entry(value: value, known: .inferred, confidence: confidence, sources: []), &report)
             } else {
+                doneNow = false
                 ask(
                     .hazardClear, asked: [fact: [value]], step: step.id, deferring: [], withholding: [fact: value],
-                    &report)
+                    completing: completion, &report)
             }
         }
+        return doneNow
     }
 
     // MARK: - Questions and answers
@@ -386,7 +403,7 @@ public struct Sequencer: Sendable {
     /// changes that wait on them join the question that asks about them.
     private mutating func ask(
         _ reason: Question.Reason, asked: Condition, step: StepID?, deferring changes: [Change],
-        withholding withheld: Assignment = [:], _ report: inout Report
+        withholding withheld: Assignment = [:], completing completion: Completion? = nil, _ report: inout Report
     ) {
         let waiting = waitingFacts
         let fresh = asked.filter { !waiting.contains($0.key) }
@@ -402,7 +419,7 @@ public struct Sequencer: Sendable {
         lastID += 1
         let question = Question(id: lastID, reason: reason, asked: fresh, step: step)
         let deferred = Dictionary(changes.map { ($0.fact, $0) }, uniquingKeysWith: { _, last in last })
-        inquiries.append(Inquiry(question: question, deferred: deferred, withheld: withheld))
+        inquiries.append(Inquiry(question: question, deferred: deferred, withheld: withheld, completes: completion))
         report.questions.append(question)
     }
 
@@ -426,13 +443,27 @@ public struct Sequencer: Sendable {
             let waited = deferred.removeValue(forKey: fact)
             let agreeing = waited.flatMap { $0.value == answer.value ? $0 : nil }
             if answer.holds, inquiry.withheld[fact] == answer.value {
-                // The withheld effect of a step already labelled: written, not labelled again.
+                // The withheld effect of a step already labelled: written, not labelled again, and
+                // the step is done once none of its effects is still withheld (review R3).
                 let sources = [answer.byTap ? "tap" : "vlm"]
                 write(
                     fact,
                     State.Entry(value: answer.value, known: .observed, confidence: answer.confidence, sources: sources),
                     &report)
-            } else if answer.holds {
+                if let completion = inquiry.completes,
+                    !inquiries.contains(where: { $0.completes?.step == completion.step })
+                {
+                    complete(completion, &report)
+                }
+                continue
+            }
+            if inquiry.withheld[fact] != nil, let step = inquiry.completes?.step {
+                // The withheld effect did not happen: the step stays undone, and Next asks for it.
+                for index in inquiries.indices where inquiries[index].completes?.step == step {
+                    inquiries[index].completes = nil
+                }
+            }
+            if answer.holds {
                 let sources = Set((agreeing?.sources ?? []) + [answer.byTap ? "tap" : "vlm"]).sorted()
                 let change = Change(
                     fact: fact, value: answer.value, confidence: answer.confidence, sources: sources,

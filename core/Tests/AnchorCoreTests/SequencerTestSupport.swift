@@ -89,6 +89,7 @@ extension Sequencer {
             let report = try tap(.markDone(StepID(id)))
             XCTAssertEqual(report.outcomes.map(\.label), [.expected], id, file: file, line: line)
             XCTAssertNotNil(done[StepID(id)], id, file: file, line: line)
+            XCTAssertEqual(report.completed, [StepID(id)], id, file: file, line: line)
         }
     }
 

@@ -155,27 +155,66 @@ final class SequencerQuestionTests: XCTestCase {
 
     /// An effect written as inferred (Table 5.7) is no evidence either: with partial matching, a
     /// step identified by another of its effects does not unplug the battery in S. The VLM is asked,
-    /// and its confirmation writes the withheld effect, labelling nothing again.
+    /// and the step is done only once it confirms the withheld effect; rejected, the step stays
+    /// undone, so Next still asks for it (review R3).
     func testAnInferredEffectDoesNotEndAHazard() throws {
+        let graph = try storageGraph([("/steps/7/eff/wifi_card", .string("raised"))])
+        for outcome in [Sequencer.Answer.Outcome.confirmed, .rejected] {
+            var seq = try makeSequencer(graph, theta: 0.5)
+            try seq.play(accessSteps)
+            let rule = try XCTUnwrap(seq.graph.hazardRules.first)
+            let report = try seq.receive(gateOutput(changes: [update("wifi_card", "raised")]))
+            XCTAssertEqual(report.labels, [.expected])
+            XCTAssertEqual(report.outcomes.first?.step, step("unplug_battery"))
+            XCTAssertEqual(report.questions.map(\.reason), [.hazardClear])
+            XCTAssertEqual(report.questions.first?.asked, [fact("battery_connector"): [.unplugged]])
+            XCTAssertEqual(seq.value("battery_connector"), .plugged)
+            XCTAssertTrue(seq.state.holds(rule.when))
+            XCTAssertNil(seq.done[step("unplug_battery")])
+            XCTAssertEqual(report.completed, [])
+            XCTAssertEqual(seq.next, [step("unplug_battery")])
+
+            let answered = try seq.answer(vlm("battery_connector", .unplugged, outcome))
+            XCTAssertEqual(answered.outcomes, [], outcome.rawValue)
+            if outcome == .confirmed {
+                XCTAssertEqual(
+                    seq.entry("battery_connector"),
+                    .init(value: .unplugged, known: .observed, confidence: 0.86, sources: ["vlm"]))
+                XCTAssertFalse(seq.state.holds(rule.when))
+                XCTAssertEqual(seq.done[step("unplug_battery")], .expected)
+                XCTAssertEqual(answered.completed, [step("unplug_battery")])
+                XCTAssertEqual(seq.next, [step("remove_ssd_screw")])
+            } else {
+                XCTAssertEqual(seq.value("battery_connector"), .plugged)
+                XCTAssertTrue(seq.state.holds(rule.when))
+                XCTAssertNil(seq.done[step("unplug_battery")])
+                XCTAssertEqual(answered.completed, [])
+                XCTAssertEqual(seq.next, [step("unplug_battery")])
+            }
+        }
+    }
+
+    /// The same step, while the battery connector already waits on a question: its effect cannot
+    /// be written, so the step is not done; the answer to that question brings the value in, and
+    /// labels the step then (review R3).
+    func testAStepWhoseHazardEffectIsWaitingIsNotDoneYet() throws {
         let graph = try storageGraph([("/steps/7/eff/wifi_card", .string("raised"))])
         var seq = try makeSequencer(graph, theta: 0.5)
         try seq.play(accessSteps)
-        let rule = try XCTUnwrap(seq.graph.hazardRules.first)
-        let report = try seq.receive(gateOutput(changes: [update("wifi_card", "raised")]))
-        XCTAssertEqual(report.labels, [.expected])
-        XCTAssertEqual(report.outcomes.first?.step, step("unplug_battery"))
-        XCTAssertEqual(report.questions.map(\.reason), [.hazardClear])
-        XCTAssertEqual(report.questions.first?.asked, [fact("battery_connector"): [.unplugged]])
+        let parked = try seq.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        XCTAssertEqual(parked.questions.map(\.reason), [.hazardClear])
+
+        let raised = try seq.receive(gateOutput(changes: [update("wifi_card", "raised")]))
+        XCTAssertEqual(raised.labels, [.expected])
+        XCTAssertEqual(raised.outcomes.first?.step, step("unplug_battery"))
+        XCTAssertEqual(raised.questions, [])
+        XCTAssertNil(seq.done[step("unplug_battery")])
         XCTAssertEqual(seq.value("battery_connector"), .plugged)
-        XCTAssertTrue(seq.state.holds(rule.when))
 
         let confirmed = try seq.answer(vlm("battery_connector", .unplugged, .confirmed))
-        XCTAssertEqual(confirmed.outcomes, [])
-        XCTAssertEqual(
-            seq.entry("battery_connector"),
-            .init(value: .unplugged, known: .observed, confidence: 0.86, sources: ["vlm"]))
-        XCTAssertFalse(seq.state.holds(rule.when))
+        XCTAssertEqual(confirmed.labels, [.expected])
         XCTAssertEqual(seq.done[step("unplug_battery")], .expected)
+        XCTAssertEqual(seq.value("battery_connector"), .unplugged)
     }
 
     /// Once the battery has been plugged back in as an expected step of reassembly, the rule's
