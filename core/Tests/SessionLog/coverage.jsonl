@@ -1,0 +1,38 @@
+{"app":{"build":"42","device":"iPhone14,3","version":"0.1.0"},"config_hash":"abababababababababababababababababababababababababababababababab","frames_recorded":false,"graph":{"confidence":"normal","hand_reviewed":false,"method":"vlm"},"graph_id":"fixture-1000-replace_storage-v1","model_id":"FIXTURE-1000","replay":{"clip_id":"laptop1-clean-01","observations_hash":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},"schema_version":"0.1.0","session_id":"replay_laptop1-clean-01","started_at":"2026-12-08T14:02:11+05:00","task":"replace_storage","type":"header"}
+{"group":1,"state":{"battery_connector":{"confidence":1,"known":"assumed","value":"plugged"},"cover":{"confidence":0.93,"known":"observed","sources":["change"],"value":"attached"},"power":{"confidence":1,"known":"assumed","value":"on"}},"step":"power_off","t":0,"type":"session_start"}
+{"group":1,"step":"power_off","t":0.1,"text":"Turn the laptop off.","type":"step_shown","widget":"W4"}
+{"label":"expected","state":{"power":{"confidence":1,"known":"observed","sources":["tap"],"value":"off"}},"step":"power_off","t":6.4,"type":"step_done"}
+{"state":{"foot_rear_left":{"confidence":0.8,"known":"observed","sources":["change","contact"],"value":"peeled"},"orientation":{"confidence":0.97,"known":"observed","sources":["vlm"],"value":"underside_up"},"pending_fixes":{"confidence":1,"known":"assumed","value":"none"},"screw_1":{"confidence":0.7,"known":"inferred","sources":["tray"],"value":"absent"},"screw_2":{"confidence":0.91,"known":"observed","sources":["detector","crop"],"value":"absent"},"ssd":{"confidence":0.64,"known":"observed","sources":["depth"],"value":"raised"}},"step":"remove_screw_2","t":30,"type":"state_change"}
+{"confidence":0.62,"group":4,"label":"out_of_order","mistake":"transposition","recovery":["refit_screw_2","remove_screw_1"],"step":"remove_screw_2","t":31,"text":"Remove screw 1 first.","type":"warning","widget":"W6"}
+{"group":4,"label":"out_of_order","step":"remove_screw_2","t":32.5,"type":"warning_disputed","widget":"W6"}
+{"confidence":0.72,"override":false,"rule":"battery_live","step":"pry_cover","t":40,"text":"Battery connected: unplug it before touching anything inside.","type":"hazard","widget":"W5"}
+{"graph_id":"fixture-1000-replace_storage-v2","t":41,"type":"graph_built"}
+{"t":42,"text":"Which way?\nLeft\u2028or\u2029right\u0085/ é \"quoted\" \\ 🔧","type":"question"}
+{"group":5,"step":"pry_cover","t":50,"type":"step_shown","widget":"W1"}
+{"group":5,"step":"pry_cover","t":51,"type":"step_shown","widget":"W2"}
+{"group":5,"step":"pry_cover","t":52,"type":"step_shown","widget":"W3"}
+{"label":"expected","step":"pry_cover","t":60,"type":"step_done"}
+{"label":"recovery_step","step":"pry_cover","t":61,"type":"step_done"}
+{"label":"skipped","step":"pry_cover","t":62,"type":"step_done"}
+{"label":"undone","step":"pry_cover","t":63,"type":"step_done"}
+{"label":"out_of_order","step":"pry_cover","t":64,"type":"step_done"}
+{"label":"out_of_order_attempt","step":"pry_cover","t":65,"type":"step_done"}
+{"label":"wrong_execution","step":"pry_cover","t":66,"type":"step_done"}
+{"label":"verify","step":"pry_cover","t":67,"type":"step_done"}
+{"label":"off_graph","step":"pry_cover","t":68,"type":"step_done"}
+{"label":"no_change","step":"pry_cover","t":69,"type":"step_done"}
+{"label":"wrong_execution","mistake":"transposition","step":"remove_ssd","t":80,"type":"warning","widget":"W6"}
+{"label":"wrong_execution","mistake":"deletion","step":"remove_ssd","t":81,"type":"warning","widget":"W6"}
+{"label":"wrong_execution","mistake":"insertion","step":"remove_ssd","t":82,"type":"warning","widget":"W6"}
+{"label":"wrong_execution","mistake":"substitution","step":"remove_ssd","t":83,"type":"warning","widget":"W6"}
+{"label":"wrong_execution","mistake":"wrong_execution","step":"remove_ssd","t":84,"type":"warning","widget":"W6"}
+{"t":100,"type":"vlm_call","vlm":{"facts":["screw_1","screw_3"],"image":"crops","latency_ms":912.5,"model":"mock-vlm","outcome":"answered","prompt_version":"verify-0.1.0","provider":"mock","reason":"verify","request_id":"req-1","results":[{"confidence":0.91,"fact":"screw_1","result":"confirmed","value":"absent"},{"confidence":0.3,"fact":"screw_3","result":"rejected","value":"absent"}],"tokens":{"input":900,"output":35}}}
+{"t":101,"type":"vlm_call","vlm":{"facts":["battery_connector"],"image":"crops","latency_ms":2140,"model":"mock-vlm","outcome":"answered","prompt_version":"hazard_clear-0.1.0","provider":"mock","reason":"hazard_clear","results":[{"confidence":0.86,"fact":"battery_connector","result":"confirmed","value":"unplugged"}]}}
+{"t":102,"type":"vlm_call","vlm":{"facts":["ssd"],"image":"crops","latency_ms":1500,"model":"mock-vlm","outcome":"inconclusive","prompt_version":"fine_state-0.1.0","provider":"mock","reason":"fine_state","results":[{"confidence":0.2,"fact":"ssd","result":"inconclusive","value":"raised"}]}}
+{"t":103,"type":"vlm_call","vlm":{"image":"frame","latency_ms":2400,"mistake":"substitution","model":"mock-vlm","outcome":"answered","prompt_version":"off_graph-0.1.0","provider":"mock","reason":"off_graph"}}
+{"t":104,"type":"vlm_call","vlm":{"latency_ms":8000,"model":"mock-vlm","outcome":"timed_out","prompt_version":"no_recovery_path-0.1.0","provider":"mock","reason":"no_recovery_path"}}
+{"t":105,"type":"vlm_call","vlm":{"image":"frame","latency_ms":120,"model":"mock-vlm","outcome":"refused","prompt_version":"second_stall-0.1.0","provider":"mock","reason":"second_stall"}}
+{"t":106,"type":"vlm_call","vlm":{"image":"none","latency_ms":0,"model":"mock-vlm","outcome":"answered","prompt_version":"heartbeat-0.1.0","provider":"mock","reason":"heartbeat","tokens":{"input":0,"output":0}}}
+{"t":107,"type":"vlm_call","vlm":{"image":"frame","latency_ms":1810,"model":"mock-vlm","outcome":"answered","prompt_version":"user_question-0.1.0","provider":"mock","reason":"user_question"}}
+{"rule":"battery_live","t":110,"type":"hazard_cleared"}
+{"outcome":"aborted","t":110,"type":"session_end"}
