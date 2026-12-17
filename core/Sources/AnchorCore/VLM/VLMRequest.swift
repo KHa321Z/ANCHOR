@@ -13,6 +13,12 @@ public enum VLM {
     public typealias Reason = SessionLog.VLMCall.Reason
     /// How a call ended (5.8.4): C6's `vlm_call.outcome`.
     public typealias CallOutcome = SessionLog.VLMCall.Outcome
+
+    /// How many times the VLM is asked one question before the user takes over: once, then "once
+    /// more" (report 5.8.4). A VERIFY or a fine state then goes to a tap (`Scheduler`); a recovery
+    /// question, with no answer or with a rejected fix, to a pause (`RecoveryPlanner`). A hazard
+    /// question is asked until it is answered. One rule for both (review round 1 on #130).
+    static let asksBeforeUser = 2  // allow-literal: report 5.8.4's rule, not a tuning value
 }
 
 extension VLM {
@@ -22,13 +28,14 @@ extension VLM {
         /// The sequencer's questions about facts (Table 5.9: VERIFY, a hazard about to clear, a fine
         /// state), with the values each asks about.
         case facts(Sequencer.Question)
-        /// OFF GRAPH: what kind of mistake a change no step explains is, and how to fix it (5.7.1).
-        /// `facts` are the facts of the change; `next` the steps the user should be doing, which
-        /// tell an insertion from a substitution (5.7.2).
-        case offGraph(facts: [FactID], next: [StepID])
-        /// No recovery path: how the device gets back onto the plan, when the search found no path
-        /// to restore U, the broken preconditions (5.7.2).
-        case noRecoveryPath(unmet: Condition)
+        /// The recovery planner's questions, passed on as they are (CORE-05, review round 1 on
+        /// #130): OFF GRAPH, what kind of mistake a change no step explains is and how to fix it
+        /// (5.7.1); or no recovery path, how the device gets back onto the plan when the search
+        /// found none within L steps (5.7.2). The question holds what changed or what must hold
+        /// again, the steps the user should be doing and whether their targets are untouched,
+        /// which tell an insertion from a substitution (5.7.2), the relevant facts, the kinds of
+        /// mistake allowed and the steps a fix may name (5.8.3).
+        case recovery(RecoveryPlanner.Question)
         /// The second stall: what is most likely still holding the displayed step back, and where
         /// the user should check (5.7.3).
         case secondStall(steps: [StepID])
@@ -45,8 +52,7 @@ extension VLM {
                 case .hazardClear: .hazardClear
                 case .fineState: .fineState
                 }
-            case .offGraph: .offGraph
-            case .noRecoveryPath: .noRecoveryPath
+            case .recovery(let question): question.reason
             case .secondStall: .secondStall
             case .heartbeat: .heartbeat
             case .user: .userQuestion
@@ -94,6 +100,8 @@ extension VLM {
         public let subject: Subject
         /// 1 the first time a subject is asked; then 2, 3, ... each time a question about facts is
         /// asked again after no answer, with a new crop once the user has moved the camera (5.8.4).
+        /// For a recovery question, the question's own `attempt`, which the planner counts
+        /// (`RecoveryPlanner.fix(unanswered:)`, INC-38).
         public let attempt: Int
 
         public var reason: Reason { subject.reason }

@@ -15,8 +15,8 @@ final class VLMUrgencyTests: XCTestCase {
         let subjects: [(VLM.Subject, VLM.Urgency)] = [
             (hazard, .hazard), (verify(1), .verify),
             (.facts(question(2, .fineState, [fact("wifi_card"): FactKind.component.values])), .verify),
-            (.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")]), .mistake),
-            (.noRecoveryPath(unmet: [fact("cover"): [.removed]]), .mistake),
+            (.recovery(recoveryQuestion(.offGraph)), .mistake),
+            (.recovery(recoveryQuestion(.noRecoveryPath)), .mistake),
             (.user("Which screwdriver?"), .user), (.secondStall(steps: [step("pry_cover")]), .stall),
             (.heartbeat, .heartbeat),
         ]
@@ -33,8 +33,8 @@ final class VLMUrgencyTests: XCTestCase {
         try sim.ask([.user("Is this the right drive?")], at: 0)
         let waiting: [VLM.Subject] = [
             .secondStall(steps: [step("pry_cover")]), .user("Which screwdriver?"),
-            .noRecoveryPath(unmet: [fact("cover"): [.removed]]),
-            .offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")]),
+            .recovery(recoveryQuestion(.noRecoveryPath)),
+            .recovery(recoveryQuestion(.offGraph)),
             .facts(question(2, .fineState, [fact("wifi_card"): FactKind.component.values])), verify(1), hazard,
         ]
         try sim.ask(waiting, at: 0.5)

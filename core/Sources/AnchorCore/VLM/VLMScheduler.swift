@@ -18,7 +18,9 @@ extension VLM {
         /// No answer twice: ask the user to confirm the value with a tap (FR-07), which goes to
         /// `Sequencer.tap(.confirmValue(_:_:))`. Never for a hazard (5.8.4, invariant 5).
         case askTap(Sequencer.Question)
-        /// A call of another reason got no answer. It is not asked again (INC-40).
+        /// A call of another reason got no answer. The scheduler does not ask it again (INC-40). For a
+        /// recovery question, the caller passes it to `RecoveryPlanner.fix(unanswered:)`, which asks
+        /// it once more or has the user pause (INC-38).
         case unanswered(Request)
     }
 
@@ -65,10 +67,6 @@ extension VLM {
     /// - calls `tick` as time passes, and `end` when a call ends, then gives `Delivery.answers` to
     ///   `Sequencer.answer(_:)`.
     public struct Scheduler: Sendable {
-        /// A VERIFY or a fine state is asked this many times before the user is asked to tap: once,
-        /// then "once more" (5.8.4). A hazard question is asked until it is answered.
-        static let asksBeforeTap = 2  // allow-literal: report 5.8.4's rule, not a tuning value
-
         public let settings: Settings
         /// The time of the last input.
         public private(set) var now: Double
@@ -191,7 +189,7 @@ extension VLM {
                 }
                 let unsettled = Sequencer.Question(id: asked.id, reason: asked.reason, asked: rest, step: asked.step)
                 open[asked.id] = unsettled
-                if asked.reason == .hazardClear || request.attempt < Self.asksBeforeTap {
+                if asked.reason == .hazardClear || request.attempt < VLM.asksBeforeUser {
                     events.append(.moveCamera(unsettled))
                     add(.facts(unsettled), attempt: request.attempt + 1)
                 } else {
@@ -260,7 +258,12 @@ extension VLM {
                 open[asked.id] = asked
             case .heartbeat, .secondStall:
                 guard !(queue + inFlight).contains(where: { $0.reason == subject.reason }) else { return }
-            case .offGraph, .noRecoveryPath, .user:
+            case .recovery(let question):
+                // The planner counts a recovery question's attempts, no answers and rejected fixes
+                // alike (`RecoveryPlanner.fix(unanswered:)`, INC-38): the request carries its count.
+                add(subject, attempt: question.attempt)
+                return
+            case .user:
                 break
             }
             add(subject, attempt: 1)
