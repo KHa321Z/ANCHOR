@@ -100,6 +100,8 @@ extension VLM {
         public let subject: Subject
         /// 1 the first time a subject is asked; then 2, 3, ... each time a question about facts is
         /// asked again after no answer, with a new crop once the user has moved the camera (5.8.4).
+        /// For a recovery question, the question's own `attempt`, which the planner counts
+        /// (`RecoveryPlanner.fix(unanswered:)`, INC-38).
         public let attempt: Int
 
         public var reason: Reason { subject.reason }

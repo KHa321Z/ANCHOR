@@ -109,7 +109,8 @@ final class VLMReplyTests: XCTestCase {
         XCTAssertEqual(sim.scheduler.awaitingTap, [])
     }
 
-    /// The reasons that are not questions about facts are not asked again; the caller is told.
+    /// The reasons that are not questions about facts are not asked again by the scheduler; the
+    /// caller is told. A recovery question goes back to the planner, which counts it (INC-38).
     func testOtherReasonsAreNotAskedAgain() throws {
         var sim = try SchedulerSimulation()
         sim.reply = { _ in VLM.Reply(outcome: .timedOut) }

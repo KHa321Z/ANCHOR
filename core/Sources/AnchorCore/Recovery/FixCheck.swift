@@ -15,9 +15,7 @@ extension RecoveryPlanner {
     /// becomes a pending entry for an insertion and a fix shown now for a substitution (Table
     /// 5.8). A failing one asks the question once more, then gives up: the user pauses.
     public func fix(answering question: Question, with answer: ProposedFix, in sequencer: Sequencer) -> Fix {
-        guard let typed = checked(answer, question, sequencer) else {
-            return question.attempt < VLM.asksBeforeUser ? .ask(question.again()) : .pause(question)
-        }
+        guard let typed = checked(answer, question, sequencer) else { return askedAgainOrPause(question) }
         if question.reason == .offGraph, typed.mistake == .insertion {
             // Harmless or risky, an insertion can wait until the cover goes back (Table 5.8).
             return .pending(typed.restores)
@@ -26,9 +24,18 @@ extension RecoveryPlanner {
         return .typed(typed)
     }
 
-    /// A question of the planner's that got no answer (`VLM.Event.unanswered`).
+    /// A question of the planner's that got no answer: timed out, inconclusive, refused, or
+    /// answered outside its allowed lists (`VLM.Event.unanswered`). The scheduler does not ask it
+    /// again by itself (INC-40). It counts like a rejected fix, on the question's own `attempt`:
+    /// asked once more, then the user is asked to pause and the case is logged (5.8.4, INC-38).
     public func fix(unanswered question: Question) -> Fix {
-        .ask(question)
+        askedAgainOrPause(question)
+    }
+
+    /// The question asked once more, or, once it has been asked `VLM.asksBeforeUser` times, the
+    /// user asked to pause (5.8.4).
+    private func askedAgainOrPause(_ question: Question) -> Fix {
+        question.attempt < VLM.asksBeforeUser ? .ask(question.again()) : .pause(question)
     }
 
     /// The answer as a checked fix, or nil if it fails the check.
