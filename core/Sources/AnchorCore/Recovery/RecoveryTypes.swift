@@ -134,6 +134,13 @@ extension RecoveryPlanner {
             self.mistake = mistake
             self.steps = steps
         }
+
+        /// The fix a reply to one of the planner's questions proposes (`VLM.Subject.recovery`),
+        /// for `fix(answering:with:in:)`. Only for a reply the scheduler accepted
+        /// (`VLM.Delivery.Verdict.accepted`); a call with no answer goes to `fix(unanswered:)`.
+        public init(_ reply: VLM.Reply) {
+            self.init(mistake: reply.mistake, steps: reply.fix)
+        }
     }
 }
 

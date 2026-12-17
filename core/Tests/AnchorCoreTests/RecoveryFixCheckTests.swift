@@ -157,4 +157,29 @@ final class RecoveryFixCheckTests: XCTestCase {
             XCTAssertEqual(planner.fix(answering: foreign, with: answer, in: seq), .ask(foreign.again()), "\(other)")
         }
     }
+
+    /// Cross-PR item 1 of review round 1 on #130: the planner's question goes to the VLM as it is
+    /// (`VLM.Subject.recovery`), and an accepted reply comes back as the planner's `ProposedFix`,
+    /// in the one `FixStep` both use.
+    func testAQuestionGoesThroughTheSchedulerAndItsReplyIsChecked() throws {
+        let planner = try makePlanner()
+        let (seq, asked) = try substitution()
+        let reply = VLM.Reply(outcome: .answered, mistake: .substitution, fix: [cardBack])
+        var sim = try SchedulerSimulation()
+        sim.reply = { _ in reply }
+        try sim.ask([.recovery(asked)], at: 0)
+        try sim.run(until: 5)
+        let delivery = try XCTUnwrap(sim.deliveries.first?.delivery)
+        XCTAssertEqual(delivery.request.subject, .recovery(asked))
+        XCTAssertEqual(delivery.request.reason, .offGraph)
+        XCTAssertEqual(delivery.request.urgency, .mistake)
+        XCTAssertEqual(delivery.verdict, .accepted)
+        let proposed = RecoveryPlanner.ProposedFix(reply)
+        XCTAssertEqual(proposed, RecoveryPlanner.ProposedFix(mistake: .substitution, steps: [cardBack]))
+        guard case .typed(let typed) = planner.fix(answering: asked, with: proposed, in: seq) else {
+            return XCTFail("the reply's fix was rejected")
+        }
+        XCTAssertEqual(typed.restores, [fact("wifi_card"): [.seated]])
+        XCTAssertEqual(asked.kinds, Sequencer.MistakeKind.allCases.filter(VLM.Reply.offGraphMistakes.contains))
+    }
 }

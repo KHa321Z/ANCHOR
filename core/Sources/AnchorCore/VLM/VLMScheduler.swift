@@ -260,7 +260,7 @@ extension VLM {
                 open[asked.id] = asked
             case .heartbeat, .secondStall:
                 guard !(queue + inFlight).contains(where: { $0.reason == subject.reason }) else { return }
-            case .offGraph, .noRecoveryPath, .user:
+            case .recovery, .user:
                 break
             }
             add(subject, attempt: 1)

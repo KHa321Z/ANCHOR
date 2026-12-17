@@ -113,7 +113,7 @@ final class VLMReplyTests: XCTestCase {
     func testOtherReasonsAreNotAskedAgain() throws {
         var sim = try SchedulerSimulation()
         sim.reply = { _ in VLM.Reply(outcome: .timedOut) }
-        try sim.ask([.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")])], at: 0)
+        try sim.ask([.recovery(recoveryQuestion(.offGraph))], at: 0)
         try sim.run(until: 30)
         let delivery = try XCTUnwrap(sim.deliveries.first?.delivery)
         XCTAssertEqual(delivery.verdict, .noAnswer)
@@ -158,11 +158,13 @@ final class VLMReplyTests: XCTestCase {
     func testEachReasonAllowsOnlyItsOwnAnswers() throws {
         let hazard = question(4, .hazardClear, [fact("battery_connector"): [.unplugged]])
         let fine = question(5, .fineState, [fact("screw_1"): FactKind.fastener.values])
-        let offGraph = VLM.Subject.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")])
-        let noPath = VLM.Subject.noRecoveryPath(unmet: [fact("cover"): [.removed]])
+        let offGraph = VLM.Subject.recovery(recoveryQuestion(.offGraph))
+        let noPath = VLM.Subject.recovery(recoveryQuestion(.noRecoveryPath))
         let stall = VLM.Subject.secondStall(steps: [step("pry_cover")])
         let widget = VLM.WidgetProposal(widget: .w6, target: fact("screw_1"), confidence: 0.8)
-        let fix: [VLM.FixStep] = [.step(step("remove_screw_1")), .new(.removeFastener, target: fact("screw_2"))]
+        let fix: [RecoveryPlanner.FixStep] = [
+            .graph(step("remove_screw_1")), .new(.removeFastener, target: fact("screw_2")),
+        ]
         typealias Case = (String, VLM.Subject, VLM.Reply, VLM.Delivery.Verdict)
         let refused: [Case] = [
             (
@@ -209,7 +211,7 @@ final class VLMReplyTests: XCTestCase {
                 .outsideAllowedList(.notAllowed(.results))
             ),
             (
-                "unknown step", offGraph, VLM.Reply(outcome: .answered, fix: [.step(step("remove_keyboard"))]),
+                "unknown step", offGraph, VLM.Reply(outcome: .answered, fix: [.graph(step("remove_keyboard"))]),
                 .outsideAllowedList(.unknownStep(step("remove_keyboard")))
             ),
             (
@@ -279,8 +281,8 @@ final class VLMReplyTests: XCTestCase {
     /// (Table 5.8, 5.7.2): an OFF GRAPH reply naming any other kind of mistake is refused and counts
     /// as no answer (invariant 11). Review R1.
     func testAnOffGraphReplyNamesOnlyAnInsertionOrASubstitution() throws {
-        let offGraph = VLM.Subject.offGraph(facts: [fact("wifi_card")], next: [step("unplug_battery")])
-        let fix: [VLM.FixStep] = [.step(step("remove_screw_1"))]
+        let offGraph = VLM.Subject.recovery(recoveryQuestion(.offGraph))
+        let fix: [RecoveryPlanner.FixStep] = [.graph(step("remove_screw_1"))]
         XCTAssertEqual(VLM.Reply.offGraphMistakes, [.insertion, .substitution])
         for kind in Sequencer.MistakeKind.allCases {
             let expected: VLM.Delivery.Verdict =

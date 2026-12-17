@@ -28,6 +28,17 @@ func question(
     Sequencer.Question(id: id, reason: reason, asked: asked, step: step)
 }
 
+/// A recovery planner's question (CORE-05), as `VLM.Subject.recovery` carries it: OFF GRAPH about
+/// the wireless card, or no path back to the cover removed.
+func recoveryQuestion(_ reason: VLM.Reason) -> RecoveryPlanner.Question {
+    let offGraph = reason == .offGraph
+    return RecoveryPlanner.Question(
+        reason: reason, attempt: 1, changed: offGraph ? [fact("wifi_card"): .out] : [:],
+        restores: offGraph ? [:] : [fact("cover"): [.removed]],
+        expected: [.init(step: step("unplug_battery"), targetUntouched: true)], context: [:],
+        kinds: offGraph ? [.insertion, .substitution] : [], steps: [])
+}
+
 /// A reply that confirms the first value asked of each fact (C2 `vlm`, outcome confirmed).
 func confirming(_ question: Sequencer.Question, confidence: Double = 0.9) -> VLM.Reply {
     VLM.Reply(

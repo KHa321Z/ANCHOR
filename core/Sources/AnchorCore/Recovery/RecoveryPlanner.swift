@@ -192,8 +192,14 @@ public struct RecoveryPlanner: Sendable {
         return .ask(
             Question(
                 reason: .offGraph, attempt: 1, changed: changed, restores: [:], expected: expected,
-                context: context(Set(outcome.facts), expected, sequencer), kinds: [.insertion, .substitution],
+                context: context(Set(outcome.facts), expected, sequencer), kinds: offGraphKinds,
                 steps: sequencer.inPlanOrder(sequencer.graph.steps).map(\.id)))
+    }
+
+    /// The kinds an OFF GRAPH answer may give: those the VLM types (`VLM.Reply.offGraphMistakes`,
+    /// Table 5.8), in the vocabulary's order.
+    private var offGraphKinds: [Sequencer.MistakeKind] {
+        Sequencer.MistakeKind.allCases.filter(VLM.Reply.offGraphMistakes.contains)
     }
 
     /// The question when Algorithm 5 finds no path within L steps (Table 5.9).

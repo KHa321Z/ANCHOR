@@ -22,13 +22,14 @@ extension VLM {
         /// The sequencer's questions about facts (Table 5.9: VERIFY, a hazard about to clear, a fine
         /// state), with the values each asks about.
         case facts(Sequencer.Question)
-        /// OFF GRAPH: what kind of mistake a change no step explains is, and how to fix it (5.7.1).
-        /// `facts` are the facts of the change; `next` the steps the user should be doing, which
-        /// tell an insertion from a substitution (5.7.2).
-        case offGraph(facts: [FactID], next: [StepID])
-        /// No recovery path: how the device gets back onto the plan, when the search found no path
-        /// to restore U, the broken preconditions (5.7.2).
-        case noRecoveryPath(unmet: Condition)
+        /// The recovery planner's questions, passed on as they are (CORE-05, review round 1 on
+        /// #130): OFF GRAPH, what kind of mistake a change no step explains is and how to fix it
+        /// (5.7.1); or no recovery path, how the device gets back onto the plan when the search
+        /// found none within L steps (5.7.2). The question holds what changed or what must hold
+        /// again, the steps the user should be doing and whether their targets are untouched,
+        /// which tell an insertion from a substitution (5.7.2), the relevant facts, the kinds of
+        /// mistake allowed and the steps a fix may name (5.8.3).
+        case recovery(RecoveryPlanner.Question)
         /// The second stall: what is most likely still holding the displayed step back, and where
         /// the user should check (5.7.3).
         case secondStall(steps: [StepID])
@@ -45,8 +46,7 @@ extension VLM {
                 case .hazardClear: .hazardClear
                 case .fineState: .fineState
                 }
-            case .offGraph: .offGraph
-            case .noRecoveryPath: .noRecoveryPath
+            case .recovery(let question): question.reason
             case .secondStall: .secondStall
             case .heartbeat: .heartbeat
             case .user: .userQuestion
