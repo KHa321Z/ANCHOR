@@ -11,11 +11,13 @@ import Foundation
 /// (5.9.1), all kept by the sequencer, the one writer (`Sequencer.excepted(_:)`, INC-35, INC-39):
 /// - the rule's reassembly step is done as an expected or recovery step;
 /// - no step inside the device remains: every step whose target is inside is done;
-/// - no hand or tool has touched a part inside since that step was done: a contact the gate sent
-///   (E) on a slot or a part of an inside fact. A contact in the same gate output as the step came
-///   before it, since Algorithm 3 runs on E before Algorithm 4 on Δ.
-/// A touch withdraws the exception until the step is done again, so a W5 on screen never gives way
-/// to the reminder; and while it is withdrawn, a change that would end the rule waits for the VLM.
+/// - no hand or tool touches a part inside, now or since that step was done: a contact the gate
+///   sent (E) on a slot or a part of an inside fact. A contact sent in the same gate output as the
+///   step, or before, came before it (Algorithm 3 runs on E before Algorithm 4 on Δ), but holds
+///   the exception back while it is live, until the gate reports it ended.
+/// A touch after the step withdraws the exception until the step is done again, so the W5 it
+/// brings back never gives way to the reminder; and while the exception does not stand, a change
+/// that would end the rule waits for the VLM.
 public struct HazardDisplay: Equatable, Sendable {
     /// What a rule shows now.
     public enum Status: Equatable, Sendable {

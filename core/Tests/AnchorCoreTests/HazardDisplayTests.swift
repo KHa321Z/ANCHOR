@@ -110,15 +110,45 @@ final class HazardDisplayTests: XCTestCase {
         XCTAssertTrue(try standing.run().hazardBanners.isEmpty)
     }
 
+    /// A hand still on a part inside when the battery goes back in keeps the warning until the
+    /// gate reports that contact ended: the exception stands only while nothing touches inside
+    /// (5.9.1; review R3 on #132). A contact that ended before the step does not count.
+    func testAHandStillInsideKeepsTheWarning() throws {
+        func handInside() throws -> PolicySession {
+            var session = try reassembled()
+            try session.receive(
+                gateOutput(contacts: [touch(5, .hand, "part:ssd"), touch(6, .tool("screwdriver"), "slot:ssd_screw")]))
+            try session.receive(gateOutput(ended: [Gate.ContactEnd(track: 6, region: "slot:ssd_screw")]))
+            try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+            XCTAssertEqual(session.sequencer.done[StepID("plug_battery")], .expected)
+            return session
+        }
+        var session = try handInside()
+        let commands = try session.run()
+        XCTAssertEqual(commands.hazardBanners.count, 1, "a hand is still on the SSD")
+        XCTAssertNil(commands.widget("hazard.battery_live.reminder"))
+        try session.receive(gateOutput(ended: [Gate.ContactEnd(track: 5, region: "part:ssd")]))
+        XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"), "the hand has left")
+
+        var closing = try handInside()
+        try closing.receive(gateOutput(changes: [update("cover", "attached")]))
+        XCTAssertEqual(closing.reports.last?.questions.map(\.reason), [.hazardClear], "closing waits for the VLM")
+        XCTAssertEqual(closing.sequencer.value("cover"), .removed)
+    }
+
     /// The contact that plugs the battery in comes before the step is done, even in the same
-    /// gate output, so it does not withdraw the exception.
+    /// gate output, so it does not withdraw the exception; while it lasts it is a hand inside, so
+    /// the reminder shows once it ends (review R3 on #132).
     func testTheContactThatPlugsTheBatteryDoesNotCount() throws {
         var session = try reassembled()
         try session.receive(
             gateOutput(
                 changes: [update("battery_connector", "plugged")], contacts: [touch(3, .hand, "part:battery_connector")]
             ))
+        XCTAssertEqual(try session.run().hazardBanners.count, 1, "the hand is still on the connector")
+        try session.receive(gateOutput(ended: [Gate.ContactEnd(track: 3, region: "part:battery_connector")]))
         XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"))
+        XCTAssertTrue(session.sequencer.withdrawnExceptions.isEmpty)
     }
 
     /// The exception counts only if no step inside remains (5.9.1): with the SSD screw moved after
@@ -156,6 +186,8 @@ final class HazardDisplayTests: XCTestCase {
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         try session.receive(gateOutput(contacts: [touch(10, .tool("screwdriver"), "slot:ssd_screw")]))
         XCTAssertEqual(try session.run().hazardBanners.count, 1)
+        try session.receive(gateOutput(ended: [Gate.ContactEnd(track: 10, region: "slot:ssd_screw")]))
+        XCTAssertEqual(try session.run().hazardBanners.count, 1, "withdrawn, not only while the tool is there")
         try session.unplugBattery()
         XCTAssertNil(session.sequencer.done[StepID("plug_battery")], "undone")
         XCTAssertTrue(try session.run().hazardBanners.isEmpty)
@@ -189,8 +221,8 @@ final class HazardDisplayTests: XCTestCase {
         return session
     }
 
-    /// A W5 on screen never gives way to the reminder: the exception is granted only when its step
-    /// is done, never while the warning shows.
+    /// A W5 on screen never gives way to the reminder after a touch inside: the exception is granted
+    /// again only when its step is done again.
     private func assertNoWarningGaveWay(_ runs: [WidgetCommands], file: StaticString = #filePath, line: UInt = #line) {
         for (before, after) in zip(runs, runs.dropFirst()) where before.widget("hazard.battery_live") != nil {
             XCTAssertNil(after.widget("hazard.battery_live.reminder"), "run \(after.seq)", file: file, line: line)

@@ -266,13 +266,15 @@ extension Sequencer {
     }
 
     /// The reassembly exception (5.9.1): once the rule's reassembly step is done as an expected or
-    /// recovery step, with no step inside the device left and no touch inside since (INC-39), the
-    /// rule no longer stops the device being closed. The hazard display shows it as a reminder.
+    /// recovery step, with no step inside the device left, no touch inside since, and no contact
+    /// inside still live (INC-39; review R3 on #132), the rule no longer stops the device being
+    /// closed. The hazard display shows it as a reminder.
     func excepted(_ rule: HazardRule) -> Bool {
         guard let id = rule.reassemblyException, let label = done[id], label == .expected || label == .recoveryStep
         else { return false }
         return !withdrawnExceptions.contains(rule.id)
             && !graph.steps.contains { facts[$0.target]?.inside == true && done[$0.id] == nil }
+            && !liveContacts.contains { regionFact($0.region).flatMap { facts[$0]?.inside } == true }
     }
 
     /// The cover's in-between changes (5.2.2): to `released`, or from `released` back to
