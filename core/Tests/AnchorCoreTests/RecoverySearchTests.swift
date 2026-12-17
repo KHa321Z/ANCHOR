@@ -235,15 +235,14 @@ final class RecoverySearchTests: XCTestCase {
         var seq = try makeSequencer()
         try seq.play(["power_off", "flip_device"])
         _ = try seq.receive(gateOutput(contacts: [touch(1, .tool("plastic_pry_tool"), "edge:front")]))
-        guard case .path(let recovery)? = planner.fix(for: try seq.warning(.outOfOrderAttempt), in: seq) else {
-            return XCTFail("no path")
-        }
+        let pry = try seq.warning(.outOfOrderAttempt)
+        guard case .path(let recovery)? = planner.fix(for: pry, in: seq) else { return XCTFail("no path") }
         _ = try seq.follow(recovery)
         XCTAssertEqual(seq.recovery?.path.first, step("peel_foot"))
 
         let other = try seq.receive(gateOutput(changes: [update("screw_2", "absent", sources: ["crop"])]))
         XCTAssertEqual(other.labels, [.skipped])
-        let revised = try XCTUnwrap(planner.revise(seq, after: other))
+        let revised = try XCTUnwrap(planner.revise(seq, after: other, startedBy: pry))
         XCTAssertEqual(
             revised,
             .path(
@@ -255,7 +254,7 @@ final class RecoverySearchTests: XCTestCase {
         _ = try seq.follow(again)
         let foot = try seq.tap(.markDone(step("peel_foot")))
         XCTAssertEqual(foot.labels, [.recoveryStep])
-        XCTAssertNil(planner.revise(seq, after: foot))
+        XCTAssertNil(planner.revise(seq, after: foot, startedBy: pry))
         XCTAssertEqual(seq.recovery?.path, ["remove_screw_1", "remove_screw_3"].map(step))
     }
 
@@ -265,8 +264,47 @@ final class RecoverySearchTests: XCTestCase {
         var seq = try makeSequencer()
         try seq.play(["power_off", "flip_device"])
         _ = try seq.follow(Sequencer.Recovery(path: [step("remove_screw_3")], restores: [fact("screw_3"): [.absent]]))
-        let revised = try makePlanner().revise(seq, after: Sequencer.Report())
+        let revised = try makePlanner().revise(seq, after: Sequencer.Report(), startedBy: nil)
         XCTAssertEqual(revised?.path, [step("peel_foot"), step("remove_screw_3")])
-        XCTAssertNil(try makePlanner().revise(try makeSequencer(), after: Sequencer.Report()))
+        XCTAssertNil(try makePlanner().revise(try makeSequencer(), after: Sequencer.Report(), startedBy: nil))
+    }
+
+    /// Review R1 on #130: a deletion's path is planned again as a deletion, entry by entry, each
+    /// part at most L steps, with the facts it set out to restore. The whole path may be longer
+    /// than L (INC-38), so a single search to its facts within L would find none.
+    func testADeletionPathIsPlannedAgainAsADeletion() throws {
+        var seq = try makeSequencer()
+        try seq.playThroughSwap()
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        _ = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
+        let closing = try seq.warning(.outOfOrderAttempt)
+        XCTAssertEqual(closing.mistake, .deletion)
+        let whole = ["unplug_battery", "refit_ssd_screw", "plug_battery"].map(step)
+        XCTAssertEqual(try makePlanner().fix(for: closing, in: seq)?.path, whole)
+
+        // With a limit one shorter than the whole path, each part still fits.
+        let planner = RecoveryPlanner(settings: try .init(lengthLimit: whole.count - 1))
+        guard case .path(let recovery)? = planner.fix(for: closing, in: seq) else { return XCTFail("no path") }
+        XCTAssertEqual(recovery.path, whole)
+        _ = try seq.follow(recovery)
+
+        // Something else happens: the path is planned again, still as the deletion's path.
+        let other = try seq.receive(gateOutput(changes: [update("wifi_card", "out", sources: ["depth"])]))
+        XCTAssertEqual(other.labels, [.offGraph])
+        guard case .path(let again)? = planner.revise(seq, after: other, startedBy: closing) else {
+            return XCTFail("not planned again as a path")
+        }
+        XCTAssertEqual(again, recovery)
+        _ = try seq.follow(again)
+
+        // Once its first step has unplugged the battery, the battery is still one of the facts
+        // to put back under `restored`, though S now starts with it unplugged.
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        XCTAssertEqual(try seq.answer(vlm("battery_connector", .unplugged, .confirmed)).labels, [.recoveryStep])
+        let back = try seq.receive(gateOutput(changes: [update("wifi_card", "seated", sources: ["depth"])]))
+        XCTAssertEqual(back.labels, [.offGraph])
+        let rest = planner.revise(seq, after: back, startedBy: closing)
+        XCTAssertEqual(rest?.path, ["refit_ssd_screw", "plug_battery"].map(step))
+        assertKeepsHardRules(rest?.path ?? [], from: seq)
     }
 }

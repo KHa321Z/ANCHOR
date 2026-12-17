@@ -228,7 +228,10 @@ public struct RecoveryPlanner: Sendable {
     /// Checks the path being followed after an input (5.7.2): if the next step's preconditions no
     /// longer hold, or the user did something other than the path's next step, it is planned
     /// again from the new state. Nil when there is no path or it stands.
-    public func revise(_ sequencer: Sequencer, after report: Sequencer.Report) -> Fix? {
+    /// `warning` is the warning whose fix the path is, or nil for a path from elsewhere.
+    public func revise(_ sequencer: Sequencer, after report: Sequencer.Report, startedBy warning: Sequencer.Warning?)
+        -> Fix?
+    {
         guard let current = sequencer.recovery, let first = current.path.first, let next = sequencer.step(first)
         else { return nil }
         let elsewhere = report.outcomes.contains { outcome in
