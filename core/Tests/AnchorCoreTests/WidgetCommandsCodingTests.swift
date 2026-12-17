@@ -71,6 +71,24 @@ final class WidgetCommandsCodingTests: XCTestCase {
         XCTAssertEqual(patch.schemaVersion, "0.1.7", "any 0.1.x reads under schema 0.1")
     }
 
+    /// A command is an override exactly when it has no confidence (5.9.3): reading refuses one that
+    /// says otherwise (review R4 on #132).
+    func testRefusesAnOverrideThatDisagreesWithItsConfidence() throws {
+        let cases: [(String, String, JSON)] = [
+            ("normal.json", "/widgets/0/override", .bool(true)),
+            ("hazard.json", "/widgets/0/override", .bool(false)),
+            ("hazard.json", "/widgets/1/confidence", .number(0.9)),
+            ("normal.json", "/widgets/0/confidence", .null),
+        ]
+        for (file, pointer, value) in cases {
+            let fixture = try Repo.json("\(Self.fixtures)/\(file)")
+            XCTAssertNoThrow(try JSONDecoder().decode(WidgetCommands.self, from: fixture.data()), file)
+            XCTAssertThrowsError(
+                try JSONDecoder().decode(WidgetCommands.self, from: fixture.patched(pointer, value).data()),
+                "\(file) \(pointer) = \(value)")
+        }
+    }
+
     /// The checked files are exactly what the policy writes, and writing is deterministic.
     /// `ANCHOR_WRITE_WIDGET_FILES=1 swift test` rewrites them after a deliberate change.
     func testWritesTheFilesTheSchemaCheckValidates() throws {

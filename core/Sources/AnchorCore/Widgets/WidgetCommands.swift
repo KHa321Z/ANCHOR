@@ -325,6 +325,11 @@ public struct WidgetCommand: Codable, Equatable, Sendable {
         face = try c.decodeIfPresent(Face.self, forKey: .face)
         confidence = try c.decodeIfPresent(Double.self, forKey: .confidence)
         override = try c.decode(Bool.self, forKey: .override)
+        // A safety override has no confidence, and only an override (5.9.3; review R4 on #132).
+        guard override == (confidence == nil) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .override, in: c, debugDescription: "override must be true exactly when confidence is null")
+        }
         forHazard = try c.decodeIfPresent(String.self, forKey: .forHazard)
         dimReasons = try c.decodeIfPresent([DimReason].self, forKey: .dimReasons) ?? []
         isNew = try c.decode(Bool.self, forKey: .isNew)
