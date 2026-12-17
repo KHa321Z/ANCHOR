@@ -94,10 +94,13 @@ public struct RecoveryPlanner: Sendable {
     /// (Table 5.8); a fix entry by Algorithm 5 to the facts it restores. Each part is at most L
     /// steps long. Under `Disturbed.restored`, the path ends by putting back what it changed on
     /// the way, and any entry a later one undid; under `leftAsIs` it ends at the last entry.
-    private func deletionFix(_ warning: Sequencer.Warning, _ sequencer: Sequencer) -> Fix {
+    /// `earlier` is what a path planned before set out to restore, when this one replaces it.
+    private func deletionFix(
+        _ warning: Sequencer.Warning, _ sequencer: Sequencer, keeping earlier: Condition = [:]
+    ) -> Fix {
         let simulation = Simulation(sequencer)
         let entries = deletionEntries(warning, sequencer)
-        var wanted = warning.unmet
+        var wanted = earlier.merging(warning.unmet) { _, new in new }
         for entry in entries {
             switch entry {
             case .step(let step): wanted.merge(step.eff.mapValues { [$0] }) { _, new in new }
@@ -227,8 +230,11 @@ public struct RecoveryPlanner: Sendable {
 
     /// Checks the path being followed after an input (5.7.2): if the next step's preconditions no
     /// longer hold, or the user did something other than the path's next step, it is planned
-    /// again from the new state. Nil when there is no path or it stands.
-    /// `warning` is the warning whose fix the path is, or nil for a path from elsewhere.
+    /// again from the new state, in the way it was planned first. `warning` is the warning whose
+    /// fix the path is, or nil for a path from elsewhere, such as the VLM's (5.8.4). A deletion's
+    /// path is planned again as a deletion's: entry by entry, each part at most L steps, still
+    /// putting back what the path set out to (review R1 on #130). Any other path is searched
+    /// again to the facts it restores. Nil when there is no path or it stands.
     public func revise(_ sequencer: Sequencer, after report: Sequencer.Report, startedBy warning: Sequencer.Warning?)
         -> Fix?
     {
@@ -242,6 +248,9 @@ public struct RecoveryPlanner: Sendable {
         }
         let blocked = !sequencer.unmet(next).isEmpty || !sequencer.refitMissing(next).isEmpty
         guard elsewhere || blocked else { return nil }
+        if let warning, warning.mistake == .deletion {
+            return deletionFix(warning, sequencer, keeping: current.restores)
+        }
         return fix(restoring: current.restores, in: sequencer)
     }
 }
