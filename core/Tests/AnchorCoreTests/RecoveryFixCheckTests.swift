@@ -182,4 +182,37 @@ final class RecoveryFixCheckTests: XCTestCase {
         XCTAssertEqual(typed.restores, [fact("wifi_card"): [.seated]])
         XCTAssertEqual(asked.kinds, Sequencer.MistakeKind.allCases.filter(VLM.Reply.offGraphMistakes.contains))
     }
+
+    /// Cross-PR item 2 of review round 1 on #130: a planner's question that gets no answer. The
+    /// scheduler does not ask it again by itself (INC-40); the planner counts the no answer on the
+    /// question, like a rejected fix: asked once more, then the user is asked to pause (INC-38).
+    /// Before, nothing counted it and the planner never reached the pause.
+    func testAnUnansweredQuestionIsAskedOnceMoreThenPauses() throws {
+        let planner = try makePlanner()
+        let (seq, asked) = try substitution()
+        var sim = try SchedulerSimulation()
+        sim.reply = { _ in VLM.Reply(outcome: .timedOut) }
+        try sim.ask([.recovery(asked)], at: 0)
+        try sim.run(until: 10)
+        let first = try XCTUnwrap(sim.deliveries.last?.delivery)
+        XCTAssertEqual(first.events, [.unanswered(first.request)])
+        XCTAssertEqual(first.request.attempt, 1)
+
+        let retry = planner.fix(unanswered: asked)
+        XCTAssertEqual(retry, .ask(asked.again()))
+        let again = try XCTUnwrap(retry.question)
+        try sim.ask([.recovery(again)], at: 10)
+        try sim.run(until: 20)
+        let second = try XCTUnwrap(sim.deliveries.last?.delivery)
+        XCTAssertEqual(second.request.subject, .recovery(again))
+        XCTAssertEqual(second.request.attempt, 2)
+        XCTAssertEqual(second.events, [.unanswered(second.request)])
+        XCTAssertEqual(planner.fix(unanswered: again), .pause(again))
+        XCTAssertEqual(sim.sendTimes(.offGraph).count, 2)
+
+        // A no answer and a rejected fix count together: after one of each, the user pauses.
+        let unsafe = RecoveryPlanner.ProposedFix(
+            mistake: .substitution, steps: [.graph(step("plug_battery")), cardBack])
+        XCTAssertEqual(planner.fix(answering: again, with: unsafe, in: seq), .pause(again))
+    }
 }

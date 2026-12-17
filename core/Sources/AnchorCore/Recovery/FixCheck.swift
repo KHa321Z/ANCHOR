@@ -26,6 +26,11 @@ extension RecoveryPlanner {
         return .typed(typed)
     }
 
+    /// A question of the planner's that got no answer (`VLM.Event.unanswered`).
+    public func fix(unanswered question: Question) -> Fix {
+        .ask(question)
+    }
+
     /// The answer as a checked fix, or nil if it fails the check.
     private func checked(_ answer: ProposedFix, _ question: Question, _ sequencer: Sequencer) -> TypedFix? {
         let mistake: Sequencer.MistakeKind?
