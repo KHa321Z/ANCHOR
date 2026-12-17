@@ -133,6 +133,26 @@ final class TriggerPolicyScreenTests: XCTestCase {
                     pending: ["flip_device"])))
     }
 
+    /// While a recovery path stands, the screen guides its first step, even one already done: the
+    /// sequencer labels that step, and only that one, RECOVERY STEP (5.6.1, Table 5.7). Here the
+    /// battery went back in before the SSD screw, and the path (CORE-05's deletion path for it)
+    /// starts by unplugging it again (review R1 on #132).
+    func testARecoveryPathThatStartsWithADoneStep() throws {
+        var session = try PolicySession()
+        try session.play(toTheBattery)
+        try session.unplugBattery()
+        try session.play(Array(swapSteps.dropLast()))
+        try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        XCTAssertNotNil(session.sequencer.done[StepID("unplug_battery")])
+        let path = ["unplug_battery", "refit_ssd_screw", "plug_battery"].map { StepID($0) }
+        try session.follow(.init(path: path, restores: [FactID("ssd_screw"): [.present]]))
+        XCTAssertEqual(session.sequencer.recovery?.path, path)
+        let commands = try session.run()
+        XCTAssertEqual(commands.step, StepID("unplug_battery"))
+        XCTAssertNotNil(commands.widget("unplug_battery.W2"))
+        XCTAssertEqual(commands.hazardBanners.count, 1, "the battery is plugged in with the cover off")
+    }
+
     // MARK: - A step's own hazard note (5.9.1; ADR-BOOT-03-widget-commands; INC-10)
 
     /// The note shows from the step's allowed start until it is done, without setting the hazard

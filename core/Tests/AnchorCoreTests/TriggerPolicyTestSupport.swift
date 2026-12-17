@@ -58,6 +58,7 @@ struct PolicySession {
     mutating func tap(_ tap: Sequencer.Tap) throws { reports.append(try sequencer.tap(tap)) }
     mutating func receive(_ output: Gate.Output) throws { reports.append(try sequencer.receive(output)) }
     mutating func answer(_ answer: Sequencer.Answer) throws { reports.append(try sequencer.answer(answer)) }
+    mutating func follow(_ recovery: Sequencer.Recovery) throws { reports.append(try sequencer.follow(recovery)) }
 
     /// Taps Mark done on each step in turn (report 5.6.4).
     mutating func play(_ steps: [String], file: StaticString = #filePath, line: UInt = #line) throws {

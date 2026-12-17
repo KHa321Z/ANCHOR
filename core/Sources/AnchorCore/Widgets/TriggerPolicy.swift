@@ -252,10 +252,12 @@ public struct TriggerPolicy: Sendable {
 
     // MARK: - The current step
 
-    /// The steps the user is expected to do: the recovery path's next step while a mistake is
-    /// being fixed, otherwise Next (report 5.6.1).
+    /// The steps the user is expected to do: the recovery path's first step while a mistake is
+    /// being fixed, done before or not, since the sequencer labels that step RECOVERY STEP
+    /// (Table 5.7); otherwise Next (report 5.6.1). Skipping a step of the path is the sequencer's
+    /// to decide, not the display's (review R1 on #132).
     func expected(_ sequencer: Sequencer) -> [StepID] {
-        if let first = sequencer.recovery?.path.first, sequencer.done[first] == nil { return [first] }
+        if let first = sequencer.recovery?.path.first { return [first] }
         return sequencer.next
     }
 
