@@ -86,11 +86,10 @@ extension RecoveryPlanner {
     /// A question for the VLM from the recovery planner (Table 5.9, 5.8.3): one narrow
     /// question, with the context it needs and the answers it may give (invariant 11).
     public struct Question: Equatable, Sendable {
-        /// Table 5.9's reasons that belong to the recovery planner, in C6's words.
-        public enum Reason: String, VocabularyTerm {
-            case offGraph = "off_graph"
-            case noRecoveryPath = "no_recovery_path"
-        }
+        /// Table 5.9's reasons that belong to the recovery planner. The vocabulary is C6's
+        /// `vlm_reason` (`SessionLog.VLMCall.Reason`); the planner asks only these two, and the
+        /// check of an answer rejects a question with any other (review R3 on #130).
+        public static let reasons: [SessionLog.VLMCall.Reason] = [.offGraph, .noRecoveryPath]
 
         /// A step the user should be doing, and whether its target still has the value the
         /// step starts from: a part like the target removed while the target is untouched is
@@ -100,7 +99,8 @@ extension RecoveryPlanner {
             public let targetUntouched: Bool
         }
 
-        public let reason: Reason
+        /// One of `reasons`.
+        public let reason: SessionLog.VLMCall.Reason
         /// 1, then 2 when it is asked once more after its fix was rejected (5.8.4).
         public let attempt: Int
         /// For `off_graph`: the changes no step explains, as S now holds them.

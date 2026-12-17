@@ -137,4 +137,24 @@ final class RecoveryFixCheckTests: XCTestCase {
         XCTAssertEqual(asked.steps, seq.inPlanOrder(seq.graph.steps).map(\.id))
         XCTAssertNil(try makePlanner().fix(for: Sequencer.Outcome(.noChange), in: seq))
     }
+
+    /// Review R3 on #130: the planner's questions use C6's `vlm_reason`, and only its two
+    /// reasons. An answer to a question with any other reason is not taken as a fix: the same
+    /// answer passes for the planner's own question.
+    func testOnlyThePlannersReasonsAreChecked() throws {
+        XCTAssertEqual(RecoveryPlanner.Question.reasons.map(\.rawValue), ["off_graph", "no_recovery_path"])
+        let planner = try makePlanner()
+        let (seq, asked) = try substitution()
+        XCTAssertTrue(RecoveryPlanner.Question.reasons.contains(asked.reason))
+        let answer = RecoveryPlanner.ProposedFix(mistake: .substitution, steps: [cardBack])
+        guard case .typed = planner.fix(answering: asked, with: answer, in: seq) else {
+            return XCTFail("the planner's own question was rejected")
+        }
+        for other in SessionLog.VLMCall.Reason.allCases where !RecoveryPlanner.Question.reasons.contains(other) {
+            let foreign = RecoveryPlanner.Question(
+                reason: other, attempt: asked.attempt, changed: asked.changed, restores: asked.restores,
+                expected: asked.expected, context: asked.context, kinds: asked.kinds, steps: asked.steps)
+            XCTAssertEqual(planner.fix(answering: foreign, with: answer, in: seq), .ask(foreign.again()), "\(other)")
+        }
+    }
 }

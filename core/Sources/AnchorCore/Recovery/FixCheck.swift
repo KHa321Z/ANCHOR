@@ -41,6 +41,9 @@ extension RecoveryPlanner {
             mistake = kind
         case .noRecoveryPath:
             mistake = nil
+        default:
+            // Not one of the planner's reasons (`Question.reasons`): nothing to check it against.
+            return nil
         }
         let moves = answer.steps.map { move(for: $0, sequencer) }
         guard !moves.isEmpty, moves.allSatisfy({ $0 != nil }) else { return nil }
@@ -61,6 +64,8 @@ extension RecoveryPlanner {
         case .noRecoveryPath:
             guard end.holds(question.restores) else { return nil }
             restores = question.restores
+        default:
+            return nil
         }
         let steps = path.map { $0.id.map(FixStep.graph) ?? .new($0.type, target: $0.target) }
         let ids = path.compactMap(\.id)
