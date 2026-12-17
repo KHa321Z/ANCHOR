@@ -1,0 +1,72 @@
+{
+  "group" : 6,
+  "schema_version" : "0.1.0",
+  "screen_state" : "hazard",
+  "seq" : 0,
+  "step" : "unplug_battery",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "screen",
+      "class" : "W5",
+      "confidence" : null,
+      "content" : {
+        "part" : "battery_connector",
+        "rule" : "battery_live",
+        "text" : "The battery is live: unplug its connector before touching anything inside."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "hazard.battery_live",
+      "new" : true,
+      "origin" : "hazard_rule",
+      "override" : true
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : null,
+      "content" : {
+        "shape" : "outline"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "for_hazard" : "hazard.battery_live",
+      "id" : "hazard.battery_live.W1",
+      "new" : true,
+      "origin" : "hazard_rule",
+      "override" : true,
+      "targets" : [
+        "battery_connector"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "straight_arrow",
+        "end_cue" : true,
+        "motion" : [
+          {
+            "direction" : "-y",
+            "kind" : "slide"
+          }
+        ]
+      },
+      "dim_reasons" : [
+        "hazard"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "unplug_battery.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "unplug_battery",
+      "targets" : [
+        "battery_connector"
+      ]
+    }
+  ]
+}

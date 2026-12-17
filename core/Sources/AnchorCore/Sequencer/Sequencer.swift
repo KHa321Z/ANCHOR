@@ -66,6 +66,9 @@ public struct Sequencer: Sendable {
     public private(set) var warnings: [Warning] = []
     /// Dismissed warnings, until their contacts end (5.6.5).
     public private(set) var dismissals: [Dismissal] = []
+    /// The hazard rules whose reassembly exception a touch inside has withdrawn since their
+    /// reassembly step was last done (5.9.1, INC-39).
+    public private(set) var withdrawnExceptions: Set<HazardRuleID> = []
     /// The contacts the gate has sent and not yet reported ended.
     private(set) var liveContacts: Set<ContactKey> = []
     /// The open questions and the changes waiting on them.
@@ -136,6 +139,11 @@ public struct Sequencer: Sendable {
             dismissals.removeAll { $0.warning.contact?.track == end.track && $0.warning.contact?.region == end.region }
         }
         for contact in output.contacts { liveContacts.insert(ContactKey(track: contact.track, region: contact.region)) }
+        // A touch inside withdraws the reassembly exception (5.9.1, INC-39). E comes before Δ, so
+        // a reassembly step done in this same output grants it again.
+        if output.contacts.contains(where: { regionFact($0.region).flatMap { facts[$0]?.inside } == true }) {
+            withdrawnExceptions = Set(graph.hazardRules.filter { $0.reassemblyException != nil }.map(\.id))
+        }
         var started = Set<StepID>()
         for contact in output.contacts {
             let decision = checkAttempt(contact)
@@ -361,6 +369,9 @@ public struct Sequencer: Sendable {
     private mutating func complete(_ completion: Completion, _ report: inout Report) {
         done[completion.step] = completion.label
         report.completed.append(completion.step)
+        for rule in graph.hazardRules where rule.reassemblyException == completion.step {
+            withdrawnExceptions.remove(rule.id)
+        }
         for id in completion.missing where !pending.contains(.skipped(id)) { pending.append(.skipped(id)) }
         if completion.label == .recoveryStep, let path = recovery?.path, path.first == completion.step,
             let restores = recovery?.restores

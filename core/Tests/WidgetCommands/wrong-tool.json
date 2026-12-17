@@ -1,0 +1,147 @@
+{
+  "group" : 4,
+  "schema_version" : "0.1.0",
+  "screen_state" : "corrective",
+  "seq" : 0,
+  "step" : "remove_screw_1",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "face",
+      "class" : "W6",
+      "confidence" : 0.8,
+      "content" : {
+        "fix" : [
+
+        ],
+        "label" : "wrong_execution",
+        "mistake" : "wrong_execution",
+        "text" : "Wrong tool for this step."
+      },
+      "dimmed" : false,
+      "dismissible" : true,
+      "face" : "underside",
+      "id" : "warning.1",
+      "new" : true,
+      "origin" : "sequencer",
+      "override" : false,
+      "step" : "remove_screw_2"
+    },
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 0.8,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver",
+        "wrong_tool" : "plastic_pry_tool"
+      },
+      "dim_reasons" : [
+        "corrective"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "warning.1.W3",
+      "new" : true,
+      "origin" : "sequencer",
+      "override" : false,
+      "step" : "remove_screw_2",
+      "targets" : [
+        "screw_2"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 1,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver"
+      },
+      "dim_reasons" : [
+        "corrective"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "remove_screw_1.W3",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "shape" : "ring"
+      },
+      "dim_reasons" : [
+        "corrective"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "group4.W1",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1",
+        "screw_2",
+        "screw_3"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "curved_arrow",
+        "end_cue" : false,
+        "motion" : [
+          {
+            "direction" : "counterclockwise",
+            "kind" : "rotate"
+          }
+        ]
+      },
+      "dim_reasons" : [
+        "corrective"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "remove_screw_1.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "step",
+        "text" : "Remove screw 1."
+      },
+      "dim_reasons" : [
+        "corrective"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "group4.W4",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1"
+    }
+  ]
+}

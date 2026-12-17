@@ -31,6 +31,7 @@ final class SequencerWriterTests: XCTestCase {
         "unseen": ["s.unseen = []"],
         "warnings": ["s.warnings = []"],
         "dismissals": ["s.dismissals = []"],
+        "withdrawnExceptions": ["s.withdrawnExceptions = []"],
         "liveContacts": ["s.liveContacts = []"],
         "inquiries": ["s.inquiries = []", "s.inquiries[0].deferred = [:]"],
         "lastID": ["s.lastID = 0"],

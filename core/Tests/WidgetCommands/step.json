@@ -1,0 +1,94 @@
+{
+  "group" : 4,
+  "schema_version" : "0.1.0",
+  "screen_state" : "normal",
+  "seq" : 1,
+  "step" : "remove_screw_2",
+  "t" : 2,
+  "widgets" : [
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 1,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "remove_screw_2.W3",
+      "new" : false,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_2",
+      "targets" : [
+        "screw_2"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "done" : [
+          "screw_1"
+        ],
+        "shape" : "ring"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "group4.W1",
+      "new" : false,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_2",
+      "targets" : [
+        "screw_1",
+        "screw_2",
+        "screw_3"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "curved_arrow",
+        "end_cue" : false,
+        "motion" : [
+          {
+            "direction" : "counterclockwise",
+            "kind" : "rotate"
+          }
+        ]
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "remove_screw_2.W2",
+      "new" : false,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_2",
+      "targets" : [
+        "screw_2"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "step",
+        "text" : "Remove screw 2."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "group4.W4",
+      "new" : false,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_2"
+    }
+  ]
+}
