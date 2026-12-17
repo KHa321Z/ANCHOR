@@ -95,7 +95,7 @@ struct PolicySession {
 
 /// The steps of the fixture from the start up to the swap, all done by tap but the battery.
 let toTheBattery = accessSteps
-let swapSteps = ["remove_ssd_screw", "remove_ssd", "insert_ssd", "confirm_replacement", "refit_ssd_screw"]
+let policySwapSteps = ["remove_ssd_screw", "remove_ssd", "insert_ssd", "confirm_replacement", "refit_ssd_screw"]
 
 extension WidgetCommands {
     func widget(_ id: String) -> WidgetCommand? { widgets.first { $0.id == id } }

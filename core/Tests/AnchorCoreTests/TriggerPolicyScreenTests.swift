@@ -141,7 +141,7 @@ final class TriggerPolicyScreenTests: XCTestCase {
         var session = try PolicySession()
         try session.play(toTheBattery)
         try session.unplugBattery()
-        try session.play(Array(swapSteps.dropLast()))
+        try session.play(Array(policySwapSteps.dropLast()))
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         XCTAssertNotNil(session.sequencer.done[StepID("unplug_battery")])
         let path = ["unplug_battery", "refit_ssd_screw", "plug_battery"].map { StepID($0) }

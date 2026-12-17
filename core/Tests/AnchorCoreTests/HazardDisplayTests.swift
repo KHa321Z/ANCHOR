@@ -129,7 +129,7 @@ final class HazardDisplayTests: XCTestCase {
         var session = try PolicySession(graph: graph)
         try session.play(toTheBattery)
         try session.unplugBattery()
-        try session.play(Array(swapSteps.dropLast()))
+        try session.play(Array(policySwapSteps.dropLast()))
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         XCTAssertEqual(session.sequencer.done[StepID("plug_battery")], .expected)
         let commands = try session.run()
@@ -184,7 +184,7 @@ final class HazardDisplayTests: XCTestCase {
         var session = try PolicySession()
         try session.play(toTheBattery)
         try session.unplugBattery()
-        try session.play(swapSteps)
+        try session.play(policySwapSteps)
         try session.run()
         return session
     }

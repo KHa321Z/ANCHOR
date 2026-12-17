@@ -184,7 +184,7 @@ enum WidgetScreens {
         var session = try PolicySession()
         try session.play(toTheBattery)
         try session.unplugBattery()
-        try session.play(swapSteps)
+        try session.play(policySwapSteps)
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         return try session.run()
     }
