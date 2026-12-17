@@ -65,10 +65,6 @@ extension VLM {
     /// - calls `tick` as time passes, and `end` when a call ends, then gives `Delivery.answers` to
     ///   `Sequencer.answer(_:)`.
     public struct Scheduler: Sendable {
-        /// A VERIFY or a fine state is asked this many times before the user is asked to tap: once,
-        /// then "once more" (5.8.4). A hazard question is asked until it is answered.
-        static let asksBeforeTap = 2  // allow-literal: report 5.8.4's rule, not a tuning value
-
         public let settings: Settings
         /// The time of the last input.
         public private(set) var now: Double
@@ -191,7 +187,7 @@ extension VLM {
                 }
                 let unsettled = Sequencer.Question(id: asked.id, reason: asked.reason, asked: rest, step: asked.step)
                 open[asked.id] = unsettled
-                if asked.reason == .hazardClear || request.attempt < Self.asksBeforeTap {
+                if asked.reason == .hazardClear || request.attempt < VLM.asksBeforeUser {
                     events.append(.moveCamera(unsettled))
                     add(.facts(unsettled), attempt: request.attempt + 1)
                 } else {

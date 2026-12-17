@@ -7,12 +7,6 @@ import Foundation
 // the user is asked to pause, and the case is logged. Readings left open are INC-38.
 
 extension RecoveryPlanner {
-    /// How many times a question is asked before the user is asked to pause: once, then once
-    /// more after a rejected fix (report 5.8.4). A rule of the report, not a tunable value.
-    /// CORE-07 (#131) states the same rule as `VLM.Scheduler.asksBeforeTap`; one constant is to
-    /// serve both once both are on `main` (review R2 on #130).
-    static let asksBeforePause = 2  // allow-literal: report 5.8.4, ask once more, then pause
-
     /// The fix for the VLM's answer to one of the planner's questions, once checked against the
     /// graph (5.8.4). The answer passes when every step can be read, each step's preconditions
     /// hold when it is reached (the refit rule included), and the fix does what was asked: for
@@ -22,7 +16,7 @@ extension RecoveryPlanner {
     /// 5.8). A failing one asks the question once more, then gives up: the user pauses.
     public func fix(answering question: Question, with answer: ProposedFix, in sequencer: Sequencer) -> Fix {
         guard let typed = checked(answer, question, sequencer) else {
-            return question.attempt < Self.asksBeforePause ? .ask(question.again()) : .pause(question)
+            return question.attempt < VLM.asksBeforeUser ? .ask(question.again()) : .pause(question)
         }
         if question.reason == .offGraph, typed.mistake == .insertion {
             // Harmless or risky, an insertion can wait until the cover goes back (Table 5.8).

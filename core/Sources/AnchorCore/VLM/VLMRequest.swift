@@ -13,6 +13,12 @@ public enum VLM {
     public typealias Reason = SessionLog.VLMCall.Reason
     /// How a call ended (5.8.4): C6's `vlm_call.outcome`.
     public typealias CallOutcome = SessionLog.VLMCall.Outcome
+
+    /// How many times the VLM is asked one question before the user takes over: once, then "once
+    /// more" (report 5.8.4). A VERIFY or a fine state then goes to a tap (`Scheduler`); a recovery
+    /// question, with no answer or with a rejected fix, to a pause (`RecoveryPlanner`). A hazard
+    /// question is asked until it is answered. One rule for both (review round 1 on #130).
+    static let asksBeforeUser = 2  // allow-literal: report 5.8.4's rule, not a tuning value
 }
 
 extension VLM {
