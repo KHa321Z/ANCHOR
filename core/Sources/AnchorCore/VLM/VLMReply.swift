@@ -1,14 +1,6 @@
 import Foundation
 
 extension VLM {
-    /// One step of a fix the VLM writes (report 5.8.3): a step of the graph by its identifier, or a
-    /// new step in the fixed vocabulary, an action type on a target. The recovery planner (CORE-05)
-    /// simulates it from S before it is shown (5.8.4).
-    public enum FixStep: Equatable, Sendable {
-        case step(StepID)
-        case new(ActionType, target: FactID)
-    }
-
     /// A widget the VLM proposes (5.8.3), with its target and confidence. It is shown only if it
     /// passes its class's threshold (5.9); the VLM never draws anything (5.10).
     public struct WidgetProposal: Equatable, Sendable {
@@ -39,8 +31,9 @@ extension VLM {
         public var results: [Sequencer.Answer]
         /// For OFF GRAPH: the kind of mistake (report Table 5.8).
         public var mistake: Sequencer.MistakeKind?
-        /// For OFF GRAPH and no recovery path: the fix, in order.
-        public var fix: [FixStep]
+        /// For OFF GRAPH and no recovery path: the fix, in order, as the recovery planner reads it
+        /// (`RecoveryPlanner.FixStep`), which simulates it from S before it is shown (5.8.4).
+        public var fix: [RecoveryPlanner.FixStep]
         /// The widgets to show (Table 5.13).
         public var widgets: [WidgetProposal]
         /// For a user question: the short reply.
@@ -48,7 +41,7 @@ extension VLM {
 
         public init(
             outcome: CallOutcome, results: [Sequencer.Answer] = [], mistake: Sequencer.MistakeKind? = nil,
-            fix: [FixStep] = [], widgets: [WidgetProposal] = [], text: String? = nil
+            fix: [RecoveryPlanner.FixStep] = [], widgets: [WidgetProposal] = [], text: String? = nil
         ) {
             self.outcome = outcome
             self.results = results
@@ -147,7 +140,7 @@ extension VLM.Reply {
         }
         for step in fix {
             switch step {
-            case .step(let id): if !steps.contains(id) { return .unknownStep(id) }
+            case .graph(let id): if !steps.contains(id) { return .unknownStep(id) }
             case .new(_, let target): if !facts.contains(target) { return .unknownFact(target) }
             }
         }
