@@ -427,7 +427,7 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
   - A reply about a question the sequencer has closed meanwhile is not passed on: `Sequencer.answer` matches by fact, so it could settle a newer question about the same fact.
 - **Answer:** Open. Readings and defaults proposed in `CORE-07` (#131), not yet confirmed. The two options are Swift settings with no C3 key, so a configuration file gives the defaults; making them configurable, as `core.cooldown_from` and `core.second_stall`, is a C3 change in its own pull request (`AGENTS.md` Section 5). The lengths, the limit and the cooldown are settled on the bench (Table 5.15).
 - **Final report:** 5.8.2, 5.8.4 and 5.8.5 state each rule, and 5.8.3 lists what each reason may return.
-### Found in CORE-06 (#130), 2026-12-16
+
 ### Found in CORE-06 (#132), 2026-12-16
 
 #### INC-39: Hazard display and trigger-policy cases that Sections 5.9 and 6.6.1 leave open
