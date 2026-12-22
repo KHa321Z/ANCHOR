@@ -1,0 +1,56 @@
+{"app":{"version":"0.0.0"},"config_hash":"3b95ea94f3035a059c1dd7561bb5b3f127b2a74c5e3d4e3bc0f1e5243a091d83","frames_recorded":false,"graph":{"confidence":"normal","hand_reviewed":false,"method":"vlm"},"graph_id":"fixture-1000-replace_storage-v1","model_id":"FIXTURE-1000","replay":{"clip_id":"core-09-session","observations_hash":"3520eb76c3d4d43e219965e5607572a730d22b5015bac86e5932df7b461d6601"},"schema_version":"0.1.0","session_id":"replay-4d6216e347cb59de","started_at":"2026-12-22T10:00:00+05:00","task":"replace_storage","type":"header"}
+{"group":1,"state":{"battery_connector":{"confidence":1,"known":"assumed","value":"plugged"},"cover":{"confidence":1,"known":"assumed","value":"attached"},"foot_rear_left":{"confidence":1,"known":"assumed","value":"attached"},"orientation":{"confidence":1,"known":"observed","value":"lid_up"},"pending_fixes":{"confidence":1,"known":"observed","value":"none"},"power":{"confidence":1,"known":"assumed","value":"on"},"replacement":{"confidence":1,"known":"assumed","value":"pending"},"screw_1":{"confidence":1,"known":"assumed","value":"present"},"screw_2":{"confidence":1,"known":"assumed","value":"present"},"screw_3":{"confidence":1,"known":"assumed","value":"present"},"ssd":{"confidence":1,"known":"assumed","value":"seated"},"ssd_screw":{"confidence":1,"known":"assumed","value":"present"},"wifi_card":{"confidence":1,"known":"assumed","value":"seated"}},"step":"power_off","t":0,"type":"session_start"}
+{"group":1,"step":"power_off","t":0,"type":"step_shown","widget":"W4"}
+{"label":"expected","state":{"power":{"confidence":1,"known":"observed","sources":["tap"],"value":"off"}},"step":"power_off","t":6,"type":"step_done"}
+{"group":2,"step":"flip_device","t":6,"type":"step_shown","widget":"W2"}
+{"label":"expected","state":{"orientation":{"confidence":1,"known":"observed","sources":["tap"],"value":"underside_up"}},"step":"flip_device","t":12,"type":"step_done"}
+{"group":3,"step":"peel_foot","t":12,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"foot_rear_left":{"confidence":0.9,"known":"observed","sources":["change"],"value":"peeled"}},"step":"peel_foot","t":16.5,"type":"step_done"}
+{"group":4,"step":"remove_screw_1","t":16.5,"type":"step_shown","widget":"W3"}
+{"state":{"screw_1":{"confidence":0.9,"known":"observed","sources":["crop"],"value":"present"},"screw_2":{"confidence":0.9,"known":"observed","sources":["crop"],"value":"present"}},"step":"remove_screw_1","t":18.5,"type":"state_change"}
+{"confidence":0.6480000000000001,"label":"out_of_order_attempt","mistake":"transposition","recovery":["remove_screw_1","remove_screw_2","remove_screw_3"],"step":"pry_cover","t":18.5,"text":"Stop. First: Remove screw 1. Remove screw 2. Remove screw 3.","type":"warning","widget":"W6"}
+{"label":"out_of_order_attempt","mistake":"transposition","step":"pry_cover","t":19,"type":"warning_disputed","widget":"W6"}
+{"confidence":0.8,"label":"wrong_execution","mistake":"wrong_execution","recovery":["remove_screw_1","remove_screw_2","remove_screw_3"],"step":"remove_screw_1","t":20.5,"text":"Wrong tool for this step.","type":"warning","widget":"W6"}
+{"label":"recovery_step","state":{"screw_1":{"confidence":0.9,"known":"observed","sources":["crop"],"value":"absent"}},"step":"remove_screw_1","t":24.5,"type":"step_done"}
+{"group":4,"step":"remove_screw_2","t":24.5,"type":"step_shown","widget":"W3"}
+{"label":"recovery_step","state":{"screw_2":{"confidence":0.9,"known":"observed","sources":["crop"],"value":"absent"}},"step":"remove_screw_2","t":26.5,"type":"step_done"}
+{"label":"recovery_step","state":{"screw_3":{"confidence":0.9,"known":"observed","sources":["crop"],"value":"absent"}},"step":"remove_screw_3","t":26.5,"type":"step_done"}
+{"group":5,"step":"pry_cover","t":26.5,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"cover":{"confidence":0.9,"known":"observed","sources":["change"],"value":"removed"}},"step":"pry_cover","t":28.5,"type":"step_done"}
+{"override":true,"rule":"battery_live","step":"unplug_battery","t":28.5,"text":"The battery is live: unplug its connector before touching anything inside.","type":"hazard","widget":"W5"}
+{"group":6,"step":"unplug_battery","t":28.5,"type":"step_shown","widget":"W2"}
+{"t":33,"type":"vlm_call","vlm":{"facts":["battery_connector"],"latency_ms":2500,"model":"not recorded","outcome":"answered","prompt_version":"not recorded","provider":"mock","reason":"hazard_clear","results":[{"confidence":0.86,"fact":"battery_connector","result":"confirmed","value":"unplugged"}]}}
+{"label":"expected","state":{"battery_connector":{"confidence":0.86,"known":"observed","sources":["change","vlm"],"value":"unplugged"}},"step":"unplug_battery","t":33,"type":"step_done"}
+{"rule":"battery_live","t":33,"type":"hazard_cleared"}
+{"group":7,"step":"remove_ssd_screw","t":33,"type":"step_shown","widget":"W3"}
+{"label":"off_graph","state":{"wifi_card":{"confidence":0.9,"known":"observed","sources":["depth"],"value":"out"}},"t":35.5,"type":"state_change"}
+{"label":"expected","state":{"ssd_screw":{"confidence":1,"known":"observed","sources":["tap"],"value":"absent"}},"step":"remove_ssd_screw","t":40,"type":"step_done"}
+{"t":40,"type":"vlm_call","vlm":{"facts":["wifi_card"],"latency_ms":0,"model":"not recorded","outcome":"timed_out","prompt_version":"not recorded","provider":"mock","reason":"off_graph"}}
+{"group":8,"step":"remove_ssd","t":40,"type":"step_shown","widget":"W1"}
+{"label":"expected","state":{"ssd":{"confidence":1,"known":"observed","sources":["tap"],"value":"out"}},"step":"remove_ssd","t":44,"type":"step_done"}
+{"group":9,"step":"insert_ssd","t":44,"type":"step_shown","widget":"W1"}
+{"label":"expected","state":{"ssd":{"confidence":1,"known":"observed","sources":["tap"],"value":"seated"}},"step":"insert_ssd","t":48,"type":"step_done"}
+{"t":48,"type":"vlm_call","vlm":{"facts":["wifi_card"],"latency_ms":0,"model":"not recorded","outcome":"timed_out","prompt_version":"not recorded","provider":"mock","reason":"off_graph"}}
+{"group":10,"step":"confirm_replacement","t":48,"type":"step_shown","widget":"W4"}
+{"label":"expected","state":{"replacement":{"confidence":1,"known":"observed","sources":["tap"],"value":"installed"}},"step":"confirm_replacement","t":52,"type":"step_done"}
+{"group":11,"step":"refit_ssd_screw","t":52,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"ssd_screw":{"confidence":1,"known":"observed","sources":["tap"],"value":"present"}},"step":"refit_ssd_screw","t":56,"type":"step_done"}
+{"group":12,"step":"plug_battery","t":56,"type":"step_shown","widget":"W1"}
+{"t":102,"type":"vlm_call","vlm":{"latency_ms":0,"model":"not recorded","outcome":"timed_out","prompt_version":"not recorded","provider":"mock","reason":"heartbeat"}}
+{"confidence":0.8,"label":"out_of_order_attempt","mistake":"deletion","recovery":["plug_battery"],"step":"refit_cover","t":104.5,"text":"Stop. First: Plug the battery connector back in.","type":"warning","widget":"W6"}
+{"label":"recovery_step","state":{"battery_connector":{"confidence":0.9,"known":"observed","sources":["change"],"value":"plugged"}},"step":"plug_battery","t":106.5,"type":"step_done"}
+{"group":13,"step":"refit_cover","t":106.5,"type":"step_shown","widget":"W1"}
+{"label":"expected","state":{"cover":{"confidence":0.9,"known":"observed","sources":["change"],"value":"attached"}},"step":"refit_cover","t":108.5,"type":"step_done"}
+{"group":14,"step":"refit_screw_1","t":108.5,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"screw_1":{"confidence":1,"known":"observed","sources":["tap"],"value":"present"}},"step":"refit_screw_1","t":110,"type":"step_done"}
+{"group":14,"step":"refit_screw_2","t":110,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"screw_2":{"confidence":1,"known":"observed","sources":["tap"],"value":"present"}},"step":"refit_screw_2","t":111,"type":"step_done"}
+{"group":14,"step":"refit_screw_3","t":111,"type":"step_shown","widget":"W3"}
+{"label":"expected","state":{"screw_3":{"confidence":1,"known":"observed","sources":["tap"],"value":"present"}},"step":"refit_screw_3","t":112,"type":"step_done"}
+{"group":15,"step":"refit_foot","t":112,"type":"step_shown","widget":"W1"}
+{"label":"expected","state":{"foot_rear_left":{"confidence":1,"known":"observed","sources":["tap"],"value":"attached"}},"step":"refit_foot","t":113,"type":"step_done"}
+{"group":16,"step":"flip_back","t":113,"type":"step_shown","widget":"W2"}
+{"label":"expected","state":{"orientation":{"confidence":1,"known":"observed","sources":["tap"],"value":"lid_up"}},"step":"flip_back","t":114,"type":"step_done"}
+{"group":17,"step":"power_on","t":114,"type":"step_shown","widget":"W4"}
+{"label":"expected","state":{"power":{"confidence":1,"known":"observed","sources":["tap"],"value":"on"}},"step":"power_on","t":115,"type":"step_done"}
+{"outcome":"completed","t":115,"type":"session_end"}

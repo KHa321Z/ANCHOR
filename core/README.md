@@ -10,4 +10,10 @@ The validator (`CORE-02`, report Algorithm 1) is what makes a decoded graph usab
 
     swift run --package-path core anchor-validate contracts/fixtures/graph/valid/fixture-storage.json
 
+`anchor-replay` (`CORE-09`, report 6.7.6) runs a whole session without a device: a graph and an observation stream (C2) in, the session log (C6) and the widget timeline (C10 snapshots) out. The same inputs always give the same bytes. See `notes/CORE-09.md`.
+
+    swift run --package-path core anchor-replay --graph contracts/fixtures/graph/valid/fixture-storage.json \
+        --observations core/Tests/Replay/session.observations.jsonl --config config/anchor.default.json \
+        --assets contracts/fixtures/asset-manifest/valid/fixture-manifest.json --log log.jsonl --widgets widgets.jsonl
+
 Lane: CORE. Owner: H-SYS. Tasks: `PLAN.md` Section 8. Rules: `AGENTS.md`.

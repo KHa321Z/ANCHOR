@@ -1,0 +1,3 @@
+# The replay's outputs are compared byte for byte with what anchor-replay writes
+# (ReplayCommandTests), so they keep LF line ends on every machine.
+*.jsonl text eol=lf
