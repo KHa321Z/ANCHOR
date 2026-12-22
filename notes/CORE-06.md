@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code cloud session, supervised by KHa321Z
-Pull request: #132
+Pull request: #132; follow-up on the missing outputs: #137
 Human hours spent: none recorded yet; the review is still to come (planned: 6)
 
 ## What was built
