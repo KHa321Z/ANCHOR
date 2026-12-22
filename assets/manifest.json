@@ -5,7 +5,7 @@
     "tool": "blender",
     "version": "4.5.18",
     "script": "tools/blender/build_assets.py",
-    "code_revision": "c23acb7bada860c1a88f23bc854310bdf904f650"
+    "code_revision": "c288791e7fd01bedc0c1f845f802875a7857216f"
   },
   "dimensions": "nominal",
   "assets": [
