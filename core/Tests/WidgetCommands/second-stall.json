@@ -102,7 +102,7 @@
       "confidence" : 1,
       "content" : {
         "kind" : "reminder",
-        "text" : "Still stuck? First check: screw 1 is absent. screw 2 is absent. screw 3, under the rear-left foot is absent."
+        "text" : "Still stuck? First check these. Absent: screw 1; screw 2; screw 3, under the rear-left foot."
       },
       "dim_reasons" : [
         "step_note"

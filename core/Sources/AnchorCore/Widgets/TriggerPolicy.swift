@@ -163,6 +163,11 @@ public struct TriggerPolicy: Sendable {
     /// The number of runs so far, so the next run's `seq`.
     public private(set) var runs = 0
     private(set) var underWay: UnderWay?
+    /// The cover's pry step, once the user has tried it (5.7.3, INC-43). Apart from `underWay`,
+    /// which any other allowed contact replaces, and which a VERIFY does not set. It starts with a
+    /// contact on the step's cue that is allowed or a VERIFY. It ends when the step is done, or is
+    /// not the current one while no question about it is open.
+    private(set) var triedPry: StepID?
     /// By the question's id, while the sequencer holds it open (INC-43).
     private(set) var requests: [Int: Request] = [:]
     private(set) var secondStall: SecondStall?
@@ -307,15 +312,24 @@ public struct TriggerPolicy: Sendable {
             }
         }
         if let underWay, sequencer.done[underWay.step] != nil { self.underWay = nil }
+        for outcome in reports.flatMap(\.outcomes) where outcome.label == nil || outcome.label == .verify {
+            if let step = outcome.step, outcome.contact != nil, steps[step]?.type == .pryCover { triedPry = step }
+        }
     }
 
     /// Takes in the requests and the second stall, and drops those that are over (INC-43): a request
-    /// once its question is closed, the second stall at progress or another step.
+    /// once its question is closed, a tried pry as `triedPry` says, the second stall at progress or
+    /// another step.
     private mutating func keep(_ events: Events, _ sequencer: Sequencer, _ current: Step?) {
         for question in events.moveCamera { requests[question.id] = .camera }
         for question in events.askTap { requests[question.id] = .tap }
         let open = Set(sequencer.questions.map(\.id))
         requests = requests.filter { open.contains($0.key) }
+
+        if let step = triedPry {
+            let asked = sequencer.questions.contains { $0.step == step }
+            if sequencer.done[step] != nil || (step != current?.id && !asked) { triedPry = nil }
+        }
 
         let values = sequencer.state.entries.mapValues(\.value)
         if events.secondStall { secondStall = current.map { SecondStall(step: $0.id, values: values) } }

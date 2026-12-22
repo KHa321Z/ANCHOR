@@ -433,8 +433,7 @@ final class ReplayCommandTests: XCTestCase {
         XCTAssertEqual(shown.map(\.t), [97])
         XCTAssertEqual(
             shown.first?.text,
-            "Still stuck? First check: screw 1 is absent. screw 2 is absent. "
-                + "screw 3, under the rear-left foot is absent.")
+            "Still stuck? First check these. Absent: screw 1; screw 2; screw 3, under the rear-left foot.")
         XCTAssertEqual(widgets.last?["step"] as? String, "unplug_battery")
 
         // A stall that fell due just before a change is over when the screen is next drawn.

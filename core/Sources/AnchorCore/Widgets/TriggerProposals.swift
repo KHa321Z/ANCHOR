@@ -160,12 +160,15 @@ extension TriggerPolicy {
     // MARK: - Questions the VLM could not settle (5.8.4)
 
     /// A W4 for each question the user is asked to help with: move the camera, then, for a question
-    /// asked twice, confirm with a tap. It names the facts still unsettled. The request is about
-    /// the sequencer's own open question, so p is 1, like the pending list's (INC-39, INC-43).
+    /// asked twice, confirm with a tap. It names the facts still unsettled, but not `pending fixes`,
+    /// the sequencer's own record, which cannot be seen on the device. The request is about the
+    /// sequencer's own open question, so p is 1, like the pending list's (INC-39, INC-43).
     func requestProposals(_ sequencer: Sequencer) -> [Candidate] {
         sequencer.inquiries.compactMap { inquiry in
             let question = inquiry.question
-            let unsettled = question.asked.filter { inquiry.answers[$0.key] == nil }
+            let unsettled = question.asked.filter {
+                inquiry.answers[$0.key] == nil && facts[$0.key]?.kind != .pendingFixes
+            }
             guard let request = requests[question.id], !unsettled.isEmpty else { return nil }
             let asked = unsettled.keys.sortedByID()
             let text: String
@@ -184,10 +187,10 @@ extension TriggerPolicy {
 
     /// 5.7.3 (a), for a cover the user has tried to pry and that has not come off: a W4 with the
     /// facts its step waits for that only a tap confirmed or that were inferred, to be checked
-    /// again. The start was allowed, so every fastener in the way is out or loosened. What the VLM
-    /// finds (b) comes as its answer. For any other step the report names no widget (INC-43).
+    /// again. The step's preconditions hold, so every fastener in the way is out or loosened. What
+    /// the VLM finds (b) comes as its answer. For any other step the report names no widget (INC-43).
     func secondStallProposals(_ current: Step?, _ sequencer: Sequencer) -> [Candidate] {
-        guard let current, current.type == .pryCover, secondStall != nil, underWay?.step == current.id else {
+        guard let current, secondStall != nil, triedPry == current.id, sequencer.unmet(current).isEmpty else {
             return []
         }
         let unseen = current.pre.keys.sortedByID().filter { fact in
@@ -364,17 +367,40 @@ enum WidgetText {
     }
 
     static func moveCamera(_ names: [String]) -> String {
-        join("Move the camera for a clearer view of:", names.map { "\($0)." })
+        list(names) { "Move the camera for a clearer view of: " + $0.map { "\($0)." }.joined(separator: " ") }
     }
 
     static func askTap(_ asked: [(name: String, values: [FactValue])]) -> String {
-        join(
-            "The camera cannot confirm this. Check it, then confirm with a tap:",
-            asked.map { "\($0.name) is \($0.values.map(words).joined(separator: " or "))." })
+        list(asked) { shown in
+            "The camera cannot confirm this. Check it, then confirm with a tap: "
+                + shown.map { "\($0.name) is \($0.values.map(words).joined(separator: " or "))." }
+                .joined(separator: " ")
+        }
     }
 
+    /// The facts to check, each value named once.
     static func checkAgain(_ facts: [(name: String, value: FactValue)]) -> String {
-        join("Still stuck? First check:", facts.map { "\($0.name) is \(words($0.value))." })
+        list(facts) { shown in
+            var values: [FactValue] = []
+            for fact in shown where !values.contains(fact.value) { values.append(fact.value) }
+            let groups = values.map { value in
+                let names = shown.filter { $0.value == value }.map(\.name).joined(separator: "; ")
+                return "\(words(value).prefix(1).uppercased())\(words(value).dropFirst()): \(names)."
+            }
+            return "Still stuck? First check these. " + groups.joined(separator: " ")
+        }
+    }
+
+    /// A text on as many of the items as fit, which says how many more there are: a list cut in
+    /// silence would read as complete. The first item is cut if it alone is too long.
+    private static func list<Item>(_ items: [Item], _ text: (ArraySlice<Item>) -> String) -> String {
+        for shown in stride(from: items.count, to: 0, by: -1) {
+            let rest = shown < items.count ? " And \(items.count - shown) more." : ""
+            let room = limit - rest.unicodeScalars.count
+            let out = text(items.prefix(shown))
+            if shown == 1 || out.unicodeScalars.count <= room { return clip(out, to: room) + rest }
+        }
+        return clip(text([]))
     }
 
     private static func words(_ value: FactValue) -> String {
@@ -393,7 +419,7 @@ enum WidgetText {
     }
 
     /// A text cut to C10's limit, with an ellipsis where it was cut.
-    static func clip(_ text: String) -> String {
+    static func clip(_ text: String, to limit: Int = limit) -> String {
         guard text.unicodeScalars.count > limit else { return text }
         var scalars = String.UnicodeScalarView()
         scalars.append(contentsOf: text.unicodeScalars.prefix(limit - 1))

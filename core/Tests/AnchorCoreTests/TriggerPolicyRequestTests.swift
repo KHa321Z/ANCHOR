@@ -125,15 +125,105 @@ final class TriggerPolicyRequestTests: XCTestCase {
         let widget = try XCTUnwrap(stalled.widget(Self.check))
         XCTAssertEqual(widget.widgetClass, .w4)
         XCTAssertTrue(widget.isNew)
-        XCTAssertEqual(text(widget), "Still stuck? First check: screw 1 is absent. screw 2 is absent.")
+        XCTAssertEqual(text(widget), "Still stuck? First check these. Absent: screw 1; screw 2.")
         XCTAssertEqual(try session.run().widget(Self.check)?.isNew, false)
 
-        // The camera now sees one of them out: only the other is left to check.
-        try session.receive(gateOutput(confirmations: [update("screw_1", "absent", sources: ["crop"])]))
-        XCTAssertEqual(text(try session.run().widget(Self.check)), "Still stuck? First check: screw 2 is absent.")
+        // Pried at again with both slots hidden, the VLM settles one and a tap the other: only the
+        // tapped one is left to check.
+        try session.receive(
+            gateOutput(
+                contacts: [touch(2, .tool("plastic_pry_tool"), "edge:front")], unknown: ["screw_1", "screw_2"]))
+        try session.answer(vlm("screw_1", .absent, .confirmed))
+        try session.tap(.confirmValue(FactID("screw_2"), .absent))
+        XCTAssertEqual(
+            text(try session.run().widget(Self.check)), "Still stuck? First check these. Absent: screw 2.")
 
         try session.receive(gateOutput(changes: [update("cover", "removed")]))
         XCTAssertNil(try session.run().widget(Self.check))
+    }
+
+    /// Doing what the card asks, a screwdriver on screw 1, is neither progress nor another step: the
+    /// card stays, with every screw still on it (review R1 on #137, sequence A).
+    func testCheckingAScrewKeepsTheCheck() throws {
+        var session = try PolicySession()
+        try session.tryToPry()
+        let before = try XCTUnwrap(try session.run(secondStall: true).widget(Self.check))
+        try session.receive(gateOutput(contacts: [touch(2, .tool("screwdriver"), "slot:screw_1")]))
+        XCTAssertEqual(session.reports.last?.outcomes.map(\.step), [StepID("refit_screw_1")])
+        let after = try XCTUnwrap(try session.run().widget(Self.check))
+        XCTAssertEqual(after.content, before.content)
+        XCTAssertFalse(after.isNew)
+    }
+
+    /// A pry over screws that cannot be seen is a VERIFY; once taps confirm them, the cover has been
+    /// tried, with no new contact (review R1 on #137, sequence B). So too when S still had them in.
+    func testAPryThatBeganAsAVerifyCounts() throws {
+        for tapped in [true, false] {
+            var session = try PolicySession()
+            try session.play(["power_off", "flip_device", "peel_foot"])
+            if tapped { try session.play(["remove_screw_1", "remove_screw_2", "remove_screw_3"]) }
+            let screws = ["screw_1", "screw_2", "screw_3"]
+            try session.receive(
+                gateOutput(contacts: [touch(1, .tool("plastic_pry_tool"), "edge:front")], unknown: screws))
+            XCTAssertEqual(session.reports.last?.labels, [.verify])
+            try session.run()
+            for screw in screws { try session.tap(.confirmValue(FactID(screw), .absent)) }
+            try session.run()
+            XCTAssertEqual(
+                text(try session.run(secondStall: true).widget(Self.check)),
+                "Still stuck? First check these. Absent: screw 1; screw 2; screw 3, under the rear-left foot.",
+                "out by taps before the pry: \(tapped)")
+        }
+    }
+
+    /// A pry that turns out to be over a screw still in was no allowed try: after the screws are
+    /// out, the cover has to be tried again.
+    func testARejectedPryDoesNotCount() throws {
+        var session = try PolicySession()
+        try session.pryWithHiddenScrews()
+        try session.run()
+        for screw in ["screw_1", "screw_2", "screw_3"] { try session.answer(vlm(screw, .absent, .rejected)) }
+        try session.run()
+        try session.play(["remove_screw_1", "remove_screw_2", "remove_screw_3"])
+        XCTAssertEqual(try session.run().step, StepID("pry_cover"))
+        XCTAssertNil(try session.run(secondStall: true).widget(Self.check))
+    }
+
+    /// A list C10's 240 characters cannot hold says how many facts it leaves out (review R3 on #137).
+    func testALongListSaysHowManyMoreThereAre() {
+        let screws = (1...10).map { (name: "cover screw \($0)", value: FactValue.loosened) }
+        let all = WidgetText.checkAgain(screws)
+        XCTAssertTrue(all.hasPrefix("Still stuck? First check these. Fully loose: cover screw 1; "), all)
+        XCTAssertTrue(all.hasSuffix("cover screw 10."), all)
+        let many = (1...30).map { "cover screw \($0)" }
+        for text in [
+            WidgetText.checkAgain(many.map { ($0, .loosened) }), WidgetText.moveCamera(many),
+            WidgetText.askTap(many.map { ($0, [.absent]) }),
+        ] {
+            let named = many.filter { text.contains("\($0).") || text.contains("\($0);") || text.contains("\($0) is") }
+            XCTAssertTrue(text.hasSuffix(" And \(many.count - named.count) more."), text)
+            XCTAssertLessThanOrEqual(text.count, WidgetText.limit)
+        }
+        let long = WidgetText.moveCamera([String(repeating: "x", count: 300), "SSD"])
+        XCTAssertTrue(long.hasSuffix("… And 1 more."), long)
+        XCTAssertEqual(long.count, WidgetText.limit)
+    }
+
+    /// `pending fixes` is the sequencer's own record, which nobody can see on the device: a question
+    /// about it alone shows no request (review R4 on #137).
+    func testARequestNamesNoFactThatCannotBeSeen() throws {
+        var session = try PolicySession()
+        try session.play(toTheBattery)
+        try session.unplugBattery()
+        try session.play(policySwapSteps)
+        try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        let all = session.sequencer.graph.facts.map(\.id.rawValue)
+        try session.receive(gateOutput(contacts: [touch(7, .hand, "part:cover")], unknown: all))
+        let question = try XCTUnwrap(session.sequencer.questions.first)
+        XCTAssertEqual(question.asked, [FactID("pending_fixes"): [.noFixes]])
+        for commands in [try session.run(moveCamera: [question]), try session.run(askTap: [question])] {
+            XCTAssertFalse(commands.ids.contains { $0.hasPrefix("question.") }, "\(commands.ids)")
+        }
     }
 
     /// Any confirmed change is progress and ends it, on the same step too.
