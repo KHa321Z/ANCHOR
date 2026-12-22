@@ -9,13 +9,14 @@ import Foundation
 ///
 /// The reassembly exception replaces the warning with a W4 reminder, under three conditions
 /// (5.9.1), all kept by the sequencer, the one writer (`Sequencer.excepted(_:)`, INC-35, INC-39):
-/// - the rule's reassembly step is done as an expected or recovery step;
+/// - the rule's reassembly step is done as an expected or recovery step, or as SKIPPED with only
+///   access steps left at that moment (INC-46);
 /// - no step inside the device remains: every step whose target is inside is done;
 /// - no hand or tool touches a part inside, now or since that step was done: a contact the gate
 ///   sent (E) on a slot or a part of an inside fact. A contact sent in the same gate output as the
 ///   step, or before, came before it (Algorithm 3 runs on E before Algorithm 4 on Δ), but holds
 ///   the exception back while it is live, until the gate reports it ended.
-/// A touch after the step withdraws the exception until the step is done again, so the W5 it
+/// A touch after the step, or a change inside labelled OUT OF ORDER or OFF GRAPH (INC-46), withdraws the exception until the step is done again, so the W5 it
 /// brings back never gives way to the reminder; and while the exception does not stand, a change
 /// that would end the rule waits for the VLM.
 public struct HazardDisplay: Equatable, Sendable {

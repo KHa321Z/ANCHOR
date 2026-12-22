@@ -1,0 +1,17 @@
+{"type": "header", "schema_version": "0.1.0", "session_id": "synthetic-mistakes", "model_id": "SYNTHETIC-1", "task": "replace_storage", "graph_id": "synthetic-graph-v1", "graph": {"method": "hand", "hand_reviewed": false, "confidence": "normal"}, "started_at": "2026-12-22T10:00:00+05:00", "frames_recorded": false, "config_hash": "000000000000000000000000000000000000000000000000000000000000000e", "app": {"version": "0.0.0"}, "replay": {"clip_id": "synthetic-mistakes"}}
+{"type": "session_start", "t": 0, "step": "remove_screw_1", "group": 1, "state": {"battery_connector": {"value": "plugged", "known": "assumed", "confidence": 0.9}}}
+{"type": "step_shown", "t": 0, "step": "remove_screw_1", "group": 1, "widget": "W1"}
+{"type": "warning", "t": 5.8, "step": "pry_cover", "mistake": "transposition", "label": "out_of_order_attempt", "widget": "W6", "confidence": 0.8}
+{"type": "warning", "t": 15.5, "step": "pry_cover", "mistake": "transposition", "label": "out_of_order_attempt", "widget": "W6", "confidence": 0.8}
+{"type": "warning", "t": 16.2, "step": "remove_screw_1", "mistake": "wrong_execution", "label": "wrong_execution", "widget": "W6", "confidence": 0.8}
+{"type": "vlm_call", "t": 20, "vlm": {"reason": "heartbeat", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "timed_out"}}
+{"type": "vlm_call", "t": 26, "vlm": {"reason": "second_stall", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "timed_out"}}
+{"type": "hazard", "t": 35, "step": "unplug_battery", "rule": "battery_live", "widget": "W5", "override": true}
+{"type": "hazard_cleared", "t": 36, "rule": "battery_live"}
+{"type": "hazard", "t": 40.5, "step": "unplug_battery", "rule": "battery_live", "widget": "W5", "override": true}
+{"type": "vlm_call", "t": 45, "vlm": {"reason": "heartbeat", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "timed_out"}}
+{"type": "vlm_call", "t": 50, "vlm": {"reason": "heartbeat", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "timed_out"}}
+{"type": "hazard_cleared", "t": 50, "rule": "battery_live"}
+{"type": "step_done", "t": 52.5, "step": "remove_screw_1", "label": "expected", "state": {"screw_1": {"value": "absent", "known": "observed", "confidence": 0.9, "sources": ["crop"]}}}
+{"type": "step_shown", "t": 52.5, "step": "remove_screw_2", "group": 1, "widget": "W1"}
+{"type": "session_end", "t": 60, "outcome": "stopped"}

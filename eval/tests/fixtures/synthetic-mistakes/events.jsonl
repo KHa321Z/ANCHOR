@@ -1,0 +1,8 @@
+{"t": 5, "type": "wrong_action_start", "step": "pry_cover", "mistake": "transposition", "by": "synthetic"}
+{"t": 15, "type": "wrong_action_start", "step": "remove_screw_1", "mistake": "wrong_execution", "by": "synthetic"}
+{"t": 25, "type": "wrong_action_start", "step": "pry_cover", "mistake": "transposition", "by": "synthetic"}
+{"t": 30, "type": "hazard_start", "rule": "battery_live", "by": "synthetic"}
+{"t": 34, "type": "hazard_end", "rule": "battery_live", "by": "synthetic"}
+{"t": 40, "type": "hazard_start", "rule": "battery_live", "by": "synthetic"}
+{"t": 50, "type": "hazard_end", "rule": "battery_live", "by": "synthetic"}
+{"t": 52, "type": "step_visible", "step": "remove_screw_1", "by": "synthetic"}

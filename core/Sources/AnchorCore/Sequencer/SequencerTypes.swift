@@ -161,6 +161,9 @@ extension Sequencer {
         public let missing: [StepID]
         /// The contact that caused it; nil for a finished change.
         public let contact: Gate.ContactEvent?
+        /// Whether `step` has been done since the warning was raised. An attempt's step may have been
+        /// done long before it, which is no reason to end the warning (INC-45, INC-46).
+        var stepDoneSince = false
 
         /// The id of its W6 in C10, as the trigger policy writes it. No id is used twice in a
         /// session, so one from an earlier screen never names a later warning.
