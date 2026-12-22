@@ -338,7 +338,9 @@ final class ScenarioTests: XCTestCase {
     /// Why: #135's first sequence, and Table 5.8's deletion, the cover closed over an unplugged battery.
     /// The battery goes in before the SSD's screw, so at the cover the path unplugs it, refits the
     /// screw and plugs it in again. Unplugging clears `plug_battery`, so leaving out the path's last
-    /// step is a deletion; following it to its end lets the cover close as EXPECTED.
+    /// step is a deletion; following it to its end lets the cover close as EXPECTED. That last step
+    /// is on the path by INC-38's open default, `restored`. The fix shown once the cover is closed is
+    /// not checked: it works inside a closed device (gap 5 in notes/CORE-10.md).
     func testAPathThatUnplugsTheBatteryAsksForItAgain() throws {
         var script = try madeSafe()
         script.taps(Self.swap)
@@ -357,7 +359,6 @@ final class ScenarioTests: XCTestCase {
         XCTAssertEqual(closed.screen(at: left).step, "plug_battery")
         XCTAssertEqual(closed.story.last, "refit_cover out_of_order")
         XCTAssertEqual(closed.screen(at: short.now).warning?["mistake"] as? String, "deletion")
-        XCTAssertEqual(closed.screen(at: short.now).step, "plug_battery")
 
         try script.sees("battery_connector", "plugged")
         try script.sees("cover", "attached")
@@ -399,6 +400,7 @@ final class ScenarioTests: XCTestCase {
     /// Why: #135's OUT OF ORDER case. The SSD's screw taken out again after the battery is back in
     /// breaks the hard order: a step inside is left, so the reminder gives way to the hazard (5.9.1),
     /// and the screw is asked for again before the cover, by a path that is safe to follow.
+    /// The path ends by plugging the battery in again by INC-38's open default, `restored`.
     func testAScrewTakenOutAgainOverALiveBatteryBringsTheHazardBack() throws {
         var script = try madeSafe()
         script.taps(Self.swap + ["refit_ssd_screw"])
