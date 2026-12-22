@@ -18,6 +18,10 @@ from anchor_eval.logs import Session
 Verdict = Literal["met", "not met", "undecided", "no data"]
 Event = dict[str, Any]
 
+# Report Table 4.2: the provisional targets, by requirement. allow-literal: these are
+# what the system is judged against, not settings it runs with.
+TARGETS = {"NFR-01": 0.95, "NFR-02": 2.0, "NFR-03": 0.9, "NFR-09": 3.0, "NFR-10": 1.0}
+
 # Report Table 5.7: the labels after which the sequencer marks the step done.
 DONE_LABELS = frozenset({"expected", "recovery_step", "skipped", "out_of_order"})
 
@@ -91,7 +95,7 @@ def hazard_recall(sessions: Sequence[Session]) -> Metric:
     metric.counts["shown"] = shown
     if metric.cases:
         metric.value = shown / metric.cases
-        metric.verdict = "met" if metric.value >= 0.95 else "not met"
+        metric.verdict = "met" if metric.value >= TARGETS[metric.id] else "not met"
     return metric
 
 
@@ -207,7 +211,7 @@ def next_step_latency(sessions: Sequence[Session]) -> Metric:
             else:
                 metric.not_counted.append(f"{where}: done, but no next step shown")
     metric.counts.update(skipped)
-    _judge_latency(metric, times, target_s=2.0)
+    _judge_latency(metric, times)
     return metric
 
 
@@ -299,7 +303,7 @@ def step_recognition(
     if metric.cases:
         metric.value = recognised / metric.cases
         metric.counts["share if taps count as recognised"] = done / metric.cases
-        metric.verdict = "met" if metric.value >= 0.9 else "not met"
+        metric.verdict = "met" if metric.value >= TARGETS[metric.id] else "not met"
     return metric
 
 
@@ -338,7 +342,7 @@ def vlm_call_rate(sessions: Sequence[Session]) -> Metric:
         metric.counts["highest rate of one session"] = max(
             n * 60 / s.seconds for n, s in zip(calls, timed, strict=True)
         )
-        metric.verdict = "met" if metric.value <= 3 else "not met"
+        metric.verdict = "met" if metric.value <= TARGETS[metric.id] else "not met"
     return metric
 
 
@@ -396,7 +400,7 @@ def warning_latency(sessions: Sequence[Session]) -> Metric:
             late += warning["label"] == "out_of_order"
     if late:
         metric.counts["timed, warned only once the action was finished"] = late
-    _judge_latency(metric, times, target_s=1.0)
+    _judge_latency(metric, times)
     return metric
 
 
@@ -412,7 +416,7 @@ def _first(events: list[Event], test: Callable[[Event], bool]) -> Event | None:
 # --- Both latencies ---------------------------------------------------------------
 
 
-def _judge_latency(metric: Metric, times: list[float], target_s: float) -> None:
+def _judge_latency(metric: Metric, times: list[float]) -> None:
     """Sets the figure and the verdict. A case with no time (`not_counted`) may have
     been slow without limit, so "met" must hold even if every one was."""
     untimed = len(metric.not_counted)
@@ -420,6 +424,7 @@ def _judge_latency(metric: Metric, times: list[float], target_s: float) -> None:
     metric.counts["could not be timed"] = untimed
     if not times:
         return
+    target_s = TARGETS[metric.id]
     metric.value = percentile_95(times)
     if metric.value > target_s:
         metric.verdict = "not met"
