@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code cloud session, supervised by KHa321Z
-Pull request: #127; follow-up fixes in #135
+Pull request: #127; follow-up fixes in #135; dismissal by ID in #136
 Human hours spent: none recorded yet; the review is still to come (planned: 10)
 
 ## What was built
@@ -14,6 +14,7 @@ Human hours spent: none recorded yet; the review is still to come (planned: 10)
 - 46 new tests: one scripted scenario per label (`SequencerLabelTests`, with a table that fails if a label has none), questions and hazards, dismissal (one test drives the real gate end to end), the record and inputs, the writer test, and one gate test.
 
 - Follow-up (INC-41): a step marked done (EXPECTED, RECOVERY STEP, SKIPPED or OUT OF ORDER) clears the done flag of each later step it reverses, in any phase, and the planner's search does the same; SKIPPED leaves the cover refit, and the steps after it, off the pending list. The two defects were found in CORE-05 and reproduced in CORE-09.
+- Follow-up (issue #128, INC-42): a tap can dismiss one W6 by its C10 widget `id` (`Tap.dismissWidget`), which reaches a W6 for a finished change. C2 0.2.0 gives `dismiss_warning` the field `warning`; `anchor-replay` reads it. C6 needed no change: a `warning_disputed` line has no track.
 
 ## How to run it
 ```
@@ -26,12 +27,15 @@ None: the task produces no metrics. On Swift 6.1.2 for Linux (x86_64), `swift te
 
 Follow-up: `make ci-core` executes 289 tests with 0 failures (280 before, 9 new), and `make ci-boot` passes 279. Eight of the new tests failed before their fixes, one of them for R1 of review round 1 on #135 (the refit already done when a later step is skipped); the ninth guards normal progress, where no flag may be cleared. One existing test changed: `testADeletionPathPutsBackWhatItChangedUnderEachReading` asserted that, under `left_as_is`, the cover may go back over an unplugged battery, which is the first defect.
 
+Dismissal by ID: Swift was not available where it was written, so its test results are those of the `ci-core` job on #136. The first commit holds only the contract and the replay test, which fails there. `make ci-boot` passes 279 tests.
+
 ## Decisions
 No ADR. The readings where Section 5.6 is open are in the register as INC-35 (open, defaults proposed here).
 
 ## Departures from the report or the plan
 - INC-35 (new, open): confirmed answers are labelled like observed changes, a settled tie goes by plan order, rejections hold only a value the gate sent, the hazard check over changes that arrive together and over inferred effects, the reassembly exception counted from the done label, WRONG EXECUTION needing a step at the region, W6 lifetimes and dismissal by track, the inferred confidence, and Mark done. None has a configuration option, since each would need a C3 key. Review round 1 fixed three of its readings: no tap can keep the battery hazard from starting or end it (R1); a dismissal tapped after its contact has ended holds nothing back (R2); a step whose hazard-ending effect waits for the VLM is done only when the VLM confirms it (R3). The unmapped-tool reading was replaced: the sequencer now refuses such a graph (R5).
 - INC-41 (new, open): what a step that reverses a later one undoes, beyond 5.6.3's current phase, and what SKIPPED leaves waiting. It answers the two `CORE-04` points of INC-38.
+- INC-42 (new, open): dismissal by ID, what keeps a finished change's W6 away, and C2 0.2. It answers INC-35's point that C2 cannot dismiss such a W6.
 - INC-12 (existing): implemented as ADR-BOOT-03-refit-rule says. The attempt names the missing steps; once the cover is closed anyway, the attempt's warning gives way to the OUT OF ORDER one, which still names them.
 
 ## What the next task needs to know
@@ -43,8 +47,9 @@ No ADR. The readings where Section 5.6 is open are in the register as INC-35 (op
 - **CORE-08 and CORE-09.** `Report` has what C6 needs (labels, mistakes, warnings raised and disputed, the facts written; `state[fact]` gives each entry). C2's tap and `vlm` lines are not decoded here.
 - **Known type.** S uses `Gate.Known` (observed, assumed, inferred), not CORE-01's `Fact.Known`, which has no `inferred`.
 - **Done flags.** A step is labelled at once, but marked done only when its effects are written. When an unseen effect would end a hazard it waits for a `hazard_clear` answer, and the step stays undone until the VLM confirms; rejected, Next asks for it again. `Report.completed` lists the steps marked done by each input.
-- **Weak spots.** Mark done goes through Algorithm 4 like any change, so with two identical steps it asks the VLM. A W6 for a finished change has no track, so C2's `dismiss_warning` cannot reach it. A rejected answer to a question about an inferred precondition keeps S, as Table 5.7 says, so the inferred value stays.
+- **Weak spots.** Mark done goes through Algorithm 4 like any change, so with two identical steps it asks the VLM. A rejected answer to a question about an inferred precondition keeps S, as Table 5.7 says, so the inferred value stays.
 - **Reversed later steps (INC-41).** The labels are the report's; only the flags change. Taking the SSD screw out again after the battery is plugged in (OUT OF ORDER) leaves a step inside, so the reassembly exception ends, the battery hazard shows again, and closing the cover then waits for a `hazard_clear` answer. OFF GRAPH names no step, so it clears no flag.
+- **Dismissal by ID (INC-42).** The app sends back the W6's C10 `id` unchanged, as C2 `warning`. `Warning.widgetID` must stay equal to the id the trigger policy writes (`warning.<id>`); `SequencerDismissalTests` takes the id from the policy's output, so a difference fails there. An id that names no standing warning is ignored and logs nothing. IDs are numbered as a session runs, so a recorded tap may name another warning, or none, if the stream is replayed with another graph or configuration. A W6 from a VLM answer (`vlm.<answer>.<index>`) is not the sequencer's: dismissing it is still up to the caller (`notes/CORE-06.md`), and nothing logs it as disputed yet.
 - **Size.** 829 lines of source code without comments or blank lines (`Sequencer.swift` 467, `SequencerRules.swift` 199, `SequencerTypes.swift` 163) and 917 in the sequencer's test files, over the ~600 guide. If the owner wants a smaller review, the questions and answers (`ask`, `settle`, `answer` and their types, about 120 lines of source, with the 227 of `SequencerQuestionTests`) could move to a follow-up pull request; the labels would then stop at VERIFY.
 
 ## Human checks still needed
@@ -53,7 +58,8 @@ None: the task has no Needs tags.
 ## Follow-ups proposed
 - Confirm or change the INC-35 defaults after the bench recordings (`INT-02`). Any that should become an option needs a C3 patch first.
 - CORE-02: hand the sequencer the validator's graph type, so a graph that only claims `validated` cannot reach it.
-- C2: let `dismiss_warning` name a warning as well as a track, so a W6 for a finished change can be dismissed (FR-11).
+- IOS: send the W6's `id` as C2 `warning` on dismissal, and drop a VLM's W6 when its id is dismissed.
+- The team settles INC-42.
 - The team settles INC-41. `CORE-10` should cover its sequences, with and without a recovery path.
 - CORE-03's note says the gate does not report contact ends; that is now out of date.
 

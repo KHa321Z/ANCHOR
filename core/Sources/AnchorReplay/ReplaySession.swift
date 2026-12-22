@@ -61,6 +61,9 @@ struct ReplaySession {
     /// Since the last run of the trigger policy.
     private var reports: [Sequencer.Report] = []
     private var stalled: [StepID]?
+    private var stalledAgain: [StepID]?
+    private var moveCamera: [Sequencer.Question] = []
+    private var askTap: [Sequencer.Question] = []
     /// What the last run showed, and what the log already has of it.
     private var shown: WidgetCommands?
     private var hazardsShown: Set<HazardRuleID> = []
@@ -145,7 +148,10 @@ struct ReplaySession {
         if !subjects.isEmpty { try handle(scheduler.ask(subjects, at: now)) }
         try handle(scheduler.retain(sequencer.questions, at: now))
         try handle(scheduler.show(displayed, at: now))
-        if progress { try handle(scheduler.progress(at: now)) }
+        if progress {
+            try handle(scheduler.progress(at: now))
+            stalledAgain = nil  // A stall that fell due before this change is over.
+        }
     }
 
     /// One input to the sequencer, logged. `progress`: it confirmed a change, a step done or a new
@@ -199,8 +205,10 @@ struct ReplaySession {
             return [.recovery(question)]
         case .pending, .typed:
             break  // Only from an answer to a recovery question, which C2 has no line for.
-        case .checkDamage, .rightTool, .pause:
-            break  // For the screen: the policy takes the first two from the warning itself.
+        case .checkDamage, .rightTool:
+            break  // For the screen: the policy takes them from the warning itself.
+        case .pause:
+            break  // For the screen, but the report names no widget for it (INC-43).
         }
         return []
     }
@@ -223,8 +231,12 @@ struct ReplaySession {
                 guard case .recovery(let question) = request.subject else { continue }
                 let questions = try follow(planner.fix(unanswered: question), startedBy: nil)
                 if !questions.isEmpty { try handle(scheduler.ask(questions, at: now)) }
-            case .secondStall, .moveCamera, .askTap:
-                break  // For the screen, but the trigger policy has no input for them.
+            case .secondStall(let steps, _):
+                stalledAgain = steps
+            case .moveCamera(let question):
+                moveCamera.append(question)
+            case .askTap(let question):
+                askTap.append(question)
             }
         }
     }
@@ -282,9 +294,13 @@ struct ReplaySession {
             sequencer,
             TriggerPolicy.Events(
                 t: now, reports: reports, firstStall: stalled == displayed,
+                secondStall: stalledAgain == displayed, moveCamera: moveCamera, askTap: askTap,
                 registrationTrusted: seen?.registrationTrusted ?? false, notVisible: Set(hidden)))
         reports = []
         stalled = nil
+        stalledAgain = nil
+        moveCamera = []
+        askTap = []
         try log(commands)
         if shown.map({ !Self.sameScreen($0, commands) }) ?? true {
             let encoder = JSONEncoder()

@@ -281,6 +281,48 @@ final class ReplayCommandTests: XCTestCase {
         }
     }
 
+    // MARK: - Dismissal by a warning's id (issue #128, INC-42)
+
+    /// The contract's stream for issue #128: the cover comes off with its screws recorded present,
+    /// so the W6 is for a finished change and has no track. The tap names it by the id the card had
+    /// in the timeline. The W6 goes, stays gone while the cover is read as off, and is logged as
+    /// disputed once; the hazard stays, and the rest of the log is as if no W6 had been named.
+    func testAWarningWithNoTrackIsDismissedByTheIDOnScreen() throws {
+        let stream = try Self.file("contracts/fixtures/observations/valid/dismiss-by-id.jsonl")
+        let outdated = String(decoding: stream, as: UTF8.self)
+            .replacingOccurrences(of: #""warning.1""#, with: #""warning.99""#)
+        files.contents["outdated.jsonl"] = Data(outdated.utf8)
+        files.contents["dismiss.jsonl"] = stream
+        func ids(_ snapshot: Line?, _ widgetClass: String) -> [String] {
+            (snapshot?["widgets"] as? [Line] ?? []).filter { $0["class"] as? String == widgetClass }
+                .compactMap { $0["id"] as? String }
+        }
+
+        let kept = try replay("storage.json", "outdated.jsonl")
+        let keptLog = try logLines()
+        XCTAssertEqual(ids(kept.widgets.last, "W6"), ["warning.1"], "an id that names no warning changes nothing")
+        XCTAssertEqual(events(kept.log, "warning_disputed").count, 0)
+
+        let (log, widgets) = try replay("storage.json", "dismiss.jsonl")
+        let shown = widgets.filter { ids($0, "W6") == ["warning.1"] }
+        XCTAssertEqual(shown.first?["t"] as? Double, 5.5)
+        XCTAssertEqual(widgets.last?["t"] as? Double, 7)
+        XCTAssertEqual(ids(widgets.last, "W6"), [])
+        XCTAssertEqual(ids(widgets.last, "W5"), ["hazard.battery_live"])
+        XCTAssertEqual(events(log, "warning").count, 1)
+        let disputed = events(log, "warning_disputed")
+        XCTAssertEqual(disputed.compactMap { $0["t"] as? Double }, [7])
+        XCTAssertEqual(disputed.first?["label"] as? String, "out_of_order")
+        XCTAssertEqual(disputed.first?["step"] as? String, "pry_cover")
+        XCTAssertEqual(try logLines().filter { !$0.contains("warning_disputed") }, keptLog)
+    }
+
+    /// The last replay's log, without its header, which names the stream by its hash.
+    private func logLines() throws -> [String] {
+        String(decoding: try XCTUnwrap(files.contents["log.jsonl"]), as: UTF8.self)
+            .components(separatedBy: "\n").dropFirst().map { $0 }
+    }
+
     // MARK: - Review round 1 on #134
 
     /// The lines of a clear reading, seen for half a second, longer than `t_conf`. `contact` is a
@@ -368,6 +410,82 @@ final class ReplayCommandTests: XCTestCase {
         XCTAssertTrue(ReplayCommand.usage.contains("a write error can leave the log"))
     }
 
+    // MARK: - What the VLM scheduler asks of the user (INC-43)
+
+    /// The W4 texts of each snapshot whose id has the ending, with the snapshot's time.
+    func texts(_ widgets: [Line], ending: String) -> [(t: Double, text: String)] {
+        widgets.flatMap { snapshot in
+            (snapshot["widgets"] as? [Line] ?? []).filter { ($0["id"] as? String)?.hasSuffix(ending) == true }
+                .map {
+                    XCTAssertEqual($0["class"] as? String, "W4")
+                    return (snapshot["t"] as? Double ?? -1, ($0["content"] as? Line)?["text"] as? String ?? "")
+                }
+        }
+    }
+
+    func confirm(_ t: Double, _ fact: String, _ kind: String, _ value: String) -> String {
+        #"{"type":"tap","t":\#(t),"action":"confirm_value","fact":"\#(fact)","kind":"\#(kind)","value":"\#(value)"}"#
+    }
+
+    /// A call about the end of the battery hazard that no line answers: the user is asked for a
+    /// clearer view, under the hazard banner, until the VLM confirms (5.8.4).
+    func testAHazardWithoutAnAnswerAsksToMoveTheCamera() throws {
+        let unplugged = reading("battery_connector", "connector", "change", "unplugged", not: "plugged")
+        files.contents["camera.jsonl"] = stream(done(through: 7) + seen(9, unplugged) + seen(20, unplugged))
+        let (_, widgets) = try replay("storage.json", "camera.jsonl")
+        let shown = texts(widgets, ending: ".camera")
+        XCTAssertEqual(shown.first?.t, 9.5)
+        XCTAssertEqual(shown.first?.text, "Move the camera for a clearer view of: battery connector.")
+        XCTAssertEqual(widgets.last?["screen_state"] as? String, "hazard")
+        XCTAssertEqual(texts(widgets, ending: ".tap").count, 0, "never a tap for a hazard")
+    }
+
+    /// The SSD screw seen out while the battery connector reads neither way: the VERIFY gets no
+    /// answer, then no answer again, and the user is asked for a tap. The tap answers the VERIFY but
+    /// does not end the hazard (invariant 5).
+    func testAVerifyWithoutAnAnswerAsksForATap() throws {
+        let screwOut = reading("ssd_screw", "fastener", "crop", "absent", not: "present")
+        let hidden =
+            #"{"fact":"battery_connector","kind":"connector","sources":["change"],"#
+            + #""scores":{"plugged":0.5,"unplugged":0.5},"hidden":0.9}"#
+        let lines = seen(9, screwOut + "," + hidden) + seen(16, screwOut + "," + hidden)
+        files.contents["tap.jsonl"] = stream(
+            done(through: 7) + lines + [confirm(18, "battery_connector", "connector", "unplugged")])
+        let (log, widgets) = try replay("storage.json", "tap.jsonl")
+        XCTAssertEqual(texts(widgets, ending: ".camera").first?.t, 9.5)
+        let tap = texts(widgets, ending: ".tap")
+        XCTAssertEqual(tap.first?.t, 16)
+        XCTAssertEqual(
+            tap.first?.text,
+            "The camera cannot confirm this. Check it, then confirm with a tap: battery connector is unplugged.")
+        XCTAssertFalse(tap.contains { $0.t >= 18 }, "the tap closes the question")
+        XCTAssertEqual(events(log, "hazard_cleared").count, 0)
+        XCTAssertEqual(widgets.last?["screen_state"] as? String, "hazard")
+    }
+
+    /// The cover pried at with its screws out by taps alone, and no progress for twice the step's 45
+    /// seconds: the screws are to be checked (5.7.3), until the cover comes off.
+    func testTheSecondStallAsksToCheckTheScrews() throws {
+        let on = reading("cover", "cover", "change", "attached", not: "removed")
+        let off = reading("cover", "cover", "change", "removed", not: "attached")
+        files.contents["stall.jsonl"] = stream(
+            done(through: 6) + seen(7, on, contact: 1) + seen(52, on) + seen(97, on) + seen(99, off))
+        let (_, widgets) = try replay("storage.json", "stall.jsonl")
+        let shown = texts(widgets, ending: ".check")
+        XCTAssertEqual(shown.map(\.t), [97])
+        XCTAssertEqual(
+            shown.first?.text,
+            "Still stuck? First check these. Absent: screw 1; screw 2; screw 3, under the rear-left foot.")
+        XCTAssertEqual(widgets.last?["step"] as? String, "unplug_battery")
+
+        // A stall that fell due just before a change is over when the screen is next drawn.
+        let raised = reading("wifi_card", "component", "depth", "raised", not: "seated")
+        files.contents["late.jsonl"] = stream(
+            done(through: 6) + seen(7, on, contact: 1) + seen(52, on)
+                + seen(95.7, raised))
+        XCTAssertEqual(texts(try replay("storage.json", "late.jsonl").widgets, ending: ".check").count, 0)
+    }
+
     // MARK: - Refusals
 
     func testWrongUseIsStatus2() {
@@ -403,9 +521,16 @@ final class ReplayCommandTests: XCTestCase {
         func tap(_ t: Double, _ step: String) -> String {
             #"{"type":"tap","t":\#(t),"action":"mark_done","step":"\#(step)"}"#
         }
+        func version(_ version: String) -> Data {
+            let old = #""schema_version":"0.1.0""#
+            let new = #""schema_version":"\#(version)""#
+            return Data(String(decoding: stream([]), as: UTF8.self).replacingOccurrences(of: old, with: new).utf8)
+        }
         for (name, data, place) in [
             ("another graph's", try XCTUnwrap(files.contents["captive.jsonl"]), ":1: read against graph"),
             ("no created_at", stream([], header: ""), ":1: no created_at"),
+            ("another version's", version("0.3.0"), ":1: C2 0.3.0 is not"),
+            ("an empty dismissal", stream([#"{"type":"tap","t":1,"action":"dismiss_warning"}"#]), ":2: not a C2 line"),
             ("not JSON", stream([tap(1, "power_off"), "{"]), ":3: not a C2 line"),
             ("an unknown type", stream([#"{"type":"note","t":1}"#]), ":2: not a C2 line"),
             ("time going back", stream([tap(2, "power_off"), tap(1, "flip_device")]), ":3: refused"),

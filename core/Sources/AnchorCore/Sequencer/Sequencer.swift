@@ -198,14 +198,17 @@ public struct Sequencer: Sendable {
                 }
             }
 
-        case .dismissWarning(let track):
+        case .dismissWarning, .dismissWidget:
             // Only a W6 is dismissed; a hazard warning is not a warning of this list and S is not
             // touched, so it stands until evidence ends it (5.6.5).
-            let disputed = warnings.filter { $0.contact?.track == track }
+            let disputed = warnings.filter { tap.dismisses($0) }
             guard !disputed.isEmpty else { return Report() }
-            warnings.removeAll { $0.contact?.track == track }
+            warnings.removeAll { tap.dismisses($0) }
             // The dismissal lasts until the causing contact ends; if it has ended already, there is
-            // nothing to wait for, and the next contact may raise the warning again (review R2).
+            // nothing to wait for, and the next contact may raise the warning again (review R2). A
+            // finished change has no contact to wait for either: S holds it now, so the same reading
+            // is no change. Doing the action again raises the warning again; so does a further effect
+            // of it seen later, when θ allows partial matching (INC-42).
             dismissals += disputed.filter { warning in
                 warning.contact.map { liveContacts.contains(ContactKey(track: $0.track, region: $0.region)) } ?? false
             }.map(Dismissal.init)

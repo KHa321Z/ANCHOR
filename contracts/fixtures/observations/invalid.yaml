@@ -112,7 +112,7 @@
   patch: [{op: remove, path: /8/step}]
   expect: /8
 
-- rule: A dismissal names the contact whose W6 it disputes (FR-11)
+- rule: A dismissal names the W6 it disputes, by its id or by its contact (FR-11, INC-42)
   base: valid/fixture-stream.jsonl
   patch: [{op: remove, path: /5/track}]
   expect: /5
@@ -153,3 +153,30 @@
   base: valid/captive-screws.jsonl
   patch: [{op: add, path: /1/value, value: loosened}]
   expect: /1
+
+# A dismissal by the warning's C10 id (INC-42, FR-11). valid/dismiss-by-id.jsonl: 1 mark_done, 6 dismissal by id alone.
+
+- rule: A dismissal's warning is a C10 widget id, not the sequencer's bare number (INC-42)
+  base: valid/dismiss-by-id.jsonl
+  patch: [{op: replace, path: /6/warning, value: 1}]
+  expect: /6/warning
+
+- rule: A widget id keeps C10's pattern
+  base: valid/dismiss-by-id.jsonl
+  patch: [{op: replace, path: /6/warning, value: ""}]
+  expect: /6/warning
+
+- rule: A dismissal with neither a warning nor a track names nothing (FR-11)
+  base: valid/dismiss-by-id.jsonl
+  patch: [{op: remove, path: /6/warning}]
+  expect: /6
+
+- rule: Only a dismissal names a warning
+  base: valid/dismiss-by-id.jsonl
+  patch: [{op: add, path: /1/warning, value: warning.1}]
+  expect: /1
+
+- rule: A file of a later minor version is not read (ADR-BOOT-03-contract-conventions)
+  base: valid/dismiss-by-id.jsonl
+  patch: [{op: replace, path: /0/schema_version, value: 0.3.0}]
+  expect: /0/schema_version
