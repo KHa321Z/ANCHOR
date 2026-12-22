@@ -523,6 +523,7 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Answer:** Open. Implemented as proposed in INC-44 and INC-45, except the part above; the team has still to confirm it. It also says what an unseen skipped step should do, and whether an abandoned attempt's W6 ends with its contact.
 - **Final report:** Algorithm 3 takes the first step in π not done; 5.6 says when an attempt's warning ends; 5.6.1 and Algorithm 4 say that a reassembly step after the swap undoes nothing; 5.9.1 adds the SKIPPED case to the exception.
 ### Found in EV-01 (#0), 2026-12-22
+### Found in EV-01 (#140), 2026-12-22
 
 #### INC-47: How NFR-02, 03, 09 and 10 are computed where Table 4.2 leaves it open
 
