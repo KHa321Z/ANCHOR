@@ -130,8 +130,8 @@ final class SequencerDismissalTests: XCTestCase {
         XCTAssertEqual(screen.of(.w5).map(\.id), ["hazard.battery_live"])
     }
 
-    /// What keeps it away: S holds the change, so reading it again is no change. Doing the action
-    /// again is a new mistake, with a warning and an id of its own.
+    /// What keeps it away, with exact matching (θ = 1): S holds the change, so reading it again is no
+    /// change. Doing the action again is a new mistake, with a warning and an id of its own.
     func testADismissedFinishedChangeWarnsAgainOnlyWhenItIsDoneAgain() throws {
         var seq = try makeSequencer()
         try seq.play(["power_off", "flip_device"])

@@ -132,7 +132,7 @@ extension Gate {
     }
 }
 
-// MARK: - Decoding C2 (contracts/observations.schema.json, version 0.1)
+// MARK: - Decoding C2 (contracts/observations.schema.json, version 0.2)
 
 extension Gate.Frame: Decodable {
     private enum Key: String, CodingKey {
