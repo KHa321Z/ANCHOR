@@ -52,8 +52,9 @@ struct ObservationStream {
             throw LineError(line: 1, problem: "the header comes first")
         }
         header = try decode(Header.self, 0)
-        guard header.schemaVersion.hasPrefix("0.1.") else {
-            throw LineError(line: 1, problem: "C2 \(header.schemaVersion) is not 0.1.x")
+        // C2 0.2 only adds a dismissal by the warning's id, so a 0.1 stream reads as before (INC-42).
+        guard header.schemaVersion.hasPrefix("0.1.") || header.schemaVersion.hasPrefix("0.2.") else {
+            throw LineError(line: 1, problem: "C2 \(header.schemaVersion) is not 0.1.x or 0.2.x")
         }
         var entries: [Entry] = []
         for index in lines.indices.dropFirst() where !lines[index].isEmpty {
@@ -89,7 +90,7 @@ struct ObservationStream {
         let t: Double
         let tap: Sequencer.Tap
 
-        private enum Key: String, CodingKey { case t, action, step, fact, value, track }
+        private enum Key: String, CodingKey { case t, action, step, fact, value, track, warning }
         private enum Action: String, Decodable {
             case markDone = "mark_done", confirmValue = "confirm_value", dismissWarning = "dismiss_warning"
         }
@@ -102,7 +103,13 @@ struct ObservationStream {
             case .confirmValue:
                 tap = .confirmValue(
                     try c.decode(FactID.self, forKey: .fact), try c.decode(FactValue.self, forKey: .value))
-            case .dismissWarning: tap = .dismissWarning(track: try c.decode(Int.self, forKey: .track))
+            case .dismissWarning:
+                // The id names one W6; the track, every W6 of its contact. With both, the id counts.
+                if let id = try c.decodeIfPresent(String.self, forKey: .warning) {
+                    tap = .dismissWidget(id)
+                } else {
+                    tap = .dismissWarning(track: try c.decode(Int.self, forKey: .track))
+                }
             }
         }
     }

@@ -1,0 +1,10 @@
+{"type": "header", "schema_version": "0.2.0", "clip_id": "fixture-clip-003", "graph_id": "fixture-1000-replace_storage-v1", "producer": {"name": "script", "version": "0.1.0"}, "created_at": "2026-12-22T10:00:00+05:00"}
+{"type": "tap", "t": 1.0, "action": "mark_done", "step": "power_off"}
+{"type": "tap", "t": 2.0, "action": "mark_done", "step": "flip_device"}
+{"type": "tap", "t": 3.0, "action": "mark_done", "step": "peel_foot"}
+{"type": "frame", "t": 5.0, "frame": 150, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.05, "removed": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 5.5, "frame": 165, "processed": false, "ssim": 0.97}
+{"type": "tap", "t": 7.0, "action": "dismiss_warning", "warning": "warning.1"}
+{"type": "frame", "t": 8.0, "frame": 240, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.05, "removed": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 8.5, "frame": 255, "processed": false, "ssim": 0.97}
+{"type": "tap", "t": 9.0, "action": "dismiss_warning", "warning": "warning.1", "track": 2}
