@@ -40,7 +40,7 @@ From `TrackerReferenceTests`, at 30 frames a second (80 s in all):
 - **What the clips do not test.** Keeping a track one update less, no duplicate removal, and a hidden track's height still changing left the match at 100%. `TrackerTests` covers all three. The crossing clip matched under every mutation, though boxes overlap in 495 of its frames.
 
 ## Decisions
-- **How the reference was made.** `ultralytics` 8.4.253 (AGPL-3.0) with `lap` 0.5.14 (BSD-2-Clause), as `docs/implementation-plan.md` Section 8 names. Commit order shows the independence: the Swift tracker and the detections were committed before the first reference run, and neither changed after it.
+- **How the reference was made.** `ultralytics` 8.4.253 (AGPL-3.0) with `lap` 0.5.14 (BSD-2-Clause), as `docs/implementation-plan.md` Section 8 names. Commit order shows the independence: the Swift tracker and the detections were committed before the first reference run, and matched it unchanged. Since then only the height guard of review R1 (#133) was added; the match is the same.
 - **Licence.** Ultralytics was installed outside the repository to write the reference. It is no dependency, and none of its code is copied. The Swift code was written from the published method before its source was read.
 - **No new dependency.** The generator uses Python's standard library, the tracker Foundation.
 
