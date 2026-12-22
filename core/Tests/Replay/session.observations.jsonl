@@ -1,0 +1,44 @@
+{"type": "header", "schema_version": "0.1.0", "clip_id": "core-09-session", "graph_id": "fixture-1000-replace_storage-v1", "producer": {"name": "script", "version": "0.1.0"}, "created_at": "2026-12-22T10:00:00+05:00"}
+{"type": "tap", "t": 6.0, "action": "mark_done", "step": "power_off"}
+{"type": "tap", "t": 12.0, "action": "mark_done", "step": "flip_device"}
+{"type": "frame", "t": 14.0, "frame": 420, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "foot_rear_left", "kind": "foot", "sources": ["change"], "scores": {"attached": 0.9, "peeled": 0.05}, "hidden": 0.6}], "contacts": [{"track": 1, "object": "tool", "class": "plastic_pry_tool", "class_conf": 0.9, "conf": 0.8, "region": "part:foot_rear_left", "height_m": 0.004, "tip_in": true}]}
+{"type": "frame", "t": 14.5, "frame": 435, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 16.0, "frame": 480, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "foot_rear_left", "kind": "foot", "sources": ["change"], "scores": {"attached": 0.05, "peeled": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 16.5, "frame": 495, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 18.0, "frame": 540, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "screw_1", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.9, "absent": 0.05}, "hidden": 0.0}, {"fact": "screw_2", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.9, "absent": 0.05}, "hidden": 0.0}], "contacts": [{"track": 2, "object": "tool", "class": "plastic_pry_tool", "class_conf": 0.9, "conf": 0.8, "region": "edge:front", "height_m": 0.004, "tip_in": true}]}
+{"type": "frame", "t": 18.5, "frame": 555, "processed": false, "ssim": 0.97}
+{"type": "tap", "t": 19.0, "action": "dismiss_warning", "track": 2}
+{"type": "frame", "t": 20.0, "frame": 600, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "screw_1", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.9, "absent": 0.05}, "hidden": 0.7}], "contacts": [{"track": 3, "object": "tool", "class": "metal_pry_tool", "class_conf": 0.9, "conf": 0.8, "region": "slot:screw_1", "height_m": 0.004, "tip_in": true}]}
+{"type": "frame", "t": 20.5, "frame": 615, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 22.0, "frame": 660, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "screw_1", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.9, "absent": 0.05}, "hidden": 0.7}], "contacts": [{"track": 4, "object": "tool", "class": "screwdriver", "class_conf": 0.9, "conf": 0.8, "region": "slot:screw_1", "height_m": 0.004, "tip_in": true}]}
+{"type": "frame", "t": 22.5, "frame": 675, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 24.0, "frame": 720, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "screw_1", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.05, "absent": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 24.5, "frame": 735, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 26.0, "frame": 780, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "screw_1", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.05, "absent": 0.9}, "hidden": 0.0}, {"fact": "screw_2", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.05, "absent": 0.9}, "hidden": 0.0}, {"fact": "screw_3", "kind": "fastener", "sources": ["crop"], "scores": {"present": 0.05, "absent": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 26.5, "frame": 795, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 27.0, "frame": 810, "processed": true, "registration": {"trusted": false, "face": "underside", "inliers": 2, "error_px": 14.0}, "readings": [], "contacts": []}
+{"type": "frame", "t": 28.0, "frame": 840, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.05, "removed": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 28.5, "frame": 855, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 30.0, "frame": 900, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.05, "removed": 0.9}, "hidden": 0.0}, {"fact": "battery_connector", "kind": "connector", "sources": ["change"], "scores": {"plugged": 0.05, "unplugged": 0.7}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 30.5, "frame": 915, "processed": false, "ssim": 0.97}
+{"type": "vlm", "t": 33.0, "reason": "hazard_clear", "fact": "battery_connector", "value": "unplugged", "outcome": "confirmed", "confidence": 0.86}
+{"type": "frame", "t": 35.0, "frame": 1050, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "wifi_card", "kind": "component", "sources": ["depth"], "scores": {"seated": 0.05, "raised": 0.05, "out": 0.9}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 35.5, "frame": 1065, "processed": false, "ssim": 0.97}
+{"type": "tap", "t": 40.0, "action": "mark_done", "step": "remove_ssd_screw"}
+{"type": "tap", "t": 44.0, "action": "mark_done", "step": "remove_ssd"}
+{"type": "tap", "t": 48.0, "action": "mark_done", "step": "insert_ssd"}
+{"type": "tap", "t": 52.0, "action": "mark_done", "step": "confirm_replacement"}
+{"type": "tap", "t": 56.0, "action": "mark_done", "step": "refit_ssd_screw"}
+{"type": "frame", "t": 102.0, "frame": 3060, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [], "contacts": []}
+{"type": "frame", "t": 104.0, "frame": 3120, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.05, "removed": 0.9}, "hidden": 0.0}], "contacts": [{"track": 5, "object": "hand", "conf": 0.8, "region": "part:cover", "height_m": 0.004, "overlap": 0.6}]}
+{"type": "frame", "t": 104.5, "frame": 3135, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 106.0, "frame": 3180, "processed": true, "registration": {"trusted": true, "face": "inside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "battery_connector", "kind": "connector", "sources": ["change"], "scores": {"plugged": 0.9, "unplugged": 0.05}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 106.5, "frame": 3195, "processed": false, "ssim": 0.97}
+{"type": "frame", "t": 108.0, "frame": 3240, "processed": true, "registration": {"trusted": true, "face": "underside", "inliers": 9, "error_px": 1.4}, "readings": [{"fact": "cover", "kind": "cover", "sources": ["change"], "scores": {"attached": 0.9, "removed": 0.05}, "hidden": 0.0}], "contacts": []}
+{"type": "frame", "t": 108.5, "frame": 3255, "processed": false, "ssim": 0.97}
+{"type": "tap", "t": 110.0, "action": "mark_done", "step": "refit_screw_1"}
+{"type": "tap", "t": 111.0, "action": "mark_done", "step": "refit_screw_2"}
+{"type": "tap", "t": 112.0, "action": "mark_done", "step": "refit_screw_3"}
+{"type": "tap", "t": 113.0, "action": "mark_done", "step": "refit_foot"}
+{"type": "tap", "t": 114.0, "action": "mark_done", "step": "flip_back"}
+{"type": "tap", "t": 115.0, "action": "mark_done", "step": "power_on"}

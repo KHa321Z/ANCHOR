@@ -7,8 +7,9 @@
 # checks of contracts/validate.py, and the thresholds of C3, after checking
 # that it fails each case of contracts/fixtures/widget-commands/invalid.yaml.
 # It runs on every pull request, since a change to the policy, the contract or
-# the configuration can break it. It reads the repository only: no secrets, no
-# writes. BOOT may fold it into ci.yml as `make check-widget-schema`, as it did
+# the configuration can break it. It checks what anchor-replay writes, in
+# core/Tests/Replay (CORE-09), the same way, against C6 and C10. It reads the
+# repository only: no secrets, no writes. BOOT may fold it into ci.yml as `make check-widget-schema`, as it did
 # for core-log-schema (CORE-06 note, Follow-ups proposed).
 name: core-widget-schema
 
@@ -44,3 +45,6 @@ jobs:
       - run: python -m ruff check core/Tests/WidgetCommands
       - run: python -m ruff format --check core/Tests/WidgetCommands
       - run: python core/Tests/WidgetCommands/check_schema.py
+      - run: python -m ruff check core/Tests/Replay
+      - run: python -m ruff format --check core/Tests/Replay
+      - run: python core/Tests/Replay/check_schema.py
