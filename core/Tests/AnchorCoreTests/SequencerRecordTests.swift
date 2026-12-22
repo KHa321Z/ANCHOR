@@ -218,6 +218,64 @@ final class SequencerRecordTests: XCTestCase {
         XCTAssertEqual(seq.next, [step("plug_battery")])
     }
 
+    /// The same with no path followed (INC-41): the battery plugged in during the swap and unplugged
+    /// again. The unplugging keeps its label, SKIPPED, since UNDONE is for the current phase
+    /// (5.6.3), but `plug_battery` is asked for again and the cover does not close without it.
+    func testASkippedStepClearsTheFlagOfTheLaterStepItReverses() throws {
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        try seq.unplugBattery()
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        XCTAssertEqual(seq.done[step("plug_battery")], .skipped)
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        XCTAssertEqual(try seq.answer(vlm("battery_connector", .unplugged, .confirmed)).labels, [.skipped])
+        XCTAssertNil(seq.done[step("plug_battery")])
+        XCTAssertNotNil(seq.done[step("unplug_battery")])
+        try seq.play(swapSteps + ["refit_ssd_screw"])
+        XCTAssertEqual(seq.next, [step("plug_battery")])
+        let refit = try seq.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        XCTAssertEqual(refit.labels, [.outOfOrder])
+        XCTAssertEqual(refit.raised.map(\.mistake), [.deletion])
+        XCTAssertEqual(refit.raised.map(\.missing), [[step("plug_battery")]])
+    }
+
+    /// OUT OF ORDER marks a step done too, so it clears the same flags (INC-41): the SSD screw taken
+    /// out again after the battery is back in is asked for again before the cover.
+    func testAnOutOfOrderStepClearsTheFlagOfTheLaterStepItReverses() throws {
+        var seq = try makeSequencer()
+        try seq.playThroughSwap()
+        try seq.play(["refit_ssd_screw", "plug_battery"])
+        let screw = try seq.receive(gateOutput(changes: [update("ssd_screw", "absent", sources: ["crop"])]))
+        XCTAssertEqual(screw.labels, [.outOfOrder])
+        XCTAssertEqual(screw.raised.map(\.step), [step("remove_ssd_screw")])
+        XCTAssertNil(seq.done[step("refit_ssd_screw")])
+        XCTAssertNotNil(seq.done[step("plug_battery")])
+        XCTAssertEqual(seq.next, [step("refit_ssd_screw")])
+        // A step inside is left again, so the reassembly exception ends (5.9.1): the battery is live,
+        // and closing the cover, which would end the hazard, is confirmed by the VLM first.
+        let rule = try XCTUnwrap(seq.graph.hazardRules.first)
+        XCTAssertFalse(seq.excepted(rule))
+        let closing = try seq.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        XCTAssertEqual(closing.questions.map(\.reason), [.hazardClear])
+        let refit = try seq.answer(vlm("cover", .attached, .confirmed))
+        XCTAssertEqual(refit.labels, [.outOfOrder])
+        XCTAssertEqual(refit.raised.map(\.missing), [[step("refit_ssd_screw")]])
+    }
+
+    /// A session done in order clears no done flag, though each reassembly step reverses an earlier one.
+    func testNormalProgressClearsNoDoneFlag() throws {
+        for graph in [try storageGraph(), try builtGraph(.copy), try builtGraph(.mirror)] {
+            var seq = try makeSequencer(graph)
+            try seq.playThroughSwap()
+            while let id = seq.next.first {
+                let before = Set(seq.done.keys)
+                try seq.play([id.rawValue])
+                XCTAssertEqual(Set(seq.done.keys), before.union([id]))
+            }
+            XCTAssertEqual(Set(seq.done.keys), Set(graph.steps.map(\.id)))
+        }
+    }
+
     /// Report 5.2.3 (INC-41): the refit waits for `pending fixes: none`, so a SKIPPED step puts
     /// neither the refit nor a step after it on the pending list. On a graph built under INC-34's
     /// `copy`, the foot pressed back before the cover skips the refit and the cover screws; all of

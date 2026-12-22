@@ -78,8 +78,9 @@ extension Sequencer {
         Array(missing.prefix { step($0)?.type != .refitCover })
     }
 
-    /// The steps after `id` in π that `id` reverses. Done as a RECOVERY STEP, `id` takes back what
-    /// they did, so their done flags are cleared, as UNDONE clears one (Table 5.7, INC-41). A step
+    /// The steps after `id` in π that `id` reverses. Once `id` is done, it has taken back what they
+    /// did, so their done flags are cleared, in any phase and whatever the label of `id`. Table 5.7
+    /// clears one only for UNDONE, and 5.6.3 keeps that to the current phase (INC-41). A step
     /// before it in π keeps its flag: there `id` is the plan's own later step, as `plug_battery` is
     /// after `unplug_battery`, and undoes nothing the plan still needs.
     func laterSteps(reversedBy id: StepID) -> [StepID] {
