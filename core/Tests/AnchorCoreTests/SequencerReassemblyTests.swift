@@ -254,6 +254,33 @@ final class SequencerReassemblyTests: XCTestCase {
         }
     }
 
+    /// Review round 2 on #142: a part inside that no step explains changes over the live battery, with
+    /// no contact seen (OFF GRAPH). It withdraws the exception like any work inside; the part put
+    /// back does not return it, and unplugging the battery and plugging it in again does.
+    func testAnOffGraphChangeInsideOverALiveBatteryBringsTheWarningBack() throws {
+        for (start, label) in [(1, Sequencer.Label.skipped), (0, .expected)] {
+            var session = try PolicySession()
+            try session.play(Array(toTheBattery.dropFirst(start)))
+            try session.unplugBattery()
+            try session.play(policySwapSteps)
+            try session.receive(plugged)
+            XCTAssertEqual(session.sequencer.done[step("plug_battery")], label)
+            XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"), "\(label)")
+            for value in ["out", "seated"] {
+                try session.receive(gateOutput(changes: [update("wifi_card", value)]))
+                XCTAssertEqual(session.reports.last?.labels, [.offGraph], "\(label) \(value)")
+                XCTAssertEqual(try session.run().hazardBanners.count, 1, "\(label) \(value)")
+            }
+            try session.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+            XCTAssertEqual(session.reports.last?.questions.map(\.reason), [.hazardClear], "\(label)")
+            try session.answer(vlm("cover", .attached, .rejected))
+            try session.unplugBattery()
+            XCTAssertTrue(try session.run().hazardBanners.isEmpty, "\(label)")
+            try session.receive(plugged)
+            XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"), "\(label)")
+        }
+    }
+
     /// Review R2 on #142, under INC-34's `mirror`, where plugging the battery in needs the SSD's screw
     /// back. A hand reaches for the connector and hides the screw's slot: no question about the
     /// screw is opened, since the battery's change would wait on it and the W5 with it (invariant 6).
