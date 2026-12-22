@@ -67,7 +67,8 @@ public struct Sequencer: Sendable {
     /// Dismissed warnings, until their contacts end (5.6.5).
     public private(set) var dismissals: [Dismissal] = []
     /// The hazard rules whose reassembly exception a touch inside has withdrawn since their
-    /// reassembly step was last done (5.9.1, INC-39).
+    /// reassembly step was last done (5.9.1, INC-39), or whose step was done as SKIPPED too early for
+    /// it (INC-46). Doing the step again decides anew.
     public private(set) var withdrawnExceptions: Set<HazardRuleID> = []
     /// The contacts the gate has sent and not yet reported ended.
     private(set) var liveContacts: Set<ContactKey> = []
@@ -372,6 +373,7 @@ public struct Sequencer: Sendable {
     private mutating func markDone(_ id: StepID, as label: Label, _ report: inout Report) {
         done[id] = label
         report.completed.append(id)
+        for index in warnings.indices where warnings[index].step == id { warnings[index].stepDoneSince = true }
         for later in laterSteps(reversedBy: id) { done[later] = nil }
     }
 
@@ -379,7 +381,15 @@ public struct Sequencer: Sendable {
     private mutating func complete(_ completion: Completion, _ report: inout Report) {
         markDone(completion.step, as: completion.label, &report)
         for rule in graph.hazardRules where rule.reassemblyException == completion.step {
-            withdrawnExceptions.remove(rule.id)
+            // Plugged in as SKIPPED, the battery gets the exception only if nothing but access steps
+            // was left at that moment. Finishing the work inside later, over a live battery, does not
+            // earn it (5.9.1: "not early or out of order"; INC-46).
+            let onlyAccessLeft = completion.missing.allSatisfy { step($0)?.phase == .access } && !insideStepIsLeft
+            if completion.label == .skipped, !onlyAccessLeft {
+                withdrawnExceptions.insert(rule.id)
+            } else {
+                withdrawnExceptions.remove(rule.id)
+            }
         }
         for id in waitingBeforeRefit(completion.missing) where !pending.contains(.skipped(id)) {
             pending.append(.skipped(id))
@@ -552,8 +562,8 @@ public struct Sequencer: Sendable {
             guard !raised.contains(warning.id) else { return false }
             switch warning.label {
             case .outOfOrderAttempt:
-                // The attempt has happened, or what it broke now holds.
-                return warning.step.map { done[$0] != nil } ?? false
+                // The attempt has happened since, or what it broke now holds.
+                return warning.stepDoneSince
                     || (state.holds(warning.unmet) && warning.missing.allSatisfy { done[$0] != nil })
             case .wrongExecution:
                 return !Set(warning.candidates).isDisjoint(with: newlyDone.union(started))

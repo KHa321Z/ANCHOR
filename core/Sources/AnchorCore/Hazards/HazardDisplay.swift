@@ -9,7 +9,8 @@ import Foundation
 ///
 /// The reassembly exception replaces the warning with a W4 reminder, under three conditions
 /// (5.9.1), all kept by the sequencer, the one writer (`Sequencer.excepted(_:)`, INC-35, INC-39):
-/// - the rule's reassembly step is done as an expected or recovery step;
+/// - the rule's reassembly step is done as an expected or recovery step, or as SKIPPED with only
+///   access steps left at that moment (INC-46);
 /// - no step inside the device remains: every step whose target is inside is done;
 /// - no hand or tool touches a part inside, now or since that step was done: a contact the gate
 ///   sent (E) on a slot or a part of an inside fact. A contact sent in the same gate output as the

@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code cloud session, supervised by KHa321Z
-Pull request: #127; follow-up fixes in #135; dismissal by ID in #136
+Pull request: #127; follow-up fixes in #135; dismissal by ID in #136; attempts and the phase (INC-46) in the pull request from `task/CORE-04-attempt-and-phase`
 Human hours spent: none recorded yet; the review is still to come (planned: 10)
 
 ## What was built
@@ -15,6 +15,7 @@ Human hours spent: none recorded yet; the review is still to come (planned: 10)
 
 - Follow-up (INC-41): a step marked done (EXPECTED, RECOVERY STEP, SKIPPED or OUT OF ORDER) clears the done flag of each later step it reverses, in any phase, and the planner's search does the same; SKIPPED leaves the cover refit, and the steps after it, off the pending list. The two defects were found in CORE-05 and reproduced in CORE-09.
 - Follow-up (issue #128, INC-42): a tap can dismiss one W6 by its C10 widget `id` (`Tap.dismissWidget`), which reaches a W6 for a finished change. C2 0.2.0 gives `dismiss_warning` the field `warning`; `anchor-replay` reads it. C6 needed no change: a `warning_disputed` line has no track.
+- Follow-up (INC-46, answering INC-45 and INC-44): an attempt is put down to the first step at the region not done yet, and its W6 ends as done only if the step is done after the warning. Once the swap is over, a reassembly step is not UNDONE while an access step is still skipped, and the battery rule's reassembly exception accepts `plug_battery` as SKIPPED if only access steps were left at that moment.
 
 ## How to run it
 ```
@@ -28,6 +29,8 @@ None: the task produces no metrics. On Swift 6.1.2 for Linux (x86_64), `swift te
 Follow-up: `make ci-core` executes 289 tests with 0 failures (280 before, 9 new), and `make ci-boot` passes 279. Eight of the new tests failed before their fixes, one of them for R1 of review round 1 on #135 (the refit already done when a later step is skipped); the ninth guards normal progress, where no flag may be cleared. One existing test changed: `testADeletionPathPutsBackWhatItChangedUnderEachReading` asserted that, under `left_as_is`, the cover may go back over an unplugged battery, which is the first defect.
 
 Dismissal by ID: Swift was not available where it was written, so its test results are those of the `ci-core` job on #136. The first commit holds only the contract and the replay test, which fails there. `make ci-boot` passes 279 tests.
+
+Attempts and phase (INC-46), Swift 6.1.2 on Linux x86_64: `make ci-core` executes 335 tests with 0 failures (325 before, 10 new) and the format lint is clean; `make ci-boot` passes 279. On main's sources, six of the ten new tests and the two extended scenarios fail; the other four guard what must not change. Three mutations each made a test fail: the exception given to any SKIPPED plug, the exception given with a swap step left, and VERIFY kept for an unseen skipped step. One existing test changed: `testAScrewBeforeTheCoverUnderEachReading` expected the path of the screw's removal, `plug_battery`, `refit_cover`, `refit_screw_1`; the attempt is now the refit, so the path ends at `refit_cover`.
 
 ## Decisions
 No ADR. The readings where Section 5.6 is open are in the register as INC-35 (open, defaults proposed here).
@@ -50,6 +53,8 @@ No ADR. The readings where Section 5.6 is open are in the register as INC-35 (op
 - **Weak spots.** Mark done goes through Algorithm 4 like any change, so with two identical steps it asks the VLM. A rejected answer to a question about an inferred precondition keeps S, as Table 5.7 says, so the inferred value stays.
 - **Reversed later steps (INC-41).** The labels are the report's; only the flags change. Taking the SSD screw out again after the battery is plugged in (OUT OF ORDER) leaves a step inside, so the reassembly exception ends, the battery hazard shows again, and closing the cover then waits for a `hazard_clear` answer. OFF GRAPH names no step, so it clears no flag.
 - **Dismissal by ID (INC-42).** The app sends back the W6's C10 `id` unchanged, as C2 `warning`. `Warning.widgetID` must stay equal to the id the trigger policy writes (`warning.<id>`); `SequencerDismissalTests` takes the id from the policy's output, so a difference fails there. An id that names no standing warning is ignored and logs nothing. IDs are numbered as a session runs, so a recorded tap may name another warning, or none, if the stream is replayed with another graph or configuration. A W6 from a VLM answer (`vlm.<answer>.<index>`) is not the sequencer's: dismissing it is still up to the caller (`notes/CORE-06.md`), and nothing logs it as disputed yet.
+- **After a touch inside with every step there done (INC-46).** The W6 names the first step in the plan at that part (`remove_ssd`), so its path is `unplug_battery`, `remove_ssd_screw`. The path already stayed on main; now its W6 stays with it, also when the user leaves and closes the device, until the path is done or the user dismisses the W6. A session closed that way ends `stopped`, as before.
+- **Where INC-44 is left as it was (INC-46).** If the skipped access step's fact is unseen in the frame that reports the battery plugged in, the label is still UNDONE.
 - **Size.** 829 lines of source code without comments or blank lines (`Sequencer.swift` 467, `SequencerRules.swift` 199, `SequencerTypes.swift` 163) and 917 in the sequencer's test files, over the ~600 guide. If the owner wants a smaller review, the questions and answers (`ask`, `settle`, `answer` and their types, about 120 lines of source, with the 227 of `SequencerQuestionTests`) could move to a follow-up pull request; the labels would then stop at VERIFY.
 
 ## Human checks still needed
@@ -59,8 +64,9 @@ None: the task has no Needs tags.
 - Confirm or change the INC-35 defaults after the bench recordings (`INT-02`). Any that should become an option needs a C3 patch first.
 - CORE-02: hand the sequencer the validator's graph type, so a graph that only claims `validated` cannot reach it.
 - IOS: send the W6's `id` as C2 `warning` on dismissal, and drop a VLM's W6 when its id is dismissed.
-- The team settles INC-42.
+- The team settles INC-42, and confirms or changes INC-46, with its two open points.
 - The team settles INC-41. `CORE-10` should cover its sequences, with and without a recovery path.
+- `notes/CORE-10.md` is now out of date on INC-44 and INC-45 (gaps 1 and 2, and its first follow-up): both are fixed as INC-46 says, and its scenarios for the skipped cable and the foot now run past them. `check_pr.py` lets a CORE-04 branch change only its own note, so the correction needs a CORE-10 branch or a `scope-approved` label.
 - CORE-03's note says the gate does not report contact ends; that is now out of date.
 
 ## Record
