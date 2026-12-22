@@ -106,7 +106,9 @@ final class RecoverySearchTests: XCTestCase {
     /// `copy`, refitting the screw needs only its hole empty, so the start is allowed. Under
     /// `mirror`, it needs the cover on, so it is an attempt out of order; the path refits the
     /// cover first, and before that plugs the battery back in, since the refit rule needs every
-    /// step before it done (INC-12): the search never plans a refit the sequencer would refuse.
+    /// step before it done (INC-12): the search never plans a refit the sequencer would refuse. The
+    /// attempted step is the refit, not the screw's removal (INC-46), so the path ends once the cover
+    /// is on, and the user goes on with the screw.
     func testAScrewBeforeTheCoverUnderEachReading() throws {
         for reading in ReversalPreconditions.allCases {
             var seq = try makeSequencer(try builtGraph(reading))
@@ -122,7 +124,8 @@ final class RecoverySearchTests: XCTestCase {
                 XCTAssertEqual(report.labels, [.outOfOrderAttempt])
                 let attempt = try seq.warning(.outOfOrderAttempt)
                 let path = try XCTUnwrap(try makePlanner().fix(for: attempt, in: seq)?.path)
-                XCTAssertEqual(path, ["plug_battery", "refit_cover", "refit_screw_1"].map(step))
+                XCTAssertEqual(attempt.step, step("refit_screw_1"))
+                XCTAssertEqual(path, ["plug_battery", "refit_cover"].map(step))
                 assertKeepsHardRules(path, from: seq)
             }
         }

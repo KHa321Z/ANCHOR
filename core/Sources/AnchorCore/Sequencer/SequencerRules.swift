@@ -42,6 +42,12 @@ extension Sequencer {
         graph.plan.first { group in graph.steps.contains { $0.group == group && done[$0.id] == nil } }
     }
 
+    /// Whether the graph has swap steps and all of them are done, so what is left is to close the device.
+    var swapIsOver: Bool {
+        let swap = graph.steps.filter { $0.phase == .swap }
+        return !swap.isEmpty && swap.allSatisfy { done[$0.id] != nil }
+    }
+
     // MARK: - Graph helpers
 
     func step(_ id: StepID) -> Step? { stepIndex[id].map { graph.steps[$0] } }
@@ -130,7 +136,10 @@ extension Sequencer {
             if case .hand = contact.object { return objects.contains(.hand) }
             return objects.contains(.tool)
         }
-        guard let first = candidates.first else { return .passes(nil) }
+        // The attempted step is the first in π not done yet, and the first in π only once all are:
+        // a screw's refit is attempted at its slot, not the removal done long ago (INC-45, INC-46).
+        guard let first = candidates.first(where: { done[$0.id] == nil }) ?? candidates.first
+        else { return .passes(nil) }
         let unknown = unknownFacts()
         if let start = candidates.first(where: { canStart($0, unknown: unknown, strict: true) }) {
             return .passes(start.id)
@@ -141,9 +150,31 @@ extension Sequencer {
         let unmet = unmet(first)
         let missing = refitMissing(first)
         let hidden = unmet.filter { $0.key != first.target && unknown.contains($0.key) }
-        if !hidden.isEmpty { return .verify(first.id, asked: hidden) }
+        if !hidden.isEmpty {
+            // Passing over a done step asks what Algorithm 3 as written would not. No such question may
+            // hold a hazard back; the change itself is still labelled when it comes (INC-46).
+            if first.id != candidates.first?.id, delaysHazard(Set(hidden.keys)) { return .passes(nil) }
+            return .verify(first.id, asked: hidden)
+        }
         return .outOfOrderAttempt(
             first.id, unmet: unmet, missing: missing, mistake: mistake(first, unmet: unmet, missing: missing))
+    }
+
+    /// Whether a question about `asked` could hold back the start of a hazard (invariant 6): a rule does
+    /// not hold yet, and the label of a step that brings one of its facts to a dangerous value looks
+    /// at an asked fact, as a precondition or as an effect of a step skipped before it (Algorithm 4).
+    private func delaysHazard(_ asked: Set<FactID>) -> Bool {
+        graph.hazardRules.contains { rule in
+            guard !state.holds(rule.when) else { return false }
+            return graph.steps.contains { step in
+                let starts = step.eff.contains { fact, value in
+                    rule.when[fact].map { $0.contains(value) && !state.holds([fact: $0]) } ?? false
+                }
+                guard starts else { return false }
+                let before = undoneBefore(step).flatMap { self.step($0).map { Array($0.eff.keys) } ?? [] }
+                return !asked.isDisjoint(with: Array(step.pre.keys) + before)
+            }
+        }
     }
 
     /// Every precondition true in S and no step missing before it. Strict: none only inferred, and
@@ -229,11 +260,12 @@ extension Sequencer {
         if recovery?.path.first == step.id { return .recoveryStep }
         if next.contains(step.id) { return .expected }
         let current = phase
-        if let reversed = graph.steps.first(where: {
+        let reversed = graph.steps.first(where: {
             $0.reversal == step.id && done[$0.id] != nil && $0.phase == current
-        }) {
-            return .undone(reversed: reversed.id)
-        }
+        })
+        // Once the swap is over, a reassembly step closes the device and undoes nothing, even if a
+        // skipped access step keeps the current phase back (5.2.3; INC-44, INC-46).
+        if let reversed, step.phase != .reassembly || !swapIsOver { return .undone(reversed: reversed.id) }
         let skipped = undoneBefore(step)
         var unseenEffects: Condition = [:]
         for id in skipped {
@@ -241,7 +273,12 @@ extension Sequencer {
                 unseenEffects[fact, default: []].append(value)
             }
         }
-        if !unseenEffects.isEmpty { return .verify(asked: unseenEffects) }
+        if !unseenEffects.isEmpty {
+            // INC-46: a VERIFY here would hold the battery's change back, and its hazard would wait for
+            // the VLM (invariant 6), so a step that reverses a done one keeps the label UNDONE.
+            if let reversed { return .undone(reversed: reversed.id) }
+            return .verify(asked: unseenEffects)
+        }
         return .skipped(missing: skipped)
     }
 
@@ -288,14 +325,20 @@ extension Sequencer {
     /// The reassembly exception (5.9.1): once the rule's reassembly step is done as an expected or
     /// recovery step, with no step inside the device left, no touch inside since, and no contact
     /// inside still live (INC-39; review R3 on #132), the rule no longer stops the device being
-    /// closed. The hazard display shows it as a reminder.
+    /// closed. The hazard display shows it as a reminder. A reassembly step done as SKIPPED counts
+    /// too, unless `withdrawnExceptions` holds the rule because work was left when it was done
+    /// (INC-46).
     func excepted(_ rule: HazardRule) -> Bool {
-        guard let id = rule.reassemblyException, let label = done[id], label == .expected || label == .recoveryStep
+        guard let id = rule.reassemblyException, let label = done[id],
+            [.expected, .recoveryStep, .skipped].contains(label)
         else { return false }
         return !withdrawnExceptions.contains(rule.id)
-            && !graph.steps.contains { facts[$0.target]?.inside == true && done[$0.id] == nil }
+            && !insideStepIsLeft
             && !liveContacts.contains { regionFact($0.region).flatMap { facts[$0]?.inside } == true }
     }
+
+    /// Whether a step inside the device is still to do.
+    var insideStepIsLeft: Bool { graph.steps.contains { facts[$0.target]?.inside == true && done[$0.id] == nil } }
 
     /// The cover's in-between changes (5.2.2): to `released`, or from `released` back to
     /// `attached` outside reassembly. Applied as observed, and labelled nothing.

@@ -149,27 +149,38 @@ final class ScenarioTests: XCTestCase {
 
     /// Why: the other end of a skipped step. Never done, it becomes a deletion when the cover is
     /// about to close (5.7.1): the attempt is stopped by a W6 whose fix starts with the skipped step,
-    /// and doing it empties the pending list. The scenario stops there: what the report's rules
-    /// do with the battery after a skipped access step contradicts 5.2.3 (INC-44).
+    /// and doing it empties the pending list. Until then every reassembly step is SKIPPED, not UNDONE
+    /// (INC-44, INC-46): nothing inside was left when the battery went in, so the reminder shows and
+    /// the fix is the cable alone. The device then closes as expected.
     func testASkippedStepStillUndoneAtTheCoverIsADeletion() throws {
         var script = Script(try ScenarioGraph.withCable())
         script.taps(Self.opening + Self.screws + ["pry_cover"])
         try script.unplugsTheBattery()
         script.taps(Self.swap + ["refit_ssd_screw", "plug_battery"])
+        let plugged = script.now
         script.touches("part:cover")
         let closing = script.now
         script.taps("unplug_cable")
+        let resolved = script.now
+        script.taps(
+            ["refit_cover", "refit_screw_1", "refit_screw_2", "refit_screw_3", "plug_cable", "refit_foot"]
+                + ["flip_back", "power_on"])
 
         let session = try script.replay()
-        XCTAssertEqual(session.warnings.count, 1)
-        XCTAssertTrue(
-            try XCTUnwrap(session.warnings.first)
-                .hasPrefix("out_of_order_attempt deletion refit_cover: unplug_cable"), "\(session.warnings)")
+        XCTAssertEqual(session.warnings, ["out_of_order_attempt deletion refit_cover: unplug_cable"])
+        XCTAssertFalse(session.screen(at: plugged).hazard)
+        XCTAssertTrue(session.screen(at: plugged).texts.contains("reminder"))
         XCTAssertEqual(session.screen(at: closing).step, "unplug_cable")
         XCTAssertEqual(session.screen(at: closing).pending, ["unplug_cable"])
-        XCTAssertEqual(session.story.last, "unplug_cable recovery_step")
-        XCTAssertEqual(session.screen(at: script.now).pending, [])
-        XCTAssertEqual(session.log.last?["outcome"] as? String, "stopped")
+        XCTAssertEqual(session.screen(at: resolved).pending, [])
+        XCTAssertNil(session.screen(at: resolved).warning)
+        XCTAssertEqual(
+            session.story(from: "plug_battery skipped"),
+            ["plug_battery skipped", "unplug_cable recovery_step"]
+                + Self.expected(
+                    ["refit_cover", "refit_screw_1", "refit_screw_2", "refit_screw_3", "plug_cable", "refit_foot"]
+                        + ["flip_back", "power_on"]))
+        session.assertCompleted()
     }
 
     // MARK: - Each kind of mistake (Table 5.8)
@@ -435,8 +446,8 @@ final class ScenarioTests: XCTestCase {
 
     /// Why: #135's second defect, on a graph built by code (INC-34's `copy`): the foot pressed back
     /// before the cover is SKIPPED, and the refit does not wait for itself. Screw 3 lies under
-    /// that foot, so its refit then breaks a hard precondition, and the path back peels the foot
-    /// again. That attempt should also show a W6 (UC-03), but none appears: INC-45.
+    /// that foot, so its refit then breaks a hard precondition: the attempt shows a W6 (UC-03, INC-45)
+    /// whose path peels the foot again.
     func testAFootPressedBackBeforeTheCoverDoesNotBlockIt() throws {
         var script = try madeSafe(try ScenarioGraph.rebuilt())
         script.taps(Self.swap + ["refit_ssd_screw", "plug_battery"])
@@ -457,6 +468,8 @@ final class ScenarioTests: XCTestCase {
             ["refit_foot skipped"] + Self.expected(["refit_cover", "refit_screw_1", "refit_screw_2"])
                 + ["peel_foot recovery_step"])
         XCTAssertEqual(session.screen(at: blocked).step, "peel_foot")
+        XCTAssertEqual(session.warnings, ["out_of_order_attempt transposition refit_screw_3: peel_foot"])
+        XCTAssertEqual(session.screen(at: blocked).warning?["fix"] as? [String], ["peel_foot"])
         session.assertCompleted()
     }
 
