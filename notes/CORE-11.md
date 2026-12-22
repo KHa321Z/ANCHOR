@@ -2,7 +2,7 @@
 
 Status: done
 Owner: agent session "CORE-11: tracker", supervised by KHa321Z
-Pull request: #PRNUM
+Pull request: #133
 Human hours spent: none recorded yet; the review is still to come (planned: 5 for the task)
 
 ## What was built
