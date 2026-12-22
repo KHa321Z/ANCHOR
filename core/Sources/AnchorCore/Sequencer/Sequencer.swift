@@ -122,7 +122,12 @@ public struct Sequencer: Sendable {
         var report = Report()
         unseen = Set(unknown)
         let waiting = waitingFacts
+        let leftAlone = gateWaiting
         var delta: [Change] = []
+        // Clear readings of a hazard's fact that a question asks about (INC-50).
+        let seen = (confirmations + changes).filter {
+            waiting.contains($0.fact) && !leftAlone.contains($0.fact.rawValue)
+        }
         for change in confirmations + changes where !waiting.contains(change.fact) {
             if let value = held[change.fact] {
                 if value == change.value { continue }
@@ -154,10 +159,16 @@ public struct Sequencer: Sendable {
                 ask(.fineState, asked: [fact: kind.values], step: nil, deferring: [], &report)
             }
         }
-        if delta.isEmpty, output.contacts.isEmpty {
+        if delta.isEmpty, seen.isEmpty, output.contacts.isEmpty {
             report.outcomes.append(Outcome(.noChange))
         }
         classify(delta, answered: [], &report)
+        for change in seen {
+            guard let index = openQuestion(on: change.fact) else { continue }
+            inquiries[index].deferred[change.fact] = change
+            let settled = Settled(value: change.value, holds: true, confidence: change.confidence, origin: .gate)
+            settle(index, change.fact, settled, &report)
+        }
         return finish(report, doneBefore: doneBefore, started: started)
     }
 
@@ -184,7 +195,7 @@ public struct Sequencer: Sendable {
             if let index = openQuestion(on: fact) {
                 // A tap never ends a hazard (5.9.1, invariant 5): only the VLM answers that question.
                 guard inquiries[index].question.reason != .hazardClear else { return Report() }
-                settle(index, fact, Settled(value: value, holds: true, confidence: 1, byTap: true), &report)
+                settle(index, fact, Settled(value: value, holds: true, confidence: 1, origin: .tap), &report)
             } else {
                 guard !waitingFacts.contains(fact) else { return Report() }
                 held[fact] = nil
@@ -230,7 +241,7 @@ public struct Sequencer: Sendable {
         let doneBefore = done
         var report = Report()
         let settled = Settled(
-            value: answer.value, holds: answer.outcome == .confirmed, confidence: answer.confidence ?? 1, byTap: false)
+            value: answer.value, holds: answer.outcome == .confirmed, confidence: answer.confidence ?? 1, origin: .vlm)
         settle(index, answer.fact, settled, &report)
         return finish(report, doneBefore: doneBefore)
     }
@@ -385,6 +396,10 @@ public struct Sequencer: Sendable {
     private mutating func withdrawExceptions(ifInside touched: [FactID]) {
         guard touched.contains(where: { facts[$0]?.inside == true }) else { return }
         withdrawnExceptions = Set(graph.hazardRules.filter { $0.reassemblyException != nil }.map(\.id))
+        for index in inquiries.indices
+        where graph.hazardRules.contains(where: { inquiries[index].deferred[$0.part] != nil }) {
+            inquiries[index].touchedInside = touched
+        }
     }
 
     /// Marks a labelled step done, with what its label adds to the record (Table 5.7).
@@ -470,7 +485,8 @@ public struct Sequencer: Sendable {
         report.questions.append(question)
     }
 
-    private func openQuestion(on fact: FactID) -> Int? {
+    /// The question that asks about `fact` and has no answer on it yet.
+    func openQuestion(on fact: FactID) -> Int? {
         inquiries.firstIndex { $0.question.asked[fact] != nil && $0.answers[fact] == nil }
     }
 
@@ -482,6 +498,9 @@ public struct Sequencer: Sendable {
         let inquiry = inquiries[index]
         guard inquiry.question.asked.keys.allSatisfy({ inquiry.answers[$0] != nil }) else { return }
         inquiries.remove(at: index)
+        // A change in S already is labelled from S as it was before it (INC-50). If it has to wait
+        // again, `showHazards` puts it back before anyone reads S.
+        for (fact, entry) in inquiry.replaced { state.entries[fact] = entry }
 
         var deferred = inquiry.deferred
         var batch: [Change] = []
@@ -492,10 +511,10 @@ public struct Sequencer: Sendable {
             if answer.holds, inquiry.withheld[fact] == answer.value {
                 // The withheld effect of a step already labelled: written, not labelled again, and
                 // the step is done once none of its effects is still withheld (review R3).
-                let sources = [answer.byTap ? "tap" : "vlm"]
                 write(
                     fact,
-                    State.Entry(value: answer.value, known: .observed, confidence: answer.confidence, sources: sources),
+                    State.Entry(
+                        value: answer.value, known: .observed, confidence: answer.confidence, sources: answer.sources),
                     &report)
                 if let completion = inquiry.completes,
                     !inquiries.contains(where: { $0.completes?.step == completion.step })
@@ -511,10 +530,10 @@ public struct Sequencer: Sendable {
                 }
             }
             if answer.holds {
-                let sources = Set((agreeing?.sources ?? []) + [answer.byTap ? "tap" : "vlm"]).sorted()
+                let sources = Set((agreeing?.sources ?? []) + answer.sources).sorted()
                 let change = Change(
                     fact: fact, value: answer.value, confidence: answer.confidence, sources: sources,
-                    origin: answer.byTap ? .tap : .vlm, vlmConfirmed: !answer.byTap)
+                    origin: answer.origin, vlmConfirmed: answer.origin == .vlm)
                 if state[fact]?.value == answer.value {
                     write(fact, observed(change), &report)
                 } else {
@@ -526,6 +545,20 @@ public struct Sequencer: Sendable {
         }
         batch += deferred.keys.sortedByID().compactMap { deferred[$0] }
         classify(batch, answered: Set(inquiry.question.asked.keys), &report)
+        withdrawExceptions(ifInside: inquiry.touchedInside)
+    }
+
+    /// Writes to S every waiting change that starts a hazard, so that its W5 shows now (5.9.1, invariant
+    /// 6; INC-50). The change goes on waiting for its label, and its fact for the answer. One that
+    /// would also end another hazard waits for the VLM as ever (invariant 5).
+    private mutating func showHazards(_ report: inout Report) {
+        for change in hazardStarting() where hazardEnding([change.fact: change]).isEmpty {
+            guard state[change.fact]?.value != change.value,
+                let index = inquiries.firstIndex(where: { $0.deferred[change.fact] != nil })
+            else { continue }
+            inquiries[index].replaced[change.fact] = state[change.fact]
+            write(change.fact, observed(change), &report)
+        }
     }
 
     // MARK: - Warnings
@@ -549,9 +582,11 @@ public struct Sequencer: Sendable {
 
     // MARK: - Keeping the record consistent (5.6.4)
 
-    /// After every input: the pending list and `pending fixes`, the recovery path and the warnings.
+    /// After every input: the hazards that waiting changes start, the pending list and `pending
+    /// fixes`, the recovery path and the warnings.
     private mutating func finish(_ report: Report, doneBefore: [StepID: Label], started: Set<StepID> = []) -> Report {
         var report = report
+        showHazards(&report)
         pending.removeAll { entry in
             switch entry {
             case .skipped(let id): done[id] != nil
