@@ -2,7 +2,7 @@
 
 Status: done
 Owner: Claude Code cloud session, supervised by KHa321Z
-Pull request: #127; follow-up fixes in #135; dismissal by ID in #136; attempts and the phase (INC-46) in the pull request from `task/CORE-04-attempt-and-phase`
+Pull request: #127; follow-up fixes in #135; dismissal by ID in #136; attempts and the phase (INC-46) in #142
 Human hours spent: none recorded yet; the review is still to come (planned: 10)
 
 ## What was built
@@ -15,7 +15,7 @@ Human hours spent: none recorded yet; the review is still to come (planned: 10)
 
 - Follow-up (INC-41): a step marked done (EXPECTED, RECOVERY STEP, SKIPPED or OUT OF ORDER) clears the done flag of each later step it reverses, in any phase, and the planner's search does the same; SKIPPED leaves the cover refit, and the steps after it, off the pending list. The two defects were found in CORE-05 and reproduced in CORE-09.
 - Follow-up (issue #128, INC-42): a tap can dismiss one W6 by its C10 widget `id` (`Tap.dismissWidget`), which reaches a W6 for a finished change. C2 0.2.0 gives `dismiss_warning` the field `warning`; `anchor-replay` reads it. C6 needed no change: a `warning_disputed` line has no track.
-- Follow-up (INC-46, answering INC-45 and INC-44): an attempt is put down to the first step at the region not done yet, and its W6 ends as done only if the step is done after the warning. Once the swap is over, a reassembly step is not UNDONE while an access step is still skipped, and the battery rule's reassembly exception accepts `plug_battery` as SKIPPED if only access steps were left at that moment.
+- Follow-up (INC-46, answering INC-45 and INC-44): an attempt is put down to the first step at the region not done yet, and its W6 ends as done only if the step is done after the warning. Once the swap is over, a reassembly step is not UNDONE while an access step is still skipped, and the battery rule's reassembly exception accepts `plug_battery` as SKIPPED if only access steps were left at that moment. A step inside done OUT OF ORDER withdraws the exception, whatever the plug's label (review R1 on #142), and an attempt past a done step opens no question that could delay a hazard (R2).
 
 ## How to run it
 ```
@@ -30,7 +30,7 @@ Follow-up: `make ci-core` executes 289 tests with 0 failures (280 before, 9 new)
 
 Dismissal by ID: Swift was not available where it was written, so its test results are those of the `ci-core` job on #136. The first commit holds only the contract and the replay test, which fails there. `make ci-boot` passes 279 tests.
 
-Attempts and phase (INC-46), Swift 6.1.2 on Linux x86_64: `make ci-core` executes 335 tests with 0 failures (325 before, 10 new) and the format lint is clean; `make ci-boot` passes 279. On main's sources, six of the ten new tests and the two extended scenarios fail; the other four guard what must not change. Three mutations each made a test fail: the exception given to any SKIPPED plug, the exception given with a swap step left, and VERIFY kept for an unseen skipped step. One existing test changed: `testAScrewBeforeTheCoverUnderEachReading` expected the path of the screw's removal, `plug_battery`, `refit_cover`, `refit_screw_1`; the attempt is now the refit, so the path ends at `refit_cover`.
+Attempts and phase (INC-46), Swift 6.1.2 on Linux x86_64: `make ci-core` executes 337 tests with 0 failures (325 before, 12 new) and the format lint is clean; `make ci-boot` passes 279. On main's sources, six of the first ten new tests and the two extended scenarios fail; the other four guard what must not change. The two tests for review round 1 on #142 failed before their fixes; R1's also failed for a plug done as EXPECTED or RECOVERY STEP. Three mutations each made a test fail: the exception given to any SKIPPED plug, the exception given with a swap step left, and VERIFY kept for an unseen skipped step. One existing test changed: `testAScrewBeforeTheCoverUnderEachReading` expected the path of the screw's removal, `plug_battery`, `refit_cover`, `refit_screw_1`; the attempt is now the refit, so the path ends at `refit_cover`.
 
 ## Decisions
 No ADR. The readings where Section 5.6 is open are in the register as INC-35 (open, defaults proposed here).
@@ -66,6 +66,7 @@ None: the task has no Needs tags.
 - IOS: send the W6's `id` as C2 `warning` on dismissal, and drop a VLM's W6 when its id is dismissed.
 - The team settles INC-42, and confirms or changes INC-46, with its two open points.
 - The team settles INC-41. `CORE-10` should cover its sequences, with and without a recovery path.
+- **A W5 that waits for the VLM, on main before INC-46 too (found in the review of #142, reproduced on the fixture and on `copy` and `mirror` graphs).** Every access step done, the battery unplugged, the swap done, the SSD's screw still out. The gate reports the battery plugged in while `ssd_screw` is in Unk. `plug_battery` is VERIFY, asking whether `ssd_screw` is present; S keeps the battery unplugged, and no W5 shows until the answer (against invariant 6). It needs its own issue.
 - `notes/CORE-10.md` is now out of date on INC-44 and INC-45 (gaps 1 and 2, and its first follow-up): both are fixed as INC-46 says, and its scenarios for the skipped cable and the foot now run past them. `check_pr.py` lets a CORE-04 branch change only its own note, so the correction needs a CORE-10 branch or a `scope-approved` label.
 - CORE-03's note says the gate does not report contact ends; that is now out of date.
 

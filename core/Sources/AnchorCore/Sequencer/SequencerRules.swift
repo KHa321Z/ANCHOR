@@ -150,9 +150,31 @@ extension Sequencer {
         let unmet = unmet(first)
         let missing = refitMissing(first)
         let hidden = unmet.filter { $0.key != first.target && unknown.contains($0.key) }
-        if !hidden.isEmpty { return .verify(first.id, asked: hidden) }
+        if !hidden.isEmpty {
+            // Passing over a done step asks what Algorithm 3 as written would not. No such question may
+            // hold a hazard back; the change itself is still labelled when it comes (INC-46).
+            if first.id != candidates.first?.id, delaysHazard(Set(hidden.keys)) { return .passes(nil) }
+            return .verify(first.id, asked: hidden)
+        }
         return .outOfOrderAttempt(
             first.id, unmet: unmet, missing: missing, mistake: mistake(first, unmet: unmet, missing: missing))
+    }
+
+    /// Whether a question about `asked` could hold back the start of a hazard (invariant 6): a rule does
+    /// not hold yet, and the label of a step that brings one of its facts to a dangerous value looks
+    /// at an asked fact, as a precondition or as an effect of a step skipped before it (Algorithm 4).
+    private func delaysHazard(_ asked: Set<FactID>) -> Bool {
+        graph.hazardRules.contains { rule in
+            guard !state.holds(rule.when) else { return false }
+            return graph.steps.contains { step in
+                let starts = step.eff.contains { fact, value in
+                    rule.when[fact].map { $0.contains(value) && !state.holds([fact: $0]) } ?? false
+                }
+                guard starts else { return false }
+                let before = undoneBefore(step).flatMap { self.step($0).map { Array($0.eff.keys) } ?? [] }
+                return !asked.isDisjoint(with: Array(step.pre.keys) + before)
+            }
+        }
     }
 
     /// Every precondition true in S and no step missing before it. Strict: none only inferred, and

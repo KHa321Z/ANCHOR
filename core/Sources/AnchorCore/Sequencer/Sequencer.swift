@@ -66,8 +66,8 @@ public struct Sequencer: Sendable {
     public private(set) var warnings: [Warning] = []
     /// Dismissed warnings, until their contacts end (5.6.5).
     public private(set) var dismissals: [Dismissal] = []
-    /// The hazard rules whose reassembly exception a touch inside has withdrawn since their
-    /// reassembly step was last done (5.9.1, INC-39), or whose step was done as SKIPPED too early for
+    /// The hazard rules whose reassembly exception a touch inside, or work inside done OUT OF ORDER,
+    /// has withdrawn since their reassembly step was last done (5.9.1, INC-39, INC-46), or whose step was done as SKIPPED too early for
     /// it (INC-46). Doing the step again decides anew.
     public private(set) var withdrawnExceptions: Set<HazardRuleID> = []
     /// The contacts the gate has sent and not yet reported ended.
@@ -339,6 +339,13 @@ public struct Sequencer: Sendable {
             // It has physically happened: S shows what did, and the step is done (5.6.4).
             for change in explained { write(change.fact, observed(change), &report) }
             markDone(step.id, as: .outOfOrder, &report)
+            // Work inside over a live battery ends the reassembly exception like a touch, even if no
+            // contact was seen: doing that work again does not bring it back (5.9.1; INC-46).
+            if facts[step.target]?.inside == true {
+                for rule in graph.hazardRules where rule.reassemblyException.map({ $0 != step.id }) ?? false {
+                    withdrawnExceptions.insert(rule.id)
+                }
+            }
             outcome = Outcome(.outOfOrder, step: step.id)
             outcome.unmet = unmet
             outcome.missing = missing
