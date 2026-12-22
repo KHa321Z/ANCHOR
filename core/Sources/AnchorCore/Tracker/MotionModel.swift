@@ -79,9 +79,10 @@ struct MotionModel: Equatable, Sendable {
     var velocity: (x: Double, y: Double) { (x.velocity, y.velocity) }
 
     /// Moves the box on by one update. A hidden track's height stops changing, so that its box
-    /// does not shrink or grow away while nothing corrects it.
+    /// does not shrink or grow away while nothing corrects it. Nor may the height reach zero, which
+    /// the published filter allows when an object leaves the frame fast and its box is cut short.
     mutating func predict(hidden: Bool) {
-        if hidden { height.velocity = 0 }
+        if hidden || height.value + height.velocity <= 0 { height.velocity = 0 }
         let position = Noise.position * height.value
         let velocity = Noise.velocity * height.value
         x.predict(deviation: position, velocityDeviation: velocity)

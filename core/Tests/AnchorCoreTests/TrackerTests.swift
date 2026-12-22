@@ -81,6 +81,26 @@ final class TrackerTests: XCTestCase {
         for height in heights { XCTAssertEqual(height, heights[0], accuracy: 1e-9) }
     }
 
+    /// A 210-pixel-tall tool leaves the bottom of the frame, so its box is cut shorter in each
+    /// frame until it is gone (review R1 on #133). The height must not go below zero.
+    func testAnObjectCutOffByTheFrameEdgeKeepsAnUprightBox() throws {
+        let edge = 1440.0
+        for (start, speed) in [(771.0, 36.0), (933.0, 44.0)] {
+            var tracker = try makeTracker()
+            var hidden = 0
+            for update in 0..<30 {
+                let top = start + speed * Double(update)
+                let box = Tracker.Box(x1: 500, y1: top, x2: 650, y2: min(top + 210, edge))
+                for track in tracker.update(top < edge ? [try Tracker.Detection(box: box, score: 0.9)] : []) {
+                    XCTAssertLessThan(track.box.x1, track.box.x2, "start \(start), update \(update)")
+                    XCTAssertLessThan(track.box.y1, track.box.y2, "start \(start), update \(update)")
+                    if track.state == .hidden { hidden += 1 }
+                }
+            }
+            XCTAssertGreaterThan(hidden, 0)
+        }
+    }
+
     func testATrackIsLostOnceAndItsIdentityIsNotUsedAgain() throws {
         var tracker = try makeTracker(hiddenUpdates: 2)
         _ = tracker.update([try seen(0)])
