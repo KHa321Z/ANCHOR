@@ -1,0 +1,210 @@
+{
+  "schema_version": "0.1.0",
+  "units": "m",
+  "generator": {
+    "tool": "blender",
+    "version": "4.5.18",
+    "script": "tools/blender/build_assets.py",
+    "code_revision": "c23acb7bada860c1a88f23bc854310bdf904f650"
+  },
+  "dimensions": "nominal",
+  "assets": [
+    {
+      "name": "precision_screwdriver",
+      "kind": "tool",
+      "description": "Precision screwdriver: cross-head bit in a holder, slim shaft, fluted handle with a spinning cap.",
+      "detector_class": "screwdriver",
+      "files": {
+        "usdz": {
+          "path": "tools/precision_screwdriver.usdz",
+          "sha256": "9101969aee23bfc6b19b05e1d88698efef6bbf697f9782d1215275d9f8141a0b"
+        },
+        "glb": {
+          "path": "tools/precision_screwdriver.glb",
+          "sha256": "a96c48bf39df1be85d08f0b986cae55870ab6be6be8b2bf78787b5e5c5153fa1"
+        }
+      },
+      "triangles": 1728,
+      "size_m": {
+        "x": 0.014,
+        "y": 0.16,
+        "z": 0.014
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "rotate"
+      ],
+      "bits": [
+        "PH0",
+        "PH1"
+      ]
+    },
+    {
+      "name": "plastic_spudger",
+      "kind": "tool",
+      "description": "Plastic spudger: flat chisel end at the tip, pointed end at the top.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/plastic_spudger.usdz",
+          "sha256": "eb39bbc87ee275723f5a7865196cd4ec4a93f6b0fd6c9e8dded17fa09c33117d"
+        },
+        "glb": {
+          "path": "tools/plastic_spudger.glb",
+          "sha256": "ca5ab860be2e50097e7cb447fe0d285d8178be52370f984cb9462158047acd1a"
+        }
+      },
+      "triangles": 768,
+      "size_m": {
+        "x": 0.01,
+        "y": 0.135,
+        "z": 0.005
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "pry",
+        "lift",
+        "slide"
+      ]
+    },
+    {
+      "name": "opening_pick",
+      "kind": "tool",
+      "description": "Thin plastic opening pick: a rounded triangle with one corner at the tip.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/opening_pick.usdz",
+          "sha256": "f6d2f0381ef95d0109b58ecd3eacf4684dc636443def0706c77368bb45ee0cce"
+        },
+        "glb": {
+          "path": "tools/opening_pick.glb",
+          "sha256": "7d97e8f5986bdc6fe51829eef5be2a7eaad7cc1abd2c844e1e018cda10e2dda2"
+        }
+      },
+      "triangles": 1056,
+      "size_m": {
+        "x": 0.03,
+        "y": 0.03,
+        "z": 0.0005
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "pry",
+        "slide",
+        "peel"
+      ]
+    },
+    {
+      "name": "plastic_pry_bar",
+      "kind": "tool",
+      "description": "Wide plastic pry bar: broad flat blade at the tip, narrower grip.",
+      "detector_class": "plastic_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/plastic_pry_bar.usdz",
+          "sha256": "062f37c194fe0d3734afe89c683d8585e3e238c10dd7d4400c8ec8e669903337"
+        },
+        "glb": {
+          "path": "tools/plastic_pry_bar.glb",
+          "sha256": "fef5cbe34ca73e9575c0ad97562cf08335e2119354bb1f6b79b1b9751426df25"
+        }
+      },
+      "triangles": 768,
+      "size_m": {
+        "x": 0.02,
+        "y": 0.12,
+        "z": 0.004
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "pry"
+      ]
+    },
+    {
+      "name": "metal_spudger",
+      "kind": "tool",
+      "description": "Thin metal spudger with a rounded blade at each end. Not for use near the battery.",
+      "detector_class": "metal_pry_tool",
+      "files": {
+        "usdz": {
+          "path": "tools/metal_spudger.usdz",
+          "sha256": "b9f14ae03f45605412feeb58d526b294af16a180daa2d1f4a474892e2407a2b1"
+        },
+        "glb": {
+          "path": "tools/metal_spudger.glb",
+          "sha256": "b54c84c8718bc213650d160f688f9cf13fd50f48388437b381258b8b60810001"
+        }
+      },
+      "triangles": 1152,
+      "size_m": {
+        "x": 0.008,
+        "y": 0.14,
+        "z": 0.002
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "pry",
+        "lift"
+      ]
+    },
+    {
+      "name": "tweezers",
+      "kind": "tool",
+      "description": "Precision tweezers: two sprung arms joined at the top, points just apart at the tip.",
+      "detector_class": "tweezers",
+      "files": {
+        "usdz": {
+          "path": "tools/tweezers.usdz",
+          "sha256": "6af32ddd56eb9ee3fdf4fa4c96d3b814a7f3c913fd41dc1f4ce7b95ba1596c8b"
+        },
+        "glb": {
+          "path": "tools/tweezers.glb",
+          "sha256": "68a5e77335aefb52d4b502fbfa4220aa4992caa8bc7be66cf713aa9f92ad9811"
+        }
+      },
+      "triangles": 1536,
+      "size_m": {
+        "x": 0.01,
+        "y": 0.12,
+        "z": 0.006
+      },
+      "tip_offset_m": [
+        0,
+        0,
+        0
+      ],
+      "axis": "+Y",
+      "motions": [
+        "lift",
+        "tilt_and_pull",
+        "peel"
+      ]
+    }
+  ]
+}
