@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_CONFIG = HERE / "assets.config.json"
+FOLDERS = {"tool": "tools"}  # where each kind of asset goes, beside the manifest
 
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]

@@ -22,7 +22,6 @@ import bpy
 import shapes
 
 ROOT = shapes.HERE.parent.parent
-FOLDERS = {"tool": "tools"}
 SCHEMA_VERSION = "0.1.0"  # C8
 SHARP_EDGE = math.radians(40)
 PREVIEW_PIXELS = 480
@@ -227,7 +226,7 @@ def main() -> None:
         mesh = shapes.build(spec, config["ring_points"])
         reset()
         add_object(spec["name"], mesh, config["material"])
-        files = export(args.out / FOLDERS[spec["kind"]] / spec["name"])
+        files = export(args.out / shapes.FOLDERS[spec["kind"]] / spec["name"])
         entries.append(manifest_entry(spec, mesh, files, args.out))
         if args.previews:
             preview(

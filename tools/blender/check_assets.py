@@ -176,9 +176,23 @@ READERS = {"glb": read_glb, "usdz": read_usdz}
 # --- Checks -------------------------------------------------------------------------
 
 
-def _unmatched(a: np.ndarray, b: np.ndarray) -> float:
-    """The largest distance from a point of ``a`` to its nearest point of ``b``."""
-    return max(float(np.linalg.norm(b - p, axis=1).min()) for p in np.unique(a, axis=0))
+def _nearest(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, float]:
+    """For each point of ``a``, its nearest point of ``b``; and the largest distance."""
+    points, back = np.unique(a, axis=0, return_inverse=True)
+    distances = [np.linalg.norm(b - p, axis=1) for p in points]
+    index = np.array([d.argmin() for d in distances])
+    return index[back.reshape(-1)], max(float(d.min()) for d in distances)
+
+
+def _faces(triangles: np.ndarray) -> np.ndarray:
+    """Triangles in a fixed order, each from its lowest corner. The direction round
+    each one stays, so a reversed triangle is a different one."""
+    first = triangles.argmin(axis=1)
+    turned = np.stack(
+        [triangles[np.arange(len(triangles)), (first + k) % 3] for k in range(3)],
+        axis=1,
+    )
+    return turned[np.lexsort(turned.T)]
 
 
 def check_mesh(where: str, got: ReadBack, spec: dict, points: int, limit: int) -> None:
@@ -198,14 +212,23 @@ def check_mesh(where: str, got: ReadBack, spec: dict, points: int, limit: int) -
             raise AssetError(f"{where}: the tip is at {middle} m, not at the origin")
     # The whole shape, which also catches a tool that points the wrong way.
     expected = shapes.build(spec, points)
-    vertices = np.array(expected.vertices)
-    off = max(_unmatched(got.vertices, vertices), _unmatched(vertices, got.vertices))
+    # An exporter may split or merge vertices that share a place, so vertices are
+    # compared by place.
+    places = np.unique(np.array(expected.vertices), axis=0)
+    got_places, extra = _nearest(got.vertices, places)
+    off = max(extra, _nearest(places, got.vertices)[1])
     if off > TOLERANCE_M:
         raise AssetError(
             f"{where}: vertices up to {off:.6f} m from the settings' shape"
         )
     if len(got.triangles) != len(expected.triangles):
         raise AssetError(f"{where}: triangles lost or added by the export")
+    want_places, _ = _nearest(np.array(expected.vertices), places)
+    if not np.array_equal(
+        _faces(got_places[got.triangles]),
+        _faces(want_places[np.array(expected.triangles)]),
+    ):
+        raise AssetError(f"{where}: triangles are reversed or join other vertices")
 
 
 def check_manifest(manifest: dict) -> None:
