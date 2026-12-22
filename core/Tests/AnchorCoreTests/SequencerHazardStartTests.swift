@@ -379,6 +379,24 @@ final class SequencerHazardStartTests: XCTestCase {
         try assertHazard(&battery)
     }
 
+    /// Review R4 on #143: the cover, closed over an unplugged battery, and the battery are both asked
+    /// about. Done on `pry_cover`, then on `plug_battery`: neither starts the hazard alone, but each
+    /// settles its question, so the second shows the W5.
+    func testTwoDonesThatStartAHazardTogetherWarnAtOnce() throws {
+        var session = try swapDone()
+        try session.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        let hidden = ["battery_connector", "cover"]
+        try session.receive(gateOutput(unknown: hidden, ambiguous: hidden))
+        XCTAssertEqual(session.sequencer.questions.count, 2)
+        try session.tap(.markDone(step("pry_cover")))
+        XCTAssertEqual(session.sequencer.value("cover"), .removed)
+        XCTAssertTrue(try session.run().hazardBanners.isEmpty)
+        try session.tap(.markDone(step("plug_battery")))
+        XCTAssertEqual(session.sequencer.value("battery_connector"), .plugged)
+        XCTAssertEqual(session.sequencer.questions, [])
+        try assertHazard(&session)
+    }
+
     /// The gate goes on leaving alone a hazard's fact at its dangerous value: a clear reading cannot
     /// answer the question that would end the hazard (invariant 5).
     func testTheGateLeavesAFactThatWouldEndAHazardAlone() throws {
