@@ -1,6 +1,6 @@
 # tools/blender/
 
-Builds the 3D assets in `assets/` and their manifest (contract C8) with Blender, run headless (`AS-02`).
+Builds the 3D assets in `assets/` and their manifest (contract C8) with Blender, run headless (`AS-02`, `AS-03`).
 
     make assets                      # build, check, write into assets/
     make assets ARGS=--previews      # also render assets/previews/
@@ -20,7 +20,12 @@ CI does not run Blender: after changing `export.py` or `requirements.txt`, run `
 | `build_assets.py` | The command: makes the environment, runs the two steps, replaces the old files |
 | `tests/` | The tests that start Blender. The others are in `tools/mat/tests/test_blender_assets.py`, which CI runs |
 
-In `assets.config.json` a shape is a list of cross-sections from the tip up, `[y, half_x, half_z, shape]` with an optional `centre_x`, in millimetres before scaling.
+In `assets.config.json` an asset is a list of parts, in millimetres:
+
+- a list of cross-sections from the bottom up, `[y, half_x, half_z, shape]` with an optional `centre_x`;
+- a flat plate with a `height`: a `strip` of point pairs, or an `arc` (a ring, or an arrow if it has a head). Its points are in the face's axes, x to the right and y away from the user.
+
+Only tools have a real size, so only they have `size_mm`.
 
 After a change: commit `tools/blender/` first, then run `make assets ARGS=--previews` and commit `assets/`, so that the manifest's `code_revision` names the commit that built the files.
 

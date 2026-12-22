@@ -143,6 +143,127 @@
           [120, 0.6, 2.6, "box", 0.6]
         ]
       ]
+    },
+    {
+      "name": "straight_arrow",
+      "kind": "motion",
+      "description": "Flat arrow on the face, for a slide or a pull.",
+      "motions": ["slide", "tilt_and_pull"],
+      "parts": [
+        {
+          "height": 1.2,
+          "strip": [
+            [[0, 2], [0, -2]],
+            [[19, 2], [19, -2]],
+            [[19, 5], [19, -5]],
+            [[28, 0], [28, 0]]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "curved_arrow",
+      "kind": "motion",
+      "description": "Circular arrow around a screw. As built it turns counterclockwise, to loosen.",
+      "motions": ["rotate"],
+      "parts": [
+        {
+          "height": 1.2,
+          "arc": {"radius": 10, "width": 2.5, "from_deg": 60, "to_deg": 300, "head_width": 7, "head_length": 7}
+        }
+      ]
+    },
+    {
+      "name": "lift_arrow",
+      "kind": "motion",
+      "description": "Arrow standing off the face, for a lift, a peel or a flip, and turned over for a press.",
+      "motions": ["lift", "peel", "flip", "press"],
+      "parts": [
+        [
+          [0, 2, 2, "round"],
+          [19, 2, 2, "round"],
+          [19, 5, 5, "round"],
+          [28, 0.1, 0.1, "round"]
+        ]
+      ]
+    },
+    {
+      "name": "pry_wedge",
+      "kind": "motion",
+      "description": "Wedge at an edge, its thin end where the pry tool goes in.",
+      "motions": ["pry"],
+      "point_along_x": true,
+      "parts": [
+        [
+          [0, 0.2, 6, "box"],
+          [16, 2.5, 6, "box"]
+        ]
+      ]
+    },
+    {
+      "name": "ring",
+      "kind": "marker",
+      "description": "Ring around a screw slot or a small part.",
+      "parts": [{"height": 1.2, "arc": {"radius": 6, "width": 1.5}}]
+    },
+    {
+      "name": "tick",
+      "kind": "marker",
+      "description": "Tick on a part whose action is done.",
+      "parts": [
+        {
+          "height": 1.2,
+          "strip": [
+            [[-4.95, 1.4], [-6.4, -0.05]],
+            [[-2, -1.55], [-2, -4.45]],
+            [[4.95, 5.4], [6.4, 3.95]]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "badge",
+      "kind": "marker",
+      "description": "Round plate for a screw-length group. The app writes the number on it.",
+      "parts": [
+        [
+          [0, 5, 5, "round"],
+          [0.9, 5, 5, "round"],
+          [1.2, 4.7, 4.7, "round"]
+        ]
+      ]
+    },
+    {
+      "name": "hazard_glyph",
+      "kind": "marker",
+      "description": "Warning triangle with an exclamation mark, for the W5 banner and its part.",
+      "parts": [
+        {
+          "height": 1.2,
+          "closed": true,
+          "strip": [
+            [[-10, -6], [-6.536, -4]],
+            [[0, 11.321], [0, 7.321]],
+            [[10, -6], [6.536, -4]]
+          ]
+        },
+        {
+          "height": 1.2,
+          "strip": [
+            [[-1.1, 3.6], [1.1, 3.6]],
+            [[-0.7, -0.9], [0.7, -0.9]]
+          ]
+        },
+        {
+          "height": 1.2,
+          "strip": [
+            [[-0.5, -1.6], [0.5, -1.6]],
+            [[-1, -2.1], [1, -2.1]],
+            [[-1, -2.5], [1, -2.5]],
+            [[-0.5, -3], [0.5, -3]]
+          ]
+        }
+      ]
     }
   ]
 }

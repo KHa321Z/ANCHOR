@@ -114,7 +114,7 @@ def manifest_entry(spec: dict, mesh: shapes.Mesh, files: dict, out: Path) -> dic
         for kind, path in files.items()
     }
     entry["triangles"] = len(mesh.triangles)
-    entry["size_m"] = {k: round(spec["size_mm"][k] / 1000, 7) for k in "xyz"}
+    entry["size_m"] = shapes.size_m(mesh)
     if spec["kind"] == "tool":
         entry |= {"tip_offset_m": [0, 0, 0], "axis": "+Y"}
     for key in ("motions", "bits"):
@@ -165,10 +165,12 @@ def drop_png_text(path: Path) -> None:
     path.write_bytes(kept)
 
 
-def preview(files: dict[str, Path], size: dict, png: Path) -> None:
+def preview(files: dict[str, Path], mesh: shapes.Mesh, png: Path) -> None:
     """Render the exported files, imported again: the GLB left, the USDZ right."""
     reset()
-    x, y, z = (size[k] / 1000 for k in "xyz")
+    x, y, z = shapes.size_m(mesh).values()
+    lo, hi = shapes.bounds(mesh.vertices)
+    middle = [(a + b) / 2 for a, b in zip(lo, hi, strict=True)]
     largest = max(x, y, z)
     step = max(math.hypot(x, z) * 1.3, largest * 0.45)
     for side, kind in ((-0.5, "glb"), (0.5, "usdz")):
@@ -184,15 +186,17 @@ def preview(files: dict[str, Path], size: dict, png: Path) -> None:
     scene = bpy.context.scene
     camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
     scene.collection.objects.link(camera)
-    pitch, distance = math.radians(24), 6 * largest
+    lies_flat = y * 5 < min(x, z)
+    pitch = math.radians(50 if lies_flat else 24)
+    distance = 6 * largest
     camera.data.type = "ORTHO"
     camera.data.clip_start, camera.data.clip_end = largest / 100, largest * 100
     camera.data.ortho_scale = max(largest * 1.35, step + math.hypot(x, z) * 1.25)
     camera.rotation_euler = (math.pi / 2 - pitch, 0, 0)
     camera.location = (
-        0,
-        -distance * math.cos(pitch),
-        y / 2 + distance * math.sin(pitch),
+        middle[0],
+        -middle[2] - distance * math.cos(pitch),
+        middle[1] + distance * math.sin(pitch),
     )
     for turn, power in (((0.7, -0.6, 0), 3.0), ((0.9, 0.9, 0), 1.2)):
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
@@ -229,9 +233,8 @@ def main() -> None:
         files = export(args.out / shapes.FOLDERS[spec["kind"]] / spec["name"])
         entries.append(manifest_entry(spec, mesh, files, args.out))
         if args.previews:
-            preview(
-                files, spec["size_mm"], args.out / "previews" / f"{spec['name']}.png"
-            )
+            png = args.out / "previews" / f"{spec['name']}.png"
+            preview(files, mesh, png)
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "units": "m",

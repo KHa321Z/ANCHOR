@@ -5,7 +5,7 @@
     "tool": "blender",
     "version": "4.5.18",
     "script": "tools/blender/build_assets.py",
-    "code_revision": "c288791e7fd01bedc0c1f845f802875a7857216f"
+    "code_revision": "d6752c644a5a5b40b592f66d0b8c2f166f0db95d"
   },
   "dimensions": "nominal",
   "assets": [
@@ -205,6 +205,190 @@
         "tilt_and_pull",
         "peel"
       ]
+    },
+    {
+      "name": "straight_arrow",
+      "kind": "motion",
+      "description": "Flat arrow on the face, for a slide or a pull.",
+      "files": {
+        "usdz": {
+          "path": "motions/straight_arrow.usdz",
+          "sha256": "fcfdafbcc3cc5337889c9d75d9d0721ec78bd0fbfed2d5bbbb0d2f2757b625d1"
+        },
+        "glb": {
+          "path": "motions/straight_arrow.glb",
+          "sha256": "4866dde771b1fb4cc92e3709bad41d485741e178ca754fb063ca31d95ca6b19c"
+        }
+      },
+      "triangles": 20,
+      "size_m": {
+        "x": 0.028,
+        "y": 0.0012,
+        "z": 0.01
+      },
+      "motions": [
+        "slide",
+        "tilt_and_pull"
+      ]
+    },
+    {
+      "name": "curved_arrow",
+      "kind": "motion",
+      "description": "Circular arrow around a screw. As built it turns counterclockwise, to loosen.",
+      "files": {
+        "usdz": {
+          "path": "motions/curved_arrow.usdz",
+          "sha256": "c774a6c1ff5e472eccec05bb62a53a472875dfc9d099f94ec10162260c5b67b6"
+        },
+        "glb": {
+          "path": "motions/curved_arrow.glb",
+          "sha256": "c0024097d7a16aef8caa0cab557837142236e4c95df2dee31ea64d5514f3fb51"
+        }
+      },
+      "triangles": 268,
+      "size_m": {
+        "x": 0.0223122,
+        "y": 0.0012,
+        "z": 0.0229413
+      },
+      "motions": [
+        "rotate"
+      ]
+    },
+    {
+      "name": "lift_arrow",
+      "kind": "motion",
+      "description": "Arrow standing off the face, for a lift, a peel or a flip, and turned over for a press.",
+      "files": {
+        "usdz": {
+          "path": "motions/lift_arrow.usdz",
+          "sha256": "5b457a84bbaa28fef385f27983fe95035f97a1d60b9cadb9956c673896da07dc"
+        },
+        "glb": {
+          "path": "motions/lift_arrow.glb",
+          "sha256": "8e075d948f3d6e60d8b019fb622c1830768aaa9ea4d41cc14345b70279ba48f1"
+        }
+      },
+      "triangles": 384,
+      "size_m": {
+        "x": 0.01,
+        "y": 0.028,
+        "z": 0.01
+      },
+      "motions": [
+        "lift",
+        "peel",
+        "flip",
+        "press"
+      ]
+    },
+    {
+      "name": "pry_wedge",
+      "kind": "motion",
+      "description": "Wedge at an edge, its thin end where the pry tool goes in.",
+      "files": {
+        "usdz": {
+          "path": "motions/pry_wedge.usdz",
+          "sha256": "fad4120a65d772be89a768007f24b108657aef72638e476fff98645e9e7202e8"
+        },
+        "glb": {
+          "path": "motions/pry_wedge.glb",
+          "sha256": "49b3c9a2970e61718bdec9c7c08f6f872034db899554d1348ff6c2c1d47b48a4"
+        }
+      },
+      "triangles": 192,
+      "size_m": {
+        "x": 0.016,
+        "y": 0.005,
+        "z": 0.012
+      },
+      "motions": [
+        "pry"
+      ]
+    },
+    {
+      "name": "ring",
+      "kind": "marker",
+      "description": "Ring around a screw slot or a small part.",
+      "files": {
+        "usdz": {
+          "path": "markers/ring.usdz",
+          "sha256": "7d148db544a8692a387d50d013b7944412edcd686b041776b4f9693d46777191"
+        },
+        "glb": {
+          "path": "markers/ring.glb",
+          "sha256": "4a3ec566d26bd2384098493257033f633a3d26d1209b8ffaa8ada258f8c7bda3"
+        }
+      },
+      "triangles": 384,
+      "size_m": {
+        "x": 0.0135,
+        "y": 0.0012,
+        "z": 0.0135
+      }
+    },
+    {
+      "name": "tick",
+      "kind": "marker",
+      "description": "Tick on a part whose action is done.",
+      "files": {
+        "usdz": {
+          "path": "markers/tick.usdz",
+          "sha256": "defcdf32d1bdc0c7177ab5d6c8fda9e9d274d9f9522ae52aa6dc8e489390e292"
+        },
+        "glb": {
+          "path": "markers/tick.glb",
+          "sha256": "1208d9d8dff045a3843e788297bfe2510bff1b4234c571a4f43a72ab9604891c"
+        }
+      },
+      "triangles": 20,
+      "size_m": {
+        "x": 0.0128,
+        "y": 0.0012,
+        "z": 0.00985
+      }
+    },
+    {
+      "name": "badge",
+      "kind": "marker",
+      "description": "Round plate for a screw-length group. The app writes the number on it.",
+      "files": {
+        "usdz": {
+          "path": "markers/badge.usdz",
+          "sha256": "c81f974f44119d0f1438e292714428b619c290037b9a00d97e3985033fa6dff0"
+        },
+        "glb": {
+          "path": "markers/badge.glb",
+          "sha256": "1d9bc6b1fcfb9b46687dd268d735afabf5108f607393468d938764efe4c29845"
+        }
+      },
+      "triangles": 288,
+      "size_m": {
+        "x": 0.01,
+        "y": 0.0012,
+        "z": 0.01
+      }
+    },
+    {
+      "name": "hazard_glyph",
+      "kind": "marker",
+      "description": "Warning triangle with an exclamation mark, for the W5 banner and its part.",
+      "files": {
+        "usdz": {
+          "path": "markers/hazard_glyph.usdz",
+          "sha256": "7e44aa0c429e298907a89b17b669a927f8dc8f84a6318dc3b29f19259ceb449f"
+        },
+        "glb": {
+          "path": "markers/hazard_glyph.glb",
+          "sha256": "bba20397ab50defc4f9a832993f332eacf421119ad712e420d686e0c25602fe1"
+        }
+      },
+      "triangles": 64,
+      "size_m": {
+        "x": 0.02,
+        "y": 0.0012,
+        "z": 0.017321
+      }
     }
   ]
 }

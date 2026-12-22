@@ -197,7 +197,11 @@ def _faces(triangles: np.ndarray) -> np.ndarray:
 
 def check_mesh(where: str, got: ReadBack, spec: dict, points: int, limit: int) -> None:
     """One exported file against the settings and the acceptance rules."""
-    want = np.array([spec["size_mm"][k] / 1000 for k in "xyz"])
+    expected = shapes.build(spec, points)
+    if spec["kind"] == "tool":
+        want = np.array([spec["size_mm"][k] / 1000 for k in "xyz"])
+    else:
+        want = np.array([shapes.size_m(expected)[k] for k in "xyz"])
     if np.abs(got.size - want).max() > TOLERANCE_M:
         raise AssetError(f"{where}: size {got.size} m, settings say {want} m")
     if len(got.triangles) >= limit:
@@ -211,7 +215,6 @@ def check_mesh(where: str, got: ReadBack, spec: dict, points: int, limit: int) -
         if np.abs(middle).max() > TOLERANCE_M:
             raise AssetError(f"{where}: the tip is at {middle} m, not at the origin")
     # The whole shape, which also catches a tool that points the wrong way.
-    expected = shapes.build(spec, points)
     # An exporter may split or merge vertices that share a place, so vertices are
     # compared by place.
     places = np.unique(np.array(expected.vertices), axis=0)
@@ -281,7 +284,7 @@ def check_folder(folder: Path, config: dict) -> list[str]:
             size = np.array([asset["size_m"][k] for k in "xyz"])
             if np.abs(got.size - size).max() > TOLERANCE_M:
                 raise AssetError(f"{where}: size differs from the manifest")
-        size = " x ".join(f"{spec['size_mm'][k]:g}" for k in "xyz")
+        size = " x ".join(f"{1000 * asset['size_m'][k]:.4g}" for k in "xyz")
         lines.append(
             f"ok  {asset['name']:<24}{size} mm, {asset['triangles']} triangles"
         )
