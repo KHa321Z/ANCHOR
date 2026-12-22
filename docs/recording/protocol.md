@@ -90,7 +90,7 @@ Each take starts at the beginning of the task: laptop on, charger in. The except
 
 ### Set E: about 150 still crops (`DATA-05`, `VLM-02`)
 
-Nothing is recorded: the crops are cut from sets A and D, never from test clips, and include the battery connector and latches. Choose crops without hands, since they go to an outside AI service.
+Nothing is recorded: the crops are cut from sets A and D, never from test clips, and include the battery connector and latches. They go to an outside AI service, so choose crops without hands, or with that person's tick on the consent form.
 
 ### First-day minimum set, laptop 1
 
