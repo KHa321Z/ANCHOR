@@ -25,6 +25,10 @@ FOLDERS = {"tool": "tools", "motion": "motions", "marker": "markers"}
 Point = tuple[float, float, float]
 Triangle = tuple[int, int, int]
 
+# A triangle whose doubled area, squared, is below this (mm^4) has none: rounding in
+# cos and sin leaves about 1e-29, and the smallest real triangle has over 1e-6.
+NO_AREA = 1e-12
+
 
 class ConfigError(ValueError):
     """The settings file asks for something that cannot be built."""
@@ -138,7 +142,7 @@ def _plate(pairs: list, height: float, closed: bool) -> Mesh:
         t
         for a, b, c, d in quads
         for t in ((a, b, c), (a, c, d))
-        if _area2(*(vertices[i] for i in t)) > 0
+        if _area2(*(vertices[i] for i in t)) > NO_AREA
     ]
     mesh = Mesh(vertices, triangles)
     if _volume(mesh) < 0:

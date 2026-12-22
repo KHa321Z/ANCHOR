@@ -240,12 +240,30 @@ def test_pry_wedge_is_thin_at_the_origin():
     assert thin < thick / 10
 
 
-def test_plates_have_no_triangle_without_area():
+def test_markers_are_centred_and_the_right_way_up():
+    """For a user at the face's front edge: +X is right and -Z is up."""
+    for name in (n for n, s in SPECS.items() if s["kind"] == "marker"):
+        vertices, _ = points_of(name)
+        low, high = vertices.min(axis=0), vertices.max(axis=0)
+        off = np.abs((low + high) / 2)[[0, 2]] / (high - low)[[0, 2]]
+        assert off[0] < 0.001, name
+        assert off[1] < 0.2, name  # the glyph's origin is its triangle's centroid
+
+    glyph, _ = points_of("hazard_glyph")
+    apex = glyph[glyph[:, 2] == glyph[:, 2].min()]
+    assert (apex[:, 0] == 0).all()
+    tick, _ = points_of("tick")
+    assert tick[tick[:, 2].argmax(), 0] < 0 < tick[tick[:, 2].argmin(), 0]
+
+
+def test_no_triangle_is_a_needle():
+    """The smallest intended triangle has 6.5e-4 mm^2; a needle left by rounding had
+    5.6e-5 (AS-03 review R2)."""
     for name in SPECS:
         vertices, triangles = points_of(name)
         a, b, c = (vertices[triangles[:, k]] for k in range(3))
-        areas = np.linalg.norm(np.cross(b - a, c - a), axis=1)
-        assert areas.min() > 0, name
+        areas = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+        assert areas.min() > 1e-4, name
 
 
 def test_only_a_tool_has_a_real_size():
