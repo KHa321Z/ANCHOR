@@ -472,7 +472,7 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
 - **Answer:** Open. Both readings are proposed by the `CORE-04` follow-up, not yet confirmed. The team confirms them or picks an alternative, and says whether `disturbed` is still needed. INC-38's other points stay open there.
 - **Final report:** Table 5.7 says that every step marked done clears the done flags of the later steps it reverses, in any phase, and that SKIPPED adds the steps of M before the cover refit.
 
-### Found in CORE-10 (#PRNUM), 2026-12-22
+### Found in CORE-10 (#138), 2026-12-22
 
 #### INC-44: A skipped access step holds the current phase back, so reassembly is labelled as undoing
 
