@@ -572,3 +572,12 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
   - A user who did everything in order, but whose screw was never seen going in, keeps the W5 after the VLM has confirmed the screw. It lasts until the VLM confirms the cover closed, or the battery is unplugged and plugged in again (review R1 on #143).
 - **Answer:** Open. Implemented as above; the team has still to confirm it. INC-46's other open point, when an abandoned attempt's W6 ends, is not touched.
 - **Final report:** Table 5.7's VERIFY row and Algorithm 4 say that a change that starts a hazard is applied at once and only its label waits; 5.5.2 and 5.8.4 say which waiting facts the gate goes on reading.
+
+### Found in DATA-01, 2026-12-22
+
+#### INC-51: Which bench sets are recorded, and which mistakes and hazards are staged
+
+- **Report:** Table 3.2 plans "several takes of each deviation per laptop, plus clean runs", and names no sets and no counts. R-02 stages "the start of each mistake, not the damage"; R-08 keeps forced mistakes to a spare cover. Two situations the method must handle cannot be staged safely on a working laptop: "reaching inside before unplugging the battery" (Table 5.8, transposition as it starts), and the touch inside that brings the W5 back in reassembly (5.9.1).
+- **Plan:** sets A to E and their sizes stand only in `docs/implementation-plan.md` Section 13, which counts "6 kinds in Table 5.8": the table has five kinds, with transposition in two rows. `DATA-01` (`docs/recording/protocol.md`) keeps those sets, stages one shot for each of the six rows, and leaves out both situations above, because a slip could short a live board. Early prying stands for transposition as it starts. The hazard *cover off, battery plugged* is staged with nothing near the inside. So no recording tests a warning raised by a touch inside a live laptop; only the synthetic tests in `core/` can.
+- **Answer:** Open. Proposed as above; the three team members settle it when they approve the protocol. If the case must be measured, it needs a way without a live battery, such as a dead laptop, and its own entry here.
+- **Final report:** The evaluation chapter names the sets and their sizes, and says that a touch inside with the battery plugged in was not staged and why.
