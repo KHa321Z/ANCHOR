@@ -1,0 +1,3 @@
+# reference.json lists each clip file's SHA-256, so they keep LF line ends on every machine.
+*.jsonl text eol=lf
+*.json text eol=lf
