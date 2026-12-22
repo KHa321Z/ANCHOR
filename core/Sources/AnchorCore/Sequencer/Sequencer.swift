@@ -181,8 +181,8 @@ public struct Sequencer: Sendable {
                 guard let value = marked.eff[fact] else { continue }
                 let change = tapped(fact, value)
                 if waiting.contains(fact) {
-                    // Only a tap that starts a hazard settles a question about its fact (INC-50).
-                    if hazardStarting([fact: change]).contains(change) { starting.append(change) }
+                    // Only a tap that could start a hazard settles a question about its fact (INC-50).
+                    if couldStartHazard(fact, at: value) { starting.append(change) }
                     continue
                 }
                 held[fact] = nil  // the user's word lifts a hold
@@ -493,7 +493,7 @@ public struct Sequencer: Sendable {
     }
 
     /// Settles the question about a hazard's fact with a change of that fact itself: a clear reading of
-    /// the gate, or a tap that starts the hazard (INC-50).
+    /// the gate, or a tap that could start the hazard (INC-50).
     private mutating func settle(by change: Change, _ report: inout Report) {
         guard let index = openQuestion(on: change.fact) else { return }
         inquiries[index].deferred[change.fact] = change

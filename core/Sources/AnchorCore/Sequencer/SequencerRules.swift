@@ -29,11 +29,17 @@ extension Sequencer {
     public var gateWaiting: Set<Gate.FactID> {
         Set(
             waitingFacts.filter { fact in
-                openQuestion(on: fact) == nil
-                    || !graph.hazardRules.contains { rule in
-                        rule.when[fact].map { !state.holds([fact: $0]) } ?? false
-                    }
+                openQuestion(on: fact) == nil || !couldStartHazard(fact)
             }.map(\.rawValue))
+    }
+
+    /// Whether S holds a safe value of `fact` for a hazard rule, so that a change to a dangerous one, or
+    /// to `value` if given, could start the hazard, alone or with the rule's other facts (INC-50).
+    func couldStartHazard(_ fact: FactID, at value: FactValue? = nil) -> Bool {
+        graph.hazardRules.contains { rule in
+            guard let dangerous = rule.when[fact], !state.holds([fact: dangerous]) else { return false }
+            return value.map { dangerous.contains($0) } ?? true
+        }
     }
 
     /// Next: the undone steps of the earliest group in the plan order that still has one (5.6.1).
