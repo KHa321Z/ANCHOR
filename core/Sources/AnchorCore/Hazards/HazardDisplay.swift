@@ -16,7 +16,7 @@ import Foundation
 ///   sent (E) on a slot or a part of an inside fact. A contact sent in the same gate output as the
 ///   step, or before, came before it (Algorithm 3 runs on E before Algorithm 4 on Δ), but holds
 ///   the exception back while it is live, until the gate reports it ended.
-/// A touch after the step, or work inside done OUT OF ORDER (INC-46), withdraws the exception until the step is done again, so the W5 it
+/// A touch after the step, or a change inside labelled OUT OF ORDER or OFF GRAPH (INC-46), withdraws the exception until the step is done again, so the W5 it
 /// brings back never gives way to the reminder; and while the exception does not stand, a change
 /// that would end the rule waits for the VLM.
 public struct HazardDisplay: Equatable, Sendable {

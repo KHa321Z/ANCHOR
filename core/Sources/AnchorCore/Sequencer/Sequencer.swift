@@ -66,9 +66,9 @@ public struct Sequencer: Sendable {
     public private(set) var warnings: [Warning] = []
     /// Dismissed warnings, until their contacts end (5.6.5).
     public private(set) var dismissals: [Dismissal] = []
-    /// The hazard rules whose reassembly exception a touch inside, or work inside done OUT OF ORDER,
-    /// has withdrawn since their reassembly step was last done (5.9.1, INC-39, INC-46), or whose step was done as SKIPPED too early for
-    /// it (INC-46). Doing the step again decides anew.
+    /// The hazard rules whose reassembly exception is withdrawn: since their reassembly step was last
+    /// done, a part inside was touched (5.9.1, INC-39) or changed OUT OF ORDER or OFF GRAPH, or the
+    /// step itself was done as SKIPPED too early (INC-46). Doing the step again decides anew.
     public private(set) var withdrawnExceptions: Set<HazardRuleID> = []
     /// The contacts the gate has sent and not yet reported ended.
     private(set) var liveContacts: Set<ContactKey> = []
@@ -142,9 +142,7 @@ public struct Sequencer: Sendable {
         for contact in output.contacts { liveContacts.insert(ContactKey(track: contact.track, region: contact.region)) }
         // A touch inside withdraws the reassembly exception (5.9.1, INC-39). E comes before Δ, so
         // a reassembly step done in this same output grants it again.
-        if output.contacts.contains(where: { regionFact($0.region).flatMap { facts[$0]?.inside } == true }) {
-            withdrawnExceptions = Set(graph.hazardRules.filter { $0.reassemblyException != nil }.map(\.id))
-        }
+        withdrawExceptions(ifInside: output.contacts.compactMap { regionFact($0.region) })
         var started = Set<StepID>()
         for contact in output.contacts {
             let decision = checkAttempt(contact)
@@ -304,6 +302,8 @@ public struct Sequencer: Sendable {
                     if let change = delta[fact] { write(fact, observed(change), &report) }
                 }
                 report.outcomes.append(outcome)
+                // A part inside that no step explains changed: work inside too (INC-46).
+                withdrawExceptions(ifInside: outcome.facts)
                 delta = [:]
 
             case .tie(let tied):
@@ -341,11 +341,7 @@ public struct Sequencer: Sendable {
             markDone(step.id, as: .outOfOrder, &report)
             // Work inside over a live battery ends the reassembly exception like a touch, even if no
             // contact was seen: doing that work again does not bring it back (5.9.1; INC-46).
-            if facts[step.target]?.inside == true {
-                for rule in graph.hazardRules where rule.reassemblyException.map({ $0 != step.id }) ?? false {
-                    withdrawnExceptions.insert(rule.id)
-                }
-            }
+            withdrawExceptions(ifInside: [step.target])
             outcome = Outcome(.outOfOrder, step: step.id)
             outcome.unmet = unmet
             outcome.missing = missing
@@ -382,6 +378,13 @@ public struct Sequencer: Sendable {
         report.completed.append(id)
         for index in warnings.indices where warnings[index].step == id { warnings[index].stepDoneSince = true }
         for later in laterSteps(reversedBy: id) { done[later] = nil }
+    }
+
+    /// Withdraws every rule's reassembly exception if one of `touched` is inside the device, until the
+    /// rule's reassembly step is done again (5.9.1; INC-39, INC-46).
+    private mutating func withdrawExceptions(ifInside touched: [FactID]) {
+        guard touched.contains(where: { facts[$0]?.inside == true }) else { return }
+        withdrawnExceptions = Set(graph.hazardRules.filter { $0.reassemblyException != nil }.map(\.id))
     }
 
     /// Marks a labelled step done, with what its label adds to the record (Table 5.7).
