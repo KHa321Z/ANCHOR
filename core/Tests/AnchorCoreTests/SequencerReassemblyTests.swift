@@ -211,4 +211,62 @@ final class SequencerReassemblyTests: XCTestCase {
         try session.play(["confirm_replacement"])
         XCTAssertEqual(try session.run().hazardBanners.count, 1)
     }
+
+    /// Review R1 on #142: the exception once given, the SSD's screw comes out and goes back over the
+    /// live battery, with no contact seen. That work was not done with the battery unplugged (5.9.1),
+    /// so the W5 stays and the cover asks the VLM, whichever label the plug had. The way out is the
+    /// path that unplugs the battery, refits the screw and plugs it in again.
+    func testInsideWorkRedoneOverALiveBatteryKeepsTheWarning() throws {
+        func screw(_ value: String) -> Gate.Output {
+            gateOutput(changes: [update("ssd_screw", value, sources: ["crop"])])
+        }
+        for (start, label) in [(1, Sequencer.Label.skipped), (0, .expected), (0, .recoveryStep)] {
+            var session = try PolicySession()
+            try session.play(Array(toTheBattery.dropFirst(start)))
+            try session.unplugBattery()
+            try session.play(policySwapSteps)
+            if label == .recoveryStep {
+                try session.follow(.init(path: [step("plug_battery")], restores: [fact("cover"): [.attached]]))
+            }
+            try session.receive(plugged)
+            XCTAssertEqual(session.sequencer.done[step("plug_battery")], label)
+            XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"), "\(label)")
+
+            for value in ["absent", "present"] {
+                try session.receive(screw(value))
+                XCTAssertEqual(session.reports.last?.labels, [.outOfOrder], "\(label) \(value)")
+                XCTAssertEqual(try session.run().hazardBanners.count, 1, "\(label) \(value)")
+            }
+            try session.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+            XCTAssertEqual(session.reports.last?.questions.map(\.reason), [.hazardClear], "\(label)")
+            try session.answer(vlm("cover", .attached, .rejected))
+
+            try session.receive(screw("absent"))
+            try session.follow(
+                .init(
+                    path: ["unplug_battery", "refit_ssd_screw", "plug_battery"].map(step),
+                    restores: [fact("cover"): [.attached]]))
+            try session.unplugBattery()
+            try session.receive(screw("present"))
+            try session.receive(plugged)
+            XCTAssertEqual(session.sequencer.done[step("plug_battery")], .recoveryStep)
+            XCTAssertNotNil(try session.run().widget("hazard.battery_live.reminder"), "\(label)")
+        }
+    }
+
+    /// Review R2 on #142, under INC-34's `mirror`, where plugging the battery in needs the SSD's screw
+    /// back. A hand reaches for the connector and hides the screw's slot: no question about the
+    /// screw is opened, since the battery's change would wait on it and the W5 with it (invariant 6).
+    func testAHandAtTheConnectorOpensNoQuestionThatDelaysTheWarning() throws {
+        var session = try PolicySession(graph: try builtGraph(.mirror))
+        try session.play(toTheBattery)
+        try session.unplugBattery()
+        try session.play(swapSteps)
+        try session.receive(
+            gateOutput(contacts: [touch(1, .hand, "part:battery_connector")], unknown: ["ssd_screw"]))
+        XCTAssertEqual(session.reports.last?.questions, [])
+        try session.receive(plugged)
+        XCTAssertEqual(session.reports.last?.labels, [.outOfOrder])
+        XCTAssertEqual(try session.run().hazardBanners.count, 1)
+    }
 }
