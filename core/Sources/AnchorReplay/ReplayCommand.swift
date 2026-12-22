@@ -19,10 +19,11 @@ struct ReplayCommand {
                           each standing until the next
 
         The same inputs always give the same two files. A VLM answer that no call was waiting
-        for is not used, and is named on standard error.
+        for, or that the scheduler does not accept, is not used and is named on standard error.
 
         Exit status: 0 the session was replayed, 1 the graph fails or the input is refused,
-        2 usage or file error. The two files are written only at 0.
+        2 usage or file error. Nothing is written at 1; a write error can leave the log
+        without its widget timeline.
 
         """
 

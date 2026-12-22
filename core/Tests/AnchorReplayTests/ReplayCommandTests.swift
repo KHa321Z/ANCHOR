@@ -281,6 +281,93 @@ final class ReplayCommandTests: XCTestCase {
         }
     }
 
+    // MARK: - Review round 1 on #134
+
+    /// The lines of a clear reading, seen for half a second, longer than `t_conf`. `contact` is a
+    /// pry tool's at the cover's edge, by its track.
+    func seen(_ t: Double, _ reading: String, contact track: Int? = nil) -> [String] {
+        let contact = track.map {
+            #"{"track":\#($0),"object":"tool","class":"plastic_pry_tool","class_conf":0.9,"conf":0.8,"#
+                + #""region":"edge:front","height_m":0.004,"tip_in":true}"#
+        }
+        return [
+            #"{"type":"frame","t":\#(t),"frame":1,"processed":true,"#
+                + #""registration":{"trusted":true,"face":"underside","inliers":9,"error_px":1.4},"#
+                + #""readings":[\#(reading)],"contacts":[\#(contact ?? "")]}"#,
+            #"{"type":"frame","t":\#(t + 0.5),"frame":2,"processed":false,"ssim":0.97}"#,
+        ]
+    }
+
+    func reading(_ fact: String, _ kind: String, _ source: String, _ value: String, not other: String) -> String {
+        #"{"fact":"\#(fact)","kind":"\#(kind)","sources":["\#(source)"],"#
+            + #""scores":{"\#(value)":0.9,"\#(other)":0.05},"hidden":0.0}"#
+    }
+
+    /// Taps for the steps up to and with `last`, one a second from 1.
+    func done(through last: Int) -> [String] {
+        let steps = [
+            "power_off", "flip_device", "peel_foot", "remove_screw_1", "remove_screw_2", "remove_screw_3", "pry_cover",
+        ]
+        return steps.prefix(last).enumerated().map {
+            #"{"type":"tap","t":\#($0 + 1),"action":"mark_done","step":"\#($1)"}"#
+        }
+    }
+
+    func hazardAnswer(_ t: Double, _ value: String) -> String {
+        #"{"type":"vlm","t":\#(t),"reason":"hazard_clear","fact":"battery_connector","value":"\#(value)","#
+            + #""outcome":"confirmed","confidence":0.9}"#
+    }
+
+    /// R1: with two warnings standing, the older W6 does not go back to steps already done.
+    func testAnOlderWarningDoesNotShowAStalePath() throws {
+        let screwIn = reading("screw_1", "fastener", "crop", "present", not: "absent")
+        let screwOut = reading("screw_1", "fastener", "crop", "absent", not: "present")
+        files.contents["two.jsonl"] = stream(
+            done(through: 3) + seen(5, screwIn, contact: 1) + seen(7, screwOut) + seen(9, screwOut, contact: 2))
+        let (_, widgets) = try replay("storage.json", "two.jsonl")
+        let fixes = widgets.map { snapshot in
+            (snapshot["widgets"] as? [Line] ?? []).filter { $0["class"] as? String == "W6" }
+                .compactMap { ($0["content"] as? Line)?["fix"] as? [String] }
+        }
+        XCTAssertTrue(fixes.contains([["remove_screw_1", "remove_screw_2", "remove_screw_3"]]), "\(fixes)")
+        XCTAssertEqual(fixes.last, [["remove_screw_2", "remove_screw_3"]])
+    }
+
+    /// R2: an answer the scheduler does not accept is named, not dropped in silence.
+    func testAnAnswerOutsideTheAllowedListIsNamed() throws {
+        let unplugged = reading("battery_connector", "connector", "change", "unplugged", not: "plugged")
+        files.contents["wrong.jsonl"] = stream(done(through: 7) + seen(9, unplugged) + [hazardAnswer(12, "plugged")])
+        let result = run(Self.arguments("storage.json", "wrong.jsonl"))
+        XCTAssertEqual(result.status, 0)
+        XCTAssertTrue(
+            result.errorOutput.hasPrefix("wrong.jsonl:11: the hazard_clear answer was not accepted"),
+            result.errorOutput)
+    }
+
+    /// R3: a call that fell due since the line before is sent before the answer on this line is
+    /// matched. Here the off-graph call's cooldown ends between the last frame and the answer.
+    func testAnAnswerReachesACallThatFellDueSinceTheLineBefore() throws {
+        let card = reading("wifi_card", "component", "depth", "out", not: "seated")
+        let unplugged = reading("battery_connector", "connector", "change", "unplugged", not: "plugged")
+        files.contents["due.jsonl"] = stream(
+            done(through: 7) + seen(8, card) + seen(10, unplugged) + [hazardAnswer(20, "unplugged")])
+        let (log, _) = try replay("storage.json", "due.jsonl")
+        XCTAssertEqual(run(Self.arguments("storage.json", "due.jsonl")).errorOutput, "")
+        XCTAssertEqual(events(log, "hazard_cleared").compactMap { $0["t"] as? Double }, [20])
+    }
+
+    /// R4: a write error is status 2, and the usage says that it can leave the log behind.
+    func testAWriteErrorIsStatus2() {
+        let files = self.files
+        let result = ReplayCommand(
+            read: { try XCTUnwrap(files.contents[$0]) },
+            write: { _, path in if path == "widgets.jsonl" { throw CocoaError(.fileWriteNoPermission) } }
+        ).run(Self.arguments("storage.json", "stream.jsonl"))
+        XCTAssertEqual(result.status, 2)
+        XCTAssertTrue(result.errorOutput.hasPrefix("widgets.jsonl: cannot write"), result.errorOutput)
+        XCTAssertTrue(ReplayCommand.usage.contains("a write error can leave the log"))
+    }
+
     // MARK: - Refusals
 
     func testWrongUseIsStatus2() {

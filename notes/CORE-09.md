@@ -19,21 +19,21 @@ swift run --package-path core anchor-replay --graph contracts/fixtures/graph/val
 make ci-core
 python core/Tests/Replay/check_schema.py                # after make setup-boot
 ```
-Exit status: 0 replayed, 1 the graph fails or the input is refused, 2 usage or file error. The outputs are written only at 0. After a deliberate change to the output, rewrite the checked files, then run the schema check:
+Exit status: 0 replayed, 1 the graph fails or the input is refused, 2 usage or file error. Nothing is written at 1; a write error can leave the log without its widget timeline. After a deliberate change to the output, rewrite the checked files, then run the schema check:
 ```
 ANCHOR_WRITE_REPLAY_FILES=1 swift test --package-path core --filter AnchorReplayTests
 ```
 
 ## Results
 None: the task measures nothing.
-- Swift 6.1.2, Linux x86_64: `make ci-core` passes 264 tests, 11 of them new, and the format lint. `make ci-boot` passes 279 tests.
+- Swift 6.1.2, Linux x86_64: `make ci-core` passes 268 tests, 15 of them new, and the format lint. `make ci-boot` passes 279 tests.
 - Mutation: with the timeline's keys left unsorted, the repeated-run test fails.
 
 ## Decisions
 No ADR. Choices the inputs leave to the replay:
 - **Time.** The session starts at 0, as C2's `t` does. A timer that falls due between two lines acts at the next line.
 - **Header.** `started_at` is the stream's `created_at`, optional in C2. A stream without it is refused, since the replay has no clock to ask. `session_id` is `replay-` and a hash of the four inputs. The SHA-256 is a small function here: Foundation on Linux has none, and core/ takes no dependency.
-- **VLM.** None is called. A call about facts waits for the next `vlm` line of the same reason about one of its facts. A call no later line answers ends at once as `timed_out`: left open, it would hold back every later call, since the default cooldown counts from the call's end. While a call waits for its line, it holds back others in the same way. An answer no call was waiting for is not used, and is named on standard error.
+- **VLM.** None is called. A call about facts waits for the next `vlm` line of the same reason about one of its facts. A call no later line answers ends at once as `timed_out`: left open, it would hold back every later call, since the default cooldown counts from the call's end. While a call waits for its line, it holds back others in the same way. A call that fell due since the line before is sent before a `vlm` line's answers are matched. An answer no call was waiting for, or that the scheduler does not accept, is not used and is named on standard error; the log still shows an unaccepted one as answered, since the VLM did answer.
 - **Log fields C2 does not carry.** `model` and `prompt_version` read `not recorded`; `provider` is C3 `vlm.in_session`; an answer without a confidence is logged as 1 (INC-35).
 - **What the log calls shown.** `hazard`, `warning`, `hazard_cleared` and `step_shown` follow the trigger policy's output, so a W6 below its threshold, or behind another W6, is logged only once it shows. A step's own hazard note (W5) is not logged, since C6's `hazard` needs a rule.
 - **`session_end`** is `completed` when no step is left to show, a recovery path's included; otherwise `stopped`.

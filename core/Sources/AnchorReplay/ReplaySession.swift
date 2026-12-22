@@ -31,7 +31,7 @@ struct ReplaySession {
         var log = Data()
         /// The widget timeline: JSON Lines, each line a C10 snapshot that stands until the next.
         var widgets = Data()
-        /// Answers that no call was waiting for, so they were not used.
+        /// Answers that were not used: no call was waiting for them, or the scheduler did not accept them.
         var unused: [String] = []
     }
 
@@ -57,8 +57,6 @@ struct ReplaySession {
     private var sent: [Int: Double] = [:]
     /// The warning whose fix is the path being followed, for `RecoveryPlanner.revise`.
     private var followed: Sequencer.Warning?
-    /// The path planned for each warning, by its id.
-    private var planned: [Int: [StepID]] = [:]
 
     /// Since the last run of the trigger policy.
     private var reports: [Sequencer.Report] = []
@@ -110,9 +108,12 @@ struct ReplaySession {
     }
 
     private mutating func take(_ index: Int) throws {
-        self.index = index
         let entry = entries[index]
         now = entry.t
+        // A call that fell due since the last line is sent before this line's answers are matched,
+        // while the look-ahead for its answer still starts at this line.
+        if case .answers = entry.input { try handle(scheduler.tick(at: now)) }
+        self.index = index
         switch entry.input {
         case .frame(let frame):
             if let observation = frame.observation { seen = observation }
@@ -194,7 +195,6 @@ struct ReplaySession {
         case .path(let recovery):
             _ = try write { try $0.follow(recovery) }
             if sequencer.recovery != nil { followed = warning }
-            if let warning, !recovery.path.isEmpty { planned[warning.id] = recovery.path }
         case .ask(let question):
             return [.recovery(question)]
         case .pending, .typed:
@@ -252,14 +252,23 @@ struct ReplaySession {
             // C2's other outcomes are C6's ways of no answer, word for word.
             reply.outcome = VLM.CallOutcome(rawValue: first.outcome.rawValue) ?? .inconclusive
         }
-        try end(request, reply)
+        switch try end(request, reply) {
+        case .outsideAllowedList(let problem):
+            output.unused.append("\(line): the \(reason.rawValue) answer was not accepted: \(problem)")
+        case .questionClosed:
+            output.unused.append("\(line): the \(reason.rawValue) answer was not accepted: its question is closed")
+        case .accepted, .noAnswer:
+            break
+        }
     }
 
-    private mutating func end(_ request: VLM.Request, _ reply: VLM.Reply) throws {
+    @discardableResult
+    private mutating func end(_ request: VLM.Request, _ reply: VLM.Reply) throws -> VLM.Delivery.Verdict {
         let delivery = try scheduler.end(request.id, reply, at: now)
         try log(call(request, reply))
         for answer in delivery.answers { try apply { try $0.answer(answer) } }
         try handle(delivery.events)
+        return delivery.verdict
     }
 
     // MARK: - The screen (report 6.6.1)
@@ -267,13 +276,12 @@ struct ReplaySession {
     /// Runs the trigger policy once on everything the line did, logs what it newly shows, and adds
     /// the snapshot to the timeline if the screen changed.
     private mutating func runPolicy() throws {
-        var fixes = planned
-        if let followed { fixes[followed.id] = sequencer.recovery?.path }
         let hidden = seen?.readings.filter { $0.hidden >= gate.settings.occShare }.map { FactID($0.fact) } ?? []
+        // No `fixes`: the policy then shows the recovery path being followed, as it now stands.
         let commands = try policy.run(
             sequencer,
             TriggerPolicy.Events(
-                t: now, reports: reports, fixes: fixes, firstStall: stalled == displayed,
+                t: now, reports: reports, firstStall: stalled == displayed,
                 registrationTrusted: seen?.registrationTrusted ?? false, notVisible: Set(hidden)))
         reports = []
         stalled = nil
