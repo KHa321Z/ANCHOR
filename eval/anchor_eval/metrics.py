@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -24,6 +24,11 @@ TARGETS = {"NFR-01": 0.95, "NFR-02": 2.0, "NFR-03": 0.9, "NFR-09": 3.0, "NFR-10"
 
 # Report Table 5.7: the labels after which the sequencer marks the step done.
 DONE_LABELS = frozenset({"expected", "recovery_step", "skipped", "out_of_order"})
+# Report 5.6.4 and 5.8.4: the questions that hold a change back until they are answered.
+HOLDING_REASONS = frozenset({"verify", "fine_state", "hazard_clear"})
+# Report Algorithm 3: the warnings raised by a contact, whose step is chosen by the part
+# touched. The others name the step that was done.
+CONTACT_LABELS = frozenset({"wrong_execution", "out_of_order_attempt"})
 
 
 @dataclass
@@ -63,7 +68,10 @@ def seconds_between(start: float, end: float) -> float:
 
 
 def hazard_recall(sessions: Sequence[Session]) -> Metric:
-    """Share of staged hazard moments during which the W5 of their rule was shown."""
+    """Share of staged hazard moments during which the W5 of their rule was shown.
+
+    Any overlap counts, however late the W5 came. A moment the log does not reach counts
+    as missed (INC-47)."""
     metric = Metric(
         id="NFR-01",
         name="Hazard recall",
@@ -89,8 +97,10 @@ def hazard_recall(sessions: Sequence[Session]) -> Metric:
             ):
                 shown += 1
             else:
+                ended = moment.start >= session.seconds
+                why = f"the log ends at {session.seconds:g} s" if ended else "no W5"
                 metric.not_counted.append(
-                    f"{session.id}: {moment.rule} at {moment.start:g} s: no W5"
+                    f"{session.id}: {moment.rule} at {moment.start:g} s: {why}"
                 )
     metric.counts["shown"] = shown
     if metric.cases:
@@ -100,7 +110,8 @@ def hazard_recall(sessions: Sequence[Session]) -> Metric:
 
 
 def _hazard_spans(session: Session) -> dict[str, list[tuple[float, float]]]:
-    """When each rule's W5 was on screen: from `hazard` to `hazard_cleared`."""
+    """When each rule's W5 was on screen: from `hazard` to
+    `hazard_cleared`, or to the end of the log, which says nothing after that."""
     spans: dict[str, list[tuple[float, float]]] = {}
     since: dict[str, float] = {}
     for event in session.events:
@@ -110,7 +121,7 @@ def _hazard_spans(session: Session) -> dict[str, list[tuple[float, float]]]:
             start = since.pop(event["rule"])
             spans.setdefault(event["rule"], []).append((start, event["t"]))
     for rule, start in since.items():
-        spans.setdefault(rule, []).append((start, math.inf))
+        spans.setdefault(rule, []).append((start, session.seconds))
     return spans
 
 
@@ -204,6 +215,12 @@ def next_step_latency(sessions: Sequence[Session]) -> Metric:
                 skipped["left out: needed a VLM call"] += 1
             elif shown is not None:
                 times.append(seconds_between(case.visible, shown))
+                if _question_open(session, case):
+                    skipped[
+                        "timed, though a question about another fact was open meanwhile"
+                    ] += 1
+                if not _was_on_screen(session, case.done):
+                    skipped["timed, done while another step was on screen"] += 1
                 if _sources(session.events[case.done]) == {"tap"}:
                     skipped["timed, confirmed only by a tap"] += 1
             elif reason:
@@ -219,34 +236,69 @@ def _next_shown(session: Session, done: int) -> tuple[float | None, str]:
     """When the step after `events[done]` was shown; or None, and why no new step was
     due, if none was."""
     events, now = session.events, session.events[done]["t"]
-    together = {e["step"] for e in events if _is_done(e) and e["t"] == now}
-    on_screen = [e["step"] for e in events[:done] if e["type"] == "step_shown"]
-    if on_screen and on_screen[-1] not in together:
-        return None, "another step was on screen, and stayed"
+    stayed = "another step was on screen, and stayed"
+    none_due = "" if _was_on_screen(session, done) else stayed
     for event in events[done + 1 :]:
         if event["type"] == "step_shown":
             return event["t"], ""
         if _is_done(event) and event["t"] > now:
-            return None, ""
+            break
         if event["type"] == "session_end" and event["outcome"] == "completed":
-            return None, "the last step"
-    return None, ""
+            return None, none_due or "the last step"
+    return None, none_due
+
+
+def _was_on_screen(session: Session, done: int) -> bool:
+    """Whether the step on screen was `events[done]`, or one done at the same moment.
+    True also if the log had shown no step yet."""
+    events, now = session.events, session.events[done]["t"]
+    together = {e["step"] for e in events if _is_done(e) and e["t"] == now}
+    on_screen = [e["step"] for e in events[:done] if e["type"] == "step_shown"]
+    return not on_screen or on_screen[-1] in together
 
 
 def _needed_vlm(session: Session, case: LabelledStep, shown: float | None) -> bool:
-    """The VLM confirmed the step, or was asked about one of its facts between the step
-    being visible and the next one being shown."""
+    """The VLM confirmed the step; or was asked about one of its facts between the step
+    being visible and the next one being shown; or its answer about another fact
+    released the step, which had waited for it (report 5.6.4)."""
     done = session.events[case.done]  # type: ignore[index]
     if "vlm" in _sources(done):
         return True
     facts = set(done.get("state", {}))
     until = done["t"] if shown is None else shown
-    for event in session.of_type("vlm_call"):
-        call = event["vlm"]
-        asked = {*call.get("facts", []), *(r["fact"] for r in call.get("results", []))}
-        if case.visible <= event["t"] <= until and asked & facts:
-            return True
-    return False
+    return any(
+        case.visible <= event["t"] <= until and _asked(event) & facts
+        for event in session.of_type("vlm_call")
+    ) or any(
+        event["t"] == done["t"] and _settles(event)
+        for event in session.events[: case.done]
+        if event["type"] == "vlm_call"
+    )
+
+
+def _question_open(session: Session, case: LabelledStep) -> bool:
+    """A question that could hold a step back ended between this one being visible and
+    being done. Whether this step waited for it, the log does not say."""
+    done = session.events[case.done]["t"]  # type: ignore[index]
+    return any(
+        case.visible <= event["t"] <= done
+        and event["vlm"].get("reason") in HOLDING_REASONS
+        for event in session.of_type("vlm_call")
+    )
+
+
+def _asked(call: Event) -> set[str]:
+    vlm = call["vlm"]
+    return {*vlm.get("facts", []), *(r["fact"] for r in vlm.get("results", []))}
+
+
+def _settles(call: Event) -> bool:
+    """A held-back change is released by an answer, confirmed or rejected. The replay
+    logs the call when it ends, just before what the answer released."""
+    vlm = call["vlm"]
+    return vlm.get("reason") in HOLDING_REASONS and any(
+        r["result"] in ("confirmed", "rejected") for r in vlm.get("results", [])
+    )
 
 
 # --- NFR-03 -----------------------------------------------------------------------
@@ -356,8 +408,8 @@ def warning_latency(sessions: Sequence[Session]) -> Metric:
         name="Warning latency",
         definition=(
             "95th percentile (nearest rank) of the time from C4 `wrong_action_start` to "
-            "the first `warning` (W6) with the same step and mistake kind, before the "
-            "next label of that action"
+            "the first new `warning` (W6) of the same mistake kind for that step, before "
+            "the next label of that action"
         ),
         target="p95 at most 1 s",
         unit="s",
@@ -374,7 +426,7 @@ def warning_latency(sessions: Sequence[Session]) -> Metric:
         ],
     )
     times: list[float] = []
-    late = 0
+    late = elsewhere = 0
     for session in sessions:
         starts = session.labelled("wrong_action_start")
         for number, start in enumerate(starts):
@@ -386,31 +438,58 @@ def warning_latency(sessions: Sequence[Session]) -> Metric:
                 ),
                 math.inf,
             )
-            warning = _first(
-                session.of_type("warning"),
-                lambda w, a=start, end=until: a["t"] <= w["t"] < end and _is_for(w, a),
-            )
+            new = [
+                w
+                for w in session.of_type("warning")
+                if start["t"] <= w["t"] < until and w.get("mistake") == start["mistake"]
+            ]
+            warning = next((w for w in new if _is_for(session, w, start)), None)
             if warning is None:
+                other = next((w for w in new if "step" in w), None)
                 metric.not_counted.append(
                     f"{session.id}: {start['mistake']} of {start['step']} at "
-                    f"{start['t']:g} s: no W6"
+                    f"{start['t']:g} s: no new W6"
+                    + (
+                        f" for it, but one for {other['step']} at {other['t']:g} s"
+                        if other
+                        else ""
+                    )
                 )
                 continue
             times.append(seconds_between(start["t"], warning["t"]))
             late += warning["label"] == "out_of_order"
+            elsewhere += warning["step"] != start["step"]
     if late:
         metric.counts["timed, warned only once the action was finished"] = late
+    if elsewhere:
+        what = "timed, with a W6 that names another step at the same part"
+        metric.counts[what] = elsewhere
     _judge_latency(metric, times)
     return metric
 
 
-def _is_for(warning: Event, action: Event) -> bool:
-    """C6 makes a warning's step and mistake optional; a missing one matches nothing."""
-    return all(warning.get(key) == action[key] for key in ("step", "mistake"))
+def _is_for(session: Session, warning: Event, action: Event) -> bool:
+    """A W6 of the same mistake kind is for the action if it names the same step, or,
+    when a contact raised it, another step at the same part: a wrong tool is logged
+    under the first step there in plan order, which in reassembly is the removal
+    (INC-46, INC-47). C6 makes a warning's step optional; a missing one matches nothing.
+    """
+    named, meant = warning.get("step"), action["step"]
+    if named == meant:
+        return True
+    if named is None or warning["label"] not in CONTACT_LABELS:
+        return False
+    return bool(_changed_by(session, named) & _changed_by(session, meant))
 
 
-def _first(events: list[Event], test: Callable[[Event], bool]) -> Event | None:
-    return next((e for e in events if test(e)), None)
+def _changed_by(session: Session, step: str) -> set[str]:
+    """The facts the step changed in this log: the only trace C6 has of its part."""
+    return {
+        fact
+        for event in session.of_type("step_done")
+        if event["step"] == step
+        for fact in event.get("state", {})
+    }
 
 
 # --- Both latencies ---------------------------------------------------------------

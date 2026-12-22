@@ -29,7 +29,7 @@ NFR-09:
 NFR-10, wrong action to its W6:
     pry_cover, transposition          5 -> 5.8     0.8 s
     remove_screw_1, wrong_execution  15 -> 16.2    1.2 s   (15.5 is another mistake's)
-    pry_cover, transposition         25            no W6
+    pry_cover, transposition         25            no new W6
     two times: 0.8 1.2; rank = ceil(0.95 x 2) = 2; p95 = 1.2 s, over 1 s
 """
 
@@ -65,6 +65,25 @@ def shown(t: float, step: str) -> dict:
 
 def done(t: float, step: str = "a", label: str = "expected", **state: dict) -> dict:
     return {"type": "step_done", "t": t, "step": step, "label": label, "state": state}
+
+
+def answer(t: float, fact: str, reason: str = "verify", result="confirmed") -> dict:
+    results = [{"fact": fact, "result": result}]
+    vlm = {"reason": reason, "outcome": "answered", "facts": [fact], "results": results}
+    return {"type": "vlm_call", "t": t, "vlm": vlm}
+
+
+def seen(fact: str, source: str = "crop") -> dict:
+    return {fact: {"sources": [source]}}
+
+
+def w6(t: float, step: str, mistake: str, label: str) -> dict:
+    said = {"step": step, "mistake": mistake, "label": label}
+    return {"type": "warning", "t": t, **said}
+
+
+def wrong(t: float, step: str, mistake: str) -> dict:
+    return {"type": "wrong_action_start", "t": t, "step": step, "mistake": mistake}
 
 
 def call(t: float, *facts: str) -> dict:
@@ -111,7 +130,7 @@ def test_warning_latency(both):
     m = metrics.warning_latency(both)
     assert (m.value, m.cases, m.verdict) == (1.2, 2, "not met")
     assert m.not_counted == [
-        "synthetic-mistakes: transposition of pry_cover at 25 s: no W6"
+        "synthetic-mistakes: transposition of pry_cover at 25 s: no new W6"
     ]
 
 
@@ -153,8 +172,9 @@ def test_a_w5_counts_only_during_the_moment(w5, expected):
         {"type": "hazard_end", "t": 20, "rule": "r"},
     ]
     events = [{"type": kind, "t": t, "rule": "r"} for kind, t in w5]
+    events.append({"type": "session_end", "t": 30, "outcome": "stopped"})
     assert metrics.hazard_recall([session(events, labels)]).value == expected
-    for event in events:
+    for event in events[:-1]:
         event["rule"] = "another"
     assert metrics.hazard_recall([session(events, labels)]).value == 0
 
@@ -265,7 +285,7 @@ def test_a_warning_answers_only_the_action_it_is_for():
     events = [warning(1.2, "transposition"), warning(11, "deletion")]
     m = metrics.warning_latency([session(events, [action(1), action(10)])])
     assert (m.value, m.cases, m.verdict) == (1, 1, "undecided")
-    assert m.not_counted == ["s: deletion of a at 1 s: no W6"]
+    assert m.not_counted == ["s: deletion of a at 1 s: no new W6"]
     assert m.counts["timed, warned only once the action was finished"] == 1
 
 
@@ -277,3 +297,150 @@ def test_a_step_shown_after_a_later_step_was_done_answers_that_one():
         "no data",
         ["s: a at 1 s: done, but no next step shown"],
     )
+
+
+# --- Review round 1 of #140. The log shapes in R1 to R4 are what `anchor-replay` wrote
+# for these sequences, with times shortened. ------------------------------------------
+
+
+def test_a_w5_ends_with_the_log():
+    """R1. The replay stops with the battery live, and writes no `hazard_cleared`."""
+    events = [
+        {"type": "hazard", "t": 32.4, "rule": "r"},
+        {"type": "session_end", "t": 33, "outcome": "stopped"},
+    ]
+    labels = [
+        *[{"type": "hazard_start", "t": 30, "rule": "r"}],
+        *[{"type": "hazard_end", "t": 33, "rule": "r"}],
+        *[{"type": "hazard_start", "t": 60, "rule": "r"}],
+    ]
+    for log in (events, events[:1]):  # with its `session_end`, and cut before it
+        m = metrics.hazard_recall([session(log, labels)])
+        assert (m.value, m.cases, m.verdict) == (0.5, 2, "not met")
+        end = log[-1]["t"]
+        assert m.not_counted == [f"s: r at 60 s: the log ends at {end:g} s"]
+
+
+@pytest.mark.parametrize("result", ["confirmed", "rejected"])
+def test_a_step_released_by_an_answer_about_another_is_left_out(result):
+    """R2. The screw's change waited for the answer about the battery, then both were
+    done (or, once rejected, the screw alone, out of order)."""
+    battery = done(35, "unplug", **seen("battery", "vlm"))
+    events = [
+        *[shown(28, "unplug"), answer(35, "battery", result=result)],
+        *([battery] if result == "confirmed" else []),
+        *[done(35, "screw", **seen("ssd_screw")), shown(35, "ssd")],
+    ]
+    m = metrics.next_step_latency([session(events, [visible(30, "screw")])])
+    assert (m.value, m.counts["left out: needed a VLM call"]) == (None, 1)
+
+
+@pytest.mark.parametrize(
+    ("events", "open_meanwhile"),
+    [
+        # Answered before the step was done: the log does not show that it waited.
+        ([answer(33, "battery"), done(35, "screw", **seen("ssd_screw"))], True),
+        # Done before the answer at the same moment: the answer did not release it.
+        ([done(35, "screw", **seen("ssd_screw")), answer(35, "battery")], True),
+        # No answer, or one that settles nothing, releases nothing.
+        (
+            [
+                answer(35, "battery", result="inconclusive"),
+                done(35, "screw", **seen("ssd_screw")),
+            ],
+            True,
+        ),
+        # A question of a kind that holds no change back, and one before the label.
+        (
+            [
+                answer(35, "battery", reason="off_graph"),
+                done(35, "screw", **seen("ssd_screw")),
+            ],
+            False,
+        ),
+        ([answer(29, "battery"), done(35, "screw", **seen("ssd_screw"))], False),
+    ],
+)
+def test_a_step_not_shown_to_have_waited_is_timed(events, open_meanwhile):
+    events = [shown(28, "screw"), *events, shown(35, "ssd")]
+    m = metrics.next_step_latency([session(events, [visible(30, "screw")])])
+    assert (m.value, m.verdict) == (5, "not met")
+    what = "timed, though a question about another fact was open meanwhile"
+    assert m.counts.get(what, 0) == open_meanwhile
+
+
+def test_a_step_that_changes_another_steps_screen_is_timed():
+    """R3. The SSD's screw comes out again while the cover's refit is on screen."""
+    events = [
+        *[shown(10, "refit_cover"), done(25, "remove_ssd_screw", "out_of_order")],
+        *[shown(25, "refit_ssd_screw"), done(31, "refit_ssd_screw")],
+        shown(31, "refit_cover"),
+    ]
+    labels = [visible(20, "remove_ssd_screw"), visible(30, "refit_ssd_screw")]
+    m = metrics.next_step_latency([session(events, labels)])
+    assert (m.value, m.cases, m.verdict) == (5, 2, "not met")
+    assert m.counts["timed, done while another step was on screen"] == 1
+    events[2]["t"] = 26  # The screen did not stay, whenever it changed.
+    m = metrics.next_step_latency([session(events, labels)])
+    assert (m.value, m.cases) == (6, 2)
+
+
+REASSEMBLY = [
+    done(4, "remove_screw_1", **seen("screw_1")),
+    done(5, "remove_screw_2", **seen("screw_2")),
+]
+
+
+def test_a_wrong_tool_is_logged_under_the_first_step_at_that_part():
+    """R4. The wrong tool at screw 1's slot during its refit: the log says removal."""
+    warning = w6(28.6, "remove_screw_1", "wrong_execution", "wrong_execution")
+    refit = done(31, "refit_screw_1", **seen("screw_1"))
+    label = wrong(28, "refit_screw_1", "wrong_execution")
+    m = metrics.warning_latency([session([*REASSEMBLY, warning, refit], [label])])
+    assert (m.value, m.cases, m.verdict) == (0.6, 1, "met")
+    assert m.counts["timed, with a W6 that names another step at the same part"] == 1
+
+    # A W6 at another screw is not for this action.
+    other = {**warning, "step": "remove_screw_2"}
+    m = metrics.warning_latency([session([*REASSEMBLY, other, refit], [label])])
+    unmatched = [
+        (
+            "s: wrong_execution of refit_screw_1 at 28 s: no new W6 for it, but one for "
+            "remove_screw_2 at 28.6 s"
+        )
+    ]
+    assert (m.value, m.not_counted) == (None, unmatched)
+
+    # The refit is never done, so the log cannot say that both are at one part.
+    m = metrics.warning_latency([session([*REASSEMBLY, warning], [label])])
+    assert (m.value, m.not_counted) == (
+        None,
+        [unmatched[0].replace("remove_screw_2", "remove_screw_1")],
+    )
+
+
+def test_an_attempt_is_logged_under_the_step_attempted():
+    """R4 since INC-46: an attempt at the refit names the refit. A W6 for a finished
+    change names what was done, so it never answers for another step."""
+    refit = done(31, "refit_screw_1", **seen("screw_1"))
+    label = wrong(28, "refit_screw_1", "transposition")
+    attempt = w6(28.6, "refit_screw_1", "transposition", "out_of_order_attempt")
+    m = metrics.warning_latency([session([*REASSEMBLY, attempt, refit], [label])])
+    assert (m.value, m.cases) == (0.6, 1)
+    finished = w6(28.6, "remove_screw_1", "transposition", "out_of_order")
+    m = metrics.warning_latency([session([*REASSEMBLY, finished, refit], [label])])
+    assert (m.value, len(m.not_counted)) == (None, 1)
+
+
+def test_a_w6_already_on_screen_is_no_new_one():
+    """R5."""
+    warning = w6(3, "a", "deletion", "out_of_order_attempt")
+    m = metrics.warning_latency([session([warning], [wrong(4, "a", "deletion")])])
+    assert m.not_counted == ["s: deletion of a at 4 s: no new W6"]
+
+
+def test_the_first_step_done_answers_a_label():
+    """R6. Done at 2 s, undone, and done again at 30 s."""
+    events = [shown(0, "a"), done(2), shown(2, "b"), shown(9, "a"), done(30)]
+    m = metrics.next_step_latency([session([*events, shown(30, "b")], [visible(1)])])
+    assert (m.value, m.cases) == (1, 1)
