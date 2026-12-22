@@ -71,11 +71,14 @@ extension Sequencer {
         step.type == .refitCover ? undoneBefore(step) : []
     }
 
-    /// The skipped steps that go on the pending list: M in plan order, up to the first cover refit.
-    /// The refit waits for `pending fixes: none` (5.2.3), so it cannot wait for itself or for a step
-    /// that comes after it (INC-41). Those stay undone, and Next asks for them.
+    /// The skipped steps that go on the pending list: those of M whose group comes before the plan's
+    /// first cover refit, done or not, since a cover opened again is refitted again (review R1 on
+    /// #135). The refit waits for `pending fixes: none` (5.2.3), so it cannot wait for itself or for
+    /// a step that comes after it (INC-41). Those stay undone, and Next asks for them.
     func waitingBeforeRefit(_ missing: [StepID]) -> [StepID] {
-        Array(missing.prefix { step($0)?.type != .refitCover })
+        guard let refit = graph.steps.filter({ $0.type == .refitCover }).map({ planOrder($0).0 }).min()
+        else { return missing }
+        return missing.filter { id in step(id).map { planOrder($0).0 < refit } ?? false }
     }
 
     /// The steps after `id` in π that `id` reverses. Once `id` is done, it has taken back what they

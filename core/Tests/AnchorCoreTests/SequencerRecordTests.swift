@@ -299,6 +299,31 @@ final class SequencerRecordTests: XCTestCase {
         XCTAssertEqual(seq.next, ["refit_screw_1", "refit_screw_2", "refit_screw_3"].map(step))
     }
 
+    /// Review R1 on #135: the same when the refit is already done and so is not in M. The cover is
+    /// closed without the battery, the laptop turned over before the cover screws and back, and the
+    /// cover reopened: the refit does not wait for the screws that come after it.
+    func testAStepSkippedAfterTheRefitDoesNotBlockTheNextRefit() throws {
+        var seq = try makeSequencer()
+        try seq.playThroughSwap()
+        try seq.play(["refit_ssd_screw"])
+        func see(_ fact: String, _ value: String) throws -> [Sequencer.Label?] {
+            try seq.receive(gateOutput(changes: [update(fact, value)])).labels
+        }
+        XCTAssertEqual(try see("cover", "attached"), [.outOfOrder])
+        XCTAssertEqual(try see("orientation", "lid_up"), [.skipped])
+        XCTAssertEqual(seq.pending, [.skipped(step("plug_battery"))])
+        _ = try see("orientation", "underside_up")
+        _ = try see("cover", "removed")
+        XCTAssertNil(seq.done[step("refit_cover")])
+        XCTAssertEqual(try see("battery_connector", "plugged"), [.expected])
+        XCTAssertEqual(seq.pending, [])
+        XCTAssertEqual(seq.next, [step("refit_cover")])
+        let touched = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
+        XCTAssertEqual(touched.labels, [nil])
+        XCTAssertEqual(try see("cover", "attached"), [.expected])
+        XCTAssertEqual(seq.warnings, [])
+    }
+
     /// The steps before the refit still wait on the pending list, and the refit for them.
     func testAStepSkippedBeforeTheRefitStillBlocksIt() throws {
         var seq = try makeSequencer(try builtGraph(.copy))
