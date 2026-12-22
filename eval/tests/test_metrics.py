@@ -380,9 +380,19 @@ def test_a_step_that_changes_another_steps_screen_is_timed():
     m = metrics.next_step_latency([session(events, labels)])
     assert (m.value, m.cases, m.verdict) == (5, 2, "not met")
     assert m.counts["timed, done while another step was on screen"] == 1
-    events[2]["t"] = 26  # The screen did not stay, whenever it changed.
+
+
+def test_a_step_shown_for_another_reason_answers_no_step():
+    """R7 (round 2). Screw 2 is done while screw 1 is on screen, and stays there. At 12 s
+    the user touches screw 3, which shows its step: not because of screw 2."""
+    events = [
+        *[shown(3, "screw_1"), done(5.5, "screw_2"), shown(12, "screw_3")],
+        *[done(14, "screw_3"), shown(14, "screw_1")],
+    ]
+    labels = [visible(5, "screw_2"), visible(13.5, "screw_3")]
     m = metrics.next_step_latency([session(events, labels)])
-    assert (m.value, m.cases) == (6, 2)
+    assert (m.value, m.cases, m.verdict) == (0.5, 1, "met")
+    assert m.counts["left out: another step was on screen, and stayed"] == 1
 
 
 REASSEMBLY = [

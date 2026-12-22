@@ -234,18 +234,25 @@ def next_step_latency(sessions: Sequence[Session]) -> Metric:
 
 def _next_shown(session: Session, done: int) -> tuple[float | None, str]:
     """When the step after `events[done]` was shown; or None, and why no new step was
-    due, if none was."""
+    due, if none was.
+
+    With another step on screen, only a step shown at the same `t` is this one's result:
+    the replay updates the screen once per input, at the input's `t`. A later one has
+    another cause, such as the user touching another part (INC-47)."""
     events, now = session.events, session.events[done]["t"]
-    stayed = "another step was on screen, and stayed"
-    none_due = "" if _was_on_screen(session, done) else stayed
+    if not _was_on_screen(session, done):
+        for event in events[done + 1 :]:
+            if event["type"] == "step_shown" and event["t"] == now:
+                return now, ""
+        return None, "another step was on screen, and stayed"
     for event in events[done + 1 :]:
         if event["type"] == "step_shown":
             return event["t"], ""
         if _is_done(event) and event["t"] > now:
             break
         if event["type"] == "session_end" and event["outcome"] == "completed":
-            return None, none_due or "the last step"
-    return None, none_due
+            return None, "the last step"
+    return None, ""
 
 
 def _was_on_screen(session: Session, done: int) -> bool:
