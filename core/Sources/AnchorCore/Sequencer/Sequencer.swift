@@ -334,8 +334,7 @@ public struct Sequencer: Sendable {
         case .outOfOrder(let unmet, let missing, let mistake):
             // It has physically happened: S shows what did, and the step is done (5.6.4).
             for change in explained { write(change.fact, observed(change), &report) }
-            done[step.id] = .outOfOrder
-            report.completed.append(step.id)
+            markDone(step.id, as: .outOfOrder, &report)
             outcome = Outcome(.outOfOrder, step: step.id)
             outcome.unmet = unmet
             outcome.missing = missing
@@ -365,14 +364,23 @@ public struct Sequencer: Sendable {
         return outcome
     }
 
+    /// Sets a step's done flag, whatever its label, and clears those of the later steps it reverses:
+    /// it has just taken back what they did, so they are still to do (INC-41).
+    private mutating func markDone(_ id: StepID, as label: Label, _ report: inout Report) {
+        done[id] = label
+        report.completed.append(id)
+        for later in laterSteps(reversedBy: id) { done[later] = nil }
+    }
+
     /// Marks a labelled step done, with what its label adds to the record (Table 5.7).
     private mutating func complete(_ completion: Completion, _ report: inout Report) {
-        done[completion.step] = completion.label
-        report.completed.append(completion.step)
+        markDone(completion.step, as: completion.label, &report)
         for rule in graph.hazardRules where rule.reassemblyException == completion.step {
             withdrawnExceptions.remove(rule.id)
         }
-        for id in completion.missing where !pending.contains(.skipped(id)) { pending.append(.skipped(id)) }
+        for id in waitingBeforeRefit(completion.missing) where !pending.contains(.skipped(id)) {
+            pending.append(.skipped(id))
+        }
         if completion.label == .recoveryStep, let path = recovery?.path, path.first == completion.step,
             let restores = recovery?.restores
         {

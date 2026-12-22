@@ -60,10 +60,12 @@ struct Simulation: Sendable {
     private let groupRank: [StepID: Int]
     private let pending: [Sequencer.PendingEntry]
     private let pendingFacts: [FactID]
-    /// The steps whose done flag the search keeps: the steps the refit rule needs that are not
-    /// done yet, and the skipped steps on the pending list. Keeping only these keeps nodes that
-    /// differ in nothing else equal, so the search stays small.
+    /// The steps whose done flag the search keeps: the steps the refit rule needs, and the skipped
+    /// steps on the pending list. Keeping only these keeps nodes that differ in nothing else equal,
+    /// so the search stays small.
     private let tracked: Set<StepID>
+    /// The tracked steps whose done flag each step clears when it is done on a path (INC-41).
+    private let clears: [StepID: Set<StepID>]
 
     init(_ sequencer: Sequencer) {
         let ordered = sequencer.inPlanOrder(sequencer.graph.steps)
@@ -73,9 +75,15 @@ struct Simulation: Sendable {
         pending = sequencer.pending
         pendingFacts = sequencer.graph.facts.filter { $0.kind == .pendingFixes }.map(\.id)
         var tracked = Set<StepID>()
-        for step in ordered where step.type == .refitCover { tracked.formUnion(sequencer.refitMissing(step)) }
+        for refit in ordered where refit.type == .refitCover {
+            let place = sequencer.planOrder(refit).0
+            tracked.formUnion(ordered.filter { sequencer.planOrder($0).0 < place }.map(\.id))
+        }
         for case .skipped(let id) in sequencer.pending { tracked.insert(id) }
         self.tracked = tracked
+        clears = Dictionary(
+            ordered.map { ($0.id, tracked.intersection(sequencer.laterSteps(reversedBy: $0.id))) },
+            uniquingKeysWith: { first, _ in first })
         start = Node(
             values: sequencer.state.entries.mapValues(\.value), done: Set(sequencer.done.keys),
             open: Array(repeating: true, count: sequencer.pending.count))
@@ -94,11 +102,15 @@ struct Simulation: Sendable {
     }
 
     /// `node` with eff(move) applied, then the record brought up to date as the sequencer does
-    /// after a label: the step done, resolved pending entries removed, `pending fixes` set.
+    /// after a RECOVERY STEP: the step done, the later steps it reverses undone (INC-41), resolved
+    /// pending entries removed, `pending fixes` set.
     func applying(_ move: Move, to node: Node) -> Node {
         var next = node
         for (fact, value) in move.eff { next.values[fact] = value }
-        if let id = move.id, tracked.contains(id) { next.done.insert(id) }
+        if let id = move.id {
+            if tracked.contains(id) { next.done.insert(id) }
+            next.done.subtract(clears[id] ?? [])
+        }
         for index in pending.indices where next.open[index] {
             switch pending[index] {
             case .skipped(let id): if next.done.contains(id) { next.open[index] = false }

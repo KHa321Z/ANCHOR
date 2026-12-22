@@ -128,6 +128,22 @@ final class RecoverySearchTests: XCTestCase {
         }
     }
 
+    /// The search clears the done flag of a step it reverses, as the sequencer does (INC-41): a path
+    /// that unplugs a battery plugged in too early plugs it back in before the cover, since the
+    /// sequencer would refuse the refit without it.
+    func testAPathRedoesAStepItReversedBeforeTheRefit() throws {
+        var seq = try makeSequencer(try builtGraph(.mirror))
+        try seq.playThroughSwap()
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        XCTAssertEqual(seq.done[step("plug_battery")], .outOfOrder)
+        _ = try seq.receive(gateOutput(contacts: [touch(1, .tool("screwdriver"), "slot:screw_1")]))
+        let attempt = try seq.warning(.outOfOrderAttempt)
+        let path = try XCTUnwrap(try makePlanner().fix(for: attempt, in: seq)?.path)
+        XCTAssertEqual(
+            Array(path.prefix(4)), ["unplug_battery", "refit_ssd_screw", "plug_battery", "refit_cover"].map(step))
+        assertKeepsHardRules(path, from: seq)
+    }
+
     // MARK: - Deletion and the pending list
 
     /// Report 5.7.2: the pending entries are taken in plan order, not in the order they were
@@ -159,9 +175,9 @@ final class RecoverySearchTests: XCTestCase {
     /// The battery plugged back in before the SSD screw (SKIPPED under the fixture's reading), then
     /// the cover tried: a deletion. The screw needs the battery unplugged again. INC-38's
     /// `disturbed`: under `restored`, the default proposed, the path plugs the battery back in
-    /// before the cover; under `leftAsIs`, report 5.7.2 as written, it ends at the screw, and the
-    /// sequencer then lets the cover go back with the battery unplugged, since `plug_battery`
-    /// stays done (Table 5.7).
+    /// before the cover; under `leftAsIs`, report 5.7.2 as written, it ends at the screw. Either way
+    /// the cover does not go back over an unplugged battery: unplugging it cleared the done flag of
+    /// `plug_battery` (INC-41), so under `leftAsIs` Next asks for that step and the refit waits.
     func testADeletionPathPutsBackWhatItChangedUnderEachReading() throws {
         for disturbed in RecoveryPlanner.Disturbed.allCases {
             var seq = try makeSequencer()
@@ -204,10 +220,15 @@ final class RecoverySearchTests: XCTestCase {
                 XCTAssertNil(seq.recovery)
                 XCTAssertEqual(seq.value("battery_connector"), .unplugged)
             }
-            // Either way the cover may now go back: with the battery left unplugged under
-            // `leftAsIs` (INC-38).
             let refit = try seq.receive(gateOutput(contacts: [touch(2, .hand, "part:cover")]))
-            XCTAssertEqual(refit.labels, [nil], "\(disturbed)")
+            switch disturbed {
+            case .restored:
+                XCTAssertEqual(refit.labels, [nil])
+            case .leftAsIs:
+                XCTAssertEqual(refit.labels, [.outOfOrderAttempt])
+                XCTAssertEqual(refit.outcomes.first?.missing, [step("plug_battery")])
+                XCTAssertEqual(seq.next, [step("plug_battery")])
+            }
         }
     }
 
