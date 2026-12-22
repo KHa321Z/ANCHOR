@@ -1,0 +1,108 @@
+{
+  "group" : 4,
+  "schema_version" : "0.1.0",
+  "screen_state" : "normal",
+  "seq" : 0,
+  "step" : "remove_screw_1",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 1,
+      "content" : {
+        "bit" : "PH0",
+        "tool" : "precision_screwdriver"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "remove_screw_1.W3",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "shape" : "ring"
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "group4.W1",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1",
+        "screw_2",
+        "screw_3"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "curved_arrow",
+        "end_cue" : false,
+        "motion" : [
+          {
+            "direction" : "counterclockwise",
+            "kind" : "rotate"
+          }
+        ]
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "remove_screw_1.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1",
+      "targets" : [
+        "screw_1"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "reminder",
+        "text" : "The camera cannot confirm this. Check it, then confirm with a tap: screw 1 is absent. screw 2 is absent. screw 3, under the rear-left foot is absent."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "question.1.tap",
+      "new" : true,
+      "origin" : "sequencer",
+      "override" : false,
+      "step" : "pry_cover"
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "step",
+        "text" : "Remove screw 1."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "group4.W4",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "remove_screw_1"
+    }
+  ]
+}

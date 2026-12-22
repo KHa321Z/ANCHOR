@@ -79,12 +79,14 @@ struct PolicySession {
     @discardableResult
     mutating func run(
         answer: [TriggerPolicy.Proposal] = [], fixes: [Int: [StepID]] = [:], firstStall: Bool = false,
+        secondStall: Bool = false, moveCamera: [Sequencer.Question] = [], askTap: [Sequencer.Question] = [],
         registrationTrusted: Bool = true, notVisible: Set<FactID> = []
     ) throws -> WidgetCommands {
         t += 1
         let events = TriggerPolicy.Events(
             t: t, reports: reports, answer: answer, fixes: fixes, firstStall: firstStall,
-            registrationTrusted: registrationTrusted, notVisible: notVisible)
+            secondStall: secondStall, moveCamera: moveCamera, askTap: askTap, registrationTrusted: registrationTrusted,
+            notVisible: notVisible)
         reports = []
         let commands = try policy.run(sequencer, events)
         assertC10Rules(commands, settings: policy.settings)

@@ -12,8 +12,8 @@ import Foundation
 /// screen state and dimming (6); and the anchors of Table 5.14 (7).
 ///
 /// It writes nothing the sequencer owns (invariant 1): it keeps only what the screen needs, the
-/// ids on screen, the step under way and the reassembly exceptions that stand. The same runs
-/// always give the same commands: no clock, no randomness (AGENTS.md Section 7).
+/// ids on screen, the step under way, the user's requests and the second stall that stand. The
+/// same runs always give the same commands: no clock, no randomness (AGENTS.md Section 7).
 public struct TriggerPolicy: Sendable {
     /// The policy's settings, read by name from the configuration (C3).
     public struct Settings: Equatable, Sendable {
@@ -101,6 +101,15 @@ public struct TriggerPolicy: Sendable {
         public var fixes: [Int: [StepID]]
         /// The first stall of the current step (5.7.3): its W1, W3 and W4 are shown again as new.
         public var firstStall: Bool
+        /// The second stall of the current step (5.7.3), with no progress since: the facts to check
+        /// again are shown. Passed once; the policy keeps it until progress or another step.
+        public var secondStall: Bool
+        /// Questions the VLM could not settle, for a clearer view (5.8.4, W4). Passed once, like
+        /// `askTap`: the policy keeps each until the sequencer closes its question.
+        public var moveCamera: [Sequencer.Question]
+        /// Questions the VLM could not settle twice, for the user's tap (5.8.4, FR-07). The
+        /// scheduler sends none for a hazard's end, and the sequencer lets no tap end one (invariant 5).
+        public var askTap: [Sequencer.Question]
         /// Registration is trusted (invariant 10): if not, every widget anchored to the device dims.
         public var registrationTrusted: Bool
         /// Facts whose anchor cannot be seen now (Table 5.14): their part widgets dim.
@@ -108,13 +117,17 @@ public struct TriggerPolicy: Sendable {
 
         public init(
             t: Double, reports: [Sequencer.Report] = [], answer: [Proposal] = [], fixes: [Int: [StepID]] = [:],
-            firstStall: Bool = false, registrationTrusted: Bool = true, notVisible: Set<FactID> = []
+            firstStall: Bool = false, secondStall: Bool = false, moveCamera: [Sequencer.Question] = [],
+            askTap: [Sequencer.Question] = [], registrationTrusted: Bool = true, notVisible: Set<FactID> = []
         ) {
             self.t = t
             self.reports = reports
             self.answer = answer
             self.fixes = fixes
             self.firstStall = firstStall
+            self.secondStall = secondStall
+            self.moveCamera = moveCamera
+            self.askTap = askTap
             self.registrationTrusted = registrationTrusted
             self.notVisible = notVisible
         }
@@ -125,6 +138,17 @@ public struct TriggerPolicy: Sendable {
     struct UnderWay: Equatable, Sendable {
         let step: StepID
         let confidence: Double
+    }
+
+    /// What the user is asked to do about a question the VLM could not settle (5.8.4).
+    enum Request: String, Sendable {
+        case camera, tap
+    }
+
+    /// The second stall that stands: its step, and the values of S then. A new value is progress.
+    struct SecondStall: Equatable, Sendable {
+        let step: StepID
+        let values: Assignment
     }
 
     public let graph: ProcedureGraph
@@ -139,6 +163,9 @@ public struct TriggerPolicy: Sendable {
     /// The number of runs so far, so the next run's `seq`.
     public private(set) var runs = 0
     private(set) var underWay: UnderWay?
+    /// By the question's id, while the sequencer holds it open (INC-43).
+    private(set) var requests: [Int: Request] = [:]
+    private(set) var secondStall: SecondStall?
     private var lastT: Double?
 
     let facts: [FactID: Fact]
@@ -167,12 +194,15 @@ public struct TriggerPolicy: Sendable {
         follow(events.reports, sequencer)
         let current = currentStep(sequencer)
         if let underWay, underWay.step != current?.id { self.underWay = nil }
+        keep(events, sequencer, current)
 
         // 1. Proposals, each with its class, targets and p (Table 5.11).
         var proposals = hazardProposals(sequencer)
         proposals += noteProposals(current)
         proposals += warningProposals(sequencer, events)
         proposals += answerProposals(events, sequencer)
+        proposals += requestProposals(sequencer)
+        proposals += secondStallProposals(current, sequencer)
         proposals += stepProposals(current, sequencer, stalled: events.firstStall)
         proposals += pendingProposals(sequencer)
 
@@ -277,6 +307,19 @@ public struct TriggerPolicy: Sendable {
             }
         }
         if let underWay, sequencer.done[underWay.step] != nil { self.underWay = nil }
+    }
+
+    /// Takes in the requests and the second stall, and drops those that are over (INC-43): a request
+    /// once its question is closed, the second stall at progress or another step.
+    private mutating func keep(_ events: Events, _ sequencer: Sequencer, _ current: Step?) {
+        for question in events.moveCamera { requests[question.id] = .camera }
+        for question in events.askTap { requests[question.id] = .tap }
+        let open = Set(sequencer.questions.map(\.id))
+        requests = requests.filter { open.contains($0.key) }
+
+        let values = sequencer.state.entries.mapValues(\.value)
+        if events.secondStall { secondStall = current.map { SecondStall(step: $0.id, values: values) } }
+        if let stall = secondStall, stall.step != current?.id || stall.values != values { secondStall = nil }
     }
 
     // MARK: - Checking input

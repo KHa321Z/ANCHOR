@@ -368,6 +368,83 @@ final class ReplayCommandTests: XCTestCase {
         XCTAssertTrue(ReplayCommand.usage.contains("a write error can leave the log"))
     }
 
+    // MARK: - What the VLM scheduler asks of the user (INC-43)
+
+    /// The W4 texts of each snapshot whose id has the ending, with the snapshot's time.
+    func texts(_ widgets: [Line], ending: String) -> [(t: Double, text: String)] {
+        widgets.flatMap { snapshot in
+            (snapshot["widgets"] as? [Line] ?? []).filter { ($0["id"] as? String)?.hasSuffix(ending) == true }
+                .map {
+                    XCTAssertEqual($0["class"] as? String, "W4")
+                    return (snapshot["t"] as? Double ?? -1, ($0["content"] as? Line)?["text"] as? String ?? "")
+                }
+        }
+    }
+
+    func confirm(_ t: Double, _ fact: String, _ kind: String, _ value: String) -> String {
+        #"{"type":"tap","t":\#(t),"action":"confirm_value","fact":"\#(fact)","kind":"\#(kind)","value":"\#(value)"}"#
+    }
+
+    /// A call about the end of the battery hazard that no line answers: the user is asked for a
+    /// clearer view, under the hazard banner, until the VLM confirms (5.8.4).
+    func testAHazardWithoutAnAnswerAsksToMoveTheCamera() throws {
+        let unplugged = reading("battery_connector", "connector", "change", "unplugged", not: "plugged")
+        files.contents["camera.jsonl"] = stream(done(through: 7) + seen(9, unplugged) + seen(20, unplugged))
+        let (_, widgets) = try replay("storage.json", "camera.jsonl")
+        let shown = texts(widgets, ending: ".camera")
+        XCTAssertEqual(shown.first?.t, 9.5)
+        XCTAssertEqual(shown.first?.text, "Move the camera for a clearer view of: battery connector.")
+        XCTAssertEqual(widgets.last?["screen_state"] as? String, "hazard")
+        XCTAssertEqual(texts(widgets, ending: ".tap").count, 0, "never a tap for a hazard")
+    }
+
+    /// The SSD screw seen out while the battery connector reads neither way: the VERIFY gets no
+    /// answer, then no answer again, and the user is asked for a tap. The tap answers the VERIFY but
+    /// does not end the hazard (invariant 5).
+    func testAVerifyWithoutAnAnswerAsksForATap() throws {
+        let screwOut = reading("ssd_screw", "fastener", "crop", "absent", not: "present")
+        let hidden =
+            #"{"fact":"battery_connector","kind":"connector","sources":["change"],"#
+            + #""scores":{"plugged":0.5,"unplugged":0.5},"hidden":0.9}"#
+        let lines = seen(9, screwOut + "," + hidden) + seen(16, screwOut + "," + hidden)
+        files.contents["tap.jsonl"] = stream(
+            done(through: 7) + lines + [confirm(18, "battery_connector", "connector", "unplugged")])
+        let (log, widgets) = try replay("storage.json", "tap.jsonl")
+        XCTAssertEqual(texts(widgets, ending: ".camera").first?.t, 9.5)
+        let tap = texts(widgets, ending: ".tap")
+        XCTAssertEqual(tap.first?.t, 16)
+        XCTAssertEqual(
+            tap.first?.text,
+            "The camera cannot confirm this. Check it, then confirm with a tap: battery connector is unplugged.")
+        XCTAssertFalse(tap.contains { $0.t >= 18 }, "the tap closes the question")
+        XCTAssertEqual(events(log, "hazard_cleared").count, 0)
+        XCTAssertEqual(widgets.last?["screen_state"] as? String, "hazard")
+    }
+
+    /// The cover pried at with its screws out by taps alone, and no progress for twice the step's 45
+    /// seconds: the screws are to be checked (5.7.3), until the cover comes off.
+    func testTheSecondStallAsksToCheckTheScrews() throws {
+        let on = reading("cover", "cover", "change", "attached", not: "removed")
+        let off = reading("cover", "cover", "change", "removed", not: "attached")
+        files.contents["stall.jsonl"] = stream(
+            done(through: 6) + seen(7, on, contact: 1) + seen(52, on) + seen(97, on) + seen(99, off))
+        let (_, widgets) = try replay("storage.json", "stall.jsonl")
+        let shown = texts(widgets, ending: ".check")
+        XCTAssertEqual(shown.map(\.t), [97])
+        XCTAssertEqual(
+            shown.first?.text,
+            "Still stuck? First check: screw 1 is absent. screw 2 is absent. "
+                + "screw 3, under the rear-left foot is absent.")
+        XCTAssertEqual(widgets.last?["step"] as? String, "unplug_battery")
+
+        // A stall that fell due just before a change is over when the screen is next drawn.
+        let raised = reading("wifi_card", "component", "depth", "raised", not: "seated")
+        files.contents["late.jsonl"] = stream(
+            done(through: 6) + seen(7, on, contact: 1) + seen(52, on)
+                + seen(95.7, raised))
+        XCTAssertEqual(texts(try replay("storage.json", "late.jsonl").widgets, ending: ".check").count, 0)
+    }
+
     // MARK: - Refusals
 
     func testWrongUseIsStatus2() {

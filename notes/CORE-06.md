@@ -50,3 +50,13 @@ None: the task needs no hardware.
 
 ## Record
 -
+
+## Follow-up: the outputs that never reached the screen
+`notes/CORE-09.md`, defect 1. Branch `task/CORE-06-missing-outputs`; that note's defect 1 is now open for the pause only.
+
+- **Added:** `TriggerPolicy.Events.moveCamera`, `.askTap` (the scheduler's questions) and `.secondStall`, each passed once, on the run after the event; the policy keeps them until they are over (INC-43). `ReplaySession` passes all three.
+- **Shown:** W4 reminders with the ids `question.<question id>.camera`, `question.<question id>.tap` and `<step>.check`. No contract or configuration change.
+- **For IOS-12.** Pass `secondStall` only if no progress came between the stall and the run: `ReplaySession.apply` drops it at progress. The tap card gives text only; the fact and values for `Sequencer.tap(.confirmValue(_:_:))` come from the scheduler's `awaitingTap`.
+- **Not shown:** `RecoveryPlanner.Fix.pause`. The report names no widget, text or end for it: a decision for the team (INC-43).
+- **Seen, not fixed (read in the code, not reproduced):** `checkDamage` and `rightTool` share the pause's branch in the replay. The policy builds both from the warning itself, but not quite as the planner does. The W6 names only the step's target to check, where the planner adds the other facts the step changes, such as the part a released clip holds. The W3 picks its step by another rule, and none is shown when the right tool is the hand.
+- **Results:** `make ci-core` on Swift 6.1.2, Linux x86_64: 299 tests, 10 new, 0 failures. With the old `ReplaySession`, the three new replay tests fail; with the policy's new proposals taken out, the tests of each output fail too. The committed replay outputs are unchanged: none of those sessions reaches these events. Three new snapshots in `core/Tests/WidgetCommands` put the new widgets through the C10 check.

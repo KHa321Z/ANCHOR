@@ -1,0 +1,120 @@
+{
+  "group" : 5,
+  "schema_version" : "0.1.0",
+  "screen_state" : "normal",
+  "seq" : 0,
+  "step" : "pry_cover",
+  "t" : 1,
+  "widgets" : [
+    {
+      "anchor" : "screen",
+      "class" : "W5",
+      "confidence" : 0.8,
+      "content" : {
+        "part" : "cover",
+        "text" : "The cover clips crack if forced."
+      },
+      "dimmed" : false,
+      "dismissible" : false,
+      "id" : "pry_cover.note",
+      "new" : true,
+      "origin" : "step_note",
+      "override" : false,
+      "step" : "pry_cover"
+    },
+    {
+      "anchor" : "part",
+      "class" : "W3",
+      "confidence" : 1,
+      "content" : {
+        "bit" : null,
+        "tool" : "plastic_spudger"
+      },
+      "dim_reasons" : [
+        "step_note"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "pry_cover.W3",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "pry_cover",
+      "targets" : [
+        "cover"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W1",
+      "confidence" : 1,
+      "content" : {
+        "shape" : "outline"
+      },
+      "dim_reasons" : [
+        "step_note"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "group5.W1",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "pry_cover",
+      "targets" : [
+        "cover"
+      ]
+    },
+    {
+      "anchor" : "part",
+      "class" : "W2",
+      "confidence" : 1,
+      "content" : {
+        "asset" : "pry_wedge",
+        "end_cue" : true,
+        "motion" : [
+          {
+            "edge" : "front",
+            "kind" : "pry"
+          },
+          {
+            "kind" : "lift"
+          }
+        ]
+      },
+      "dim_reasons" : [
+        "step_note"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "id" : "pry_cover.W2",
+      "new" : true,
+      "origin" : "step",
+      "override" : false,
+      "step" : "pry_cover",
+      "targets" : [
+        "cover"
+      ]
+    },
+    {
+      "anchor" : "face",
+      "class" : "W4",
+      "confidence" : 1,
+      "content" : {
+        "kind" : "reminder",
+        "text" : "Still stuck? First check: screw 1 is absent. screw 2 is absent. screw 3, under the rear-left foot is absent."
+      },
+      "dim_reasons" : [
+        "step_note"
+      ],
+      "dimmed" : true,
+      "dismissible" : false,
+      "face" : "underside",
+      "id" : "pry_cover.check",
+      "new" : true,
+      "origin" : "sequencer",
+      "override" : false,
+      "step" : "pry_cover"
+    }
+  ]
+}
