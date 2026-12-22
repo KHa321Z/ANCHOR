@@ -1,0 +1,18 @@
+{"type": "header", "schema_version": "0.1.0", "session_id": "synthetic-clean", "model_id": "SYNTHETIC-1", "task": "replace_storage", "graph_id": "synthetic-graph-v1", "graph": {"method": "hand", "hand_reviewed": false, "confidence": "normal"}, "started_at": "2026-12-22T10:00:00+05:00", "frames_recorded": false, "config_hash": "000000000000000000000000000000000000000000000000000000000000000e", "app": {"version": "0.0.0"}, "replay": {"clip_id": "synthetic-clean"}}
+{"type": "session_start", "t": 0, "step": "remove_screw_1", "group": 1, "state": {"battery_connector": {"value": "plugged", "known": "assumed", "confidence": 0.9}}}
+{"type": "step_shown", "t": 0, "step": "remove_screw_1", "group": 1, "widget": "W1"}
+{"type": "step_done", "t": 10.6, "step": "remove_screw_1", "label": "expected", "state": {"screw_1": {"value": "absent", "known": "observed", "confidence": 0.9, "sources": ["crop"]}}}
+{"type": "step_shown", "t": 10.6, "step": "remove_screw_2", "group": 1, "widget": "W1"}
+{"type": "step_done", "t": 21.2, "step": "remove_screw_2", "label": "expected", "state": {"screw_2": {"value": "absent", "known": "observed", "confidence": 0.9, "sources": ["crop"]}}}
+{"type": "step_shown", "t": 21.5, "step": "pry_cover", "group": 2, "widget": "W1"}
+{"type": "step_done", "t": 32.4, "step": "pry_cover", "label": "expected", "state": {"cover": {"value": "removed", "known": "observed", "confidence": 0.9, "sources": ["change"]}}}
+{"type": "hazard", "t": 32.4, "step": "unplug_battery", "rule": "battery_live", "widget": "W5", "override": true}
+{"type": "step_shown", "t": 32.5, "step": "unplug_battery", "group": 3, "widget": "W1"}
+{"type": "vlm_call", "t": 45, "vlm": {"reason": "hazard_clear", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "answered", "facts": ["battery_connector"], "results": [{"fact": "battery_connector", "value": "unplugged", "result": "confirmed", "confidence": 0.9}]}}
+{"type": "step_done", "t": 45, "step": "unplug_battery", "label": "expected", "state": {"battery_connector": {"value": "unplugged", "known": "observed", "confidence": 0.9, "sources": ["change", "vlm"]}}}
+{"type": "hazard_cleared", "t": 45, "rule": "battery_live"}
+{"type": "step_shown", "t": 45, "step": "remove_ssd", "group": 4, "widget": "W1"}
+{"type": "step_done", "t": 61, "step": "remove_ssd", "label": "expected", "state": {"ssd": {"value": "out", "known": "observed", "confidence": 0.9, "sources": ["tap"]}}}
+{"type": "step_shown", "t": 61, "step": "insert_ssd", "group": 5, "widget": "W1"}
+{"type": "vlm_call", "t": 85, "vlm": {"reason": "heartbeat", "provider": "mock", "model": "mock-vlm", "prompt_version": "none", "latency_ms": 0, "outcome": "timed_out"}}
+{"type": "session_end", "t": 120, "outcome": "stopped"}

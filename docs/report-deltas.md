@@ -522,3 +522,18 @@ Prior evidence from the detector lab on the RTX A4000 (2026-11-19 to 2026-12-07)
   - Found, not changed: when every step at the touched part is done, as in 5.9.1's own case, the attempted step is the removal, so the path is `unplug_battery`, `remove_ssd_screw`, though the user may only have brushed the SSD. The path already stayed until followed; its W6 now stays with it, through the closing of the device, until the path is done or the user dismisses the W6. The report does not say what ends a warning for an attempt the user gave up.
 - **Answer:** Open. Implemented as proposed in INC-44 and INC-45, except the part above; the team has still to confirm it. It also says what an unseen skipped step should do, and whether an abandoned attempt's W6 ends with its contact.
 - **Final report:** Algorithm 3 takes the first step in π not done; 5.6 says when an attempt's warning ends; 5.6.1 and Algorithm 4 say that a reassembly step after the swap undoes nothing; 5.9.1 adds the SKIPPED case to the exception.
+### Found in EV-01 (#0), 2026-12-22
+
+#### INC-47: How NFR-02, 03, 09 and 10 are computed where Table 4.2 leaves it open
+
+- **Report:** Table 4.2 defines each requirement in one sentence, and 4.4 leaves how each is measured to the evaluation plan. It does not say which percentile method p95 uses. NFR-03 counts steps "correctly recognised" without saying whether a step that only the user's tap confirmed (UC-02, 2-A) counts, or how late a recognition may come. NFR-02 covers "steps that need no VLM call" without saying when a step needed one. NFR-09 is an average for "a session", with no rule for several. NFR-02 and NFR-10 do not say what a step never recognised, or a wrong action never warned about, does to the percentile. NFR-10 leaves out actions shorter than the minimum contact time, but C4 labels only an action's start.
+- **Plan:** `EV-01` (`eval/anchor_eval/metrics.py`) implements these readings, each with a test:
+  - p95 is the nearest-rank percentile, so with fewer than 20 cases it is the largest value.
+  - A labelled step is recognised if the log has a `step_done` for it, with a label that marks a step done (Table 5.7), at or after its `step_visible` label and before the next label of the same step. There is no other time limit. A `step_done` before the label does not count. A step confirmed only by a tap counts as not recognised, since the system did not recognise it; the report also prints the share with taps counted (the option `taps`).
+  - A step needed the VLM if its `step_done` names `vlm` as a source, or a call about one of its facts is logged between the step being visible and the next step being shown.
+  - NFR-02 leaves out, and counts, a step done while another step was on screen and stayed there, and the last step: no new step is due after either.
+  - Several sessions are pooled for NFR-09: all calls over all minutes. The highest rate of one session is printed beside it.
+  - A case with no time is listed and not in the percentile. The verdict is "met" only if it would hold with every such case infinitely slow, and otherwise "undecided".
+  - NFR-10 times every labelled wrong action, short ones included.
+- **Answer:** Open. Readings proposed in `EV-01`, not yet confirmed. The evaluation plan settles them before the configuration freeze (`INT-02`). Leaving short actions out needs their end in C4, in its own contract pull request (`AGENTS.md` Section 5).
+- **Final report:** The evaluation plan states each rule, and Table 4.2 or its text names the percentile method and says what a tap counts as.
