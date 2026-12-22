@@ -1,0 +1,8 @@
+{"t": 10, "type": "step_visible", "step": "remove_screw_1", "by": "synthetic"}
+{"t": 20, "type": "step_visible", "step": "remove_screw_2", "by": "synthetic"}
+{"t": 30, "type": "step_visible", "step": "pry_cover", "by": "synthetic"}
+{"t": 30, "type": "hazard_start", "rule": "battery_live", "by": "synthetic"}
+{"t": 40, "type": "step_visible", "step": "unplug_battery", "by": "synthetic"}
+{"t": 44, "type": "hazard_end", "rule": "battery_live", "by": "synthetic"}
+{"t": 60, "type": "step_visible", "step": "remove_ssd", "by": "synthetic"}
+{"t": 80, "type": "step_visible", "step": "insert_ssd", "by": "synthetic"}
