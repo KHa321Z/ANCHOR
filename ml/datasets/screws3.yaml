@@ -1,0 +1,46 @@
+# Screw detector: what the original (FYP-I) model was trained and tested on.
+name: screws3
+detector: screw
+classes: {screw: screw, screw_hole: screw_hole}
+annotations:
+  - {format: coco, path: data/splits/screws3_train.json, split: train}
+  - {format: coco, path: data/splits/screws3_val.json, split: tune}
+  - {format: coco, path: data/splits/screws_test.json, split: test}
+  - {format: coco, path: data/splits/screws3_lenovo_test.json, split: test}
+  - {format: coco, path: data/splits/screws3_delcover_test.json, split: test}
+  - {format: coco, path: data/splits/screws3_crs_test.json, split: test}
+  - {format: coco, path: data/splits/screws3_dell_test.json, split: test}
+sources:
+  weee:
+    paths: [data/public/weee/raw/images/]
+    groups: [{pattern: '/(?P<unit>.*?)_?\d+', unit: device}]
+  lenovo-g50-80:
+    paths:
+      - data/public/components/raw/auto-exkxv/
+      - data/public/components/raw/lenovo_g50-0gscz-gvpst/
+    groups:
+      - {pattern: '(?P<unit>v\d+):\d+/frame_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 500}
+      - {pattern: 'web:.*/(?P<unit>.+)', unit: original_image}
+  del-lzmeu:
+    paths: [data/public/components/raw/del-lzmeu/]
+    groups: [{pattern: '.*/(?P<unit>frames)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 500}]
+  crs-training:
+    paths: [data/public/crs/resized/Training/]
+    groups: [{pattern: '/(?P<unit>.+)', unit: original_image}]
+  crs-test-a:
+    paths: [data/public/crs/resized/Test_Set_A/]
+    groups: [{pattern: '/(?P<unit>.+)', unit: original_image}]
+  crs-test-b:
+    paths: [data/public/crs/resized/Test_Set_B/]
+    groups: [{pattern: '/(?P<unit>.+)', unit: original_image}]
+  crs-test-c:
+    paths: [data/public/crs/resized/Test_Set_C/]
+    groups: [{pattern: '/(?P<unit>.+)', unit: original_image}]
+  robosapiens:
+    paths: [data/public/screws_extra/robosapiens/]
+    groups: [{pattern: '.*/(?P<unit>.+)', unit: original_image}]
+  dell-system-screws-find:
+    paths: [data/public/screws_extra/dell-system-screws-find/]
+    groups:
+      - {pattern: '.*/(?P<unit>Video_.+)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 500}
+      - {pattern: '.*/(?P<unit>.+)', unit: original_image}

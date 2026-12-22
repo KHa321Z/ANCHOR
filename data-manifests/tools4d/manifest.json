@@ -1,0 +1,841 @@
+{
+ "schema_version": 1,
+ "name": "tools4d",
+ "detector": "tool",
+ "classes": {
+  "screwdriver": "screwdriver",
+  "pry_plastic": "plastic_pry_tool",
+  "pry_metal": "metal_pry_tool",
+  "tweezers": "tweezers"
+ },
+ "annotations": [
+  {
+   "format": "coco",
+   "path": "data/splits/tools3_train.json",
+   "split": "train",
+   "sha256": "0acfa1f34708d36984c1d1b2eb579a4b833789f664a923b08326f238a1407676"
+  },
+  {
+   "format": "yolo",
+   "path": "data/public/tools4d/yolo/images/train_new",
+   "split": "train",
+   "names": [
+    "screwdriver",
+    "pry_plastic",
+    "pry_metal",
+    "tweezers"
+   ],
+   "originals": [
+    "data/public/tools/raw_new/x-tool-in-hand-videox",
+    "data/public/tools/raw_new/workinghands"
+   ]
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/tools3_val.json",
+   "split": "tune",
+   "sha256": "7fbd542b38df53d9e5d23e32da72b7e10ee38a69bc5bd26009d8ae03a240f379"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/tools3_test.json",
+   "split": "test",
+   "sha256": "f75dc43777f63d41843774691f8f15bb691ef06f33f83d54cd0a4080c8ee2fb0"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/tools_handheld_test.json",
+   "split": "test",
+   "sha256": "9d27db90e372ab53635dad124c8e4af82c764496117016174b45f8e5b960353a"
+  }
+ ],
+ "sources": {
+  "lenovo-g50-80": {
+   "units": [
+    "original_image",
+    "video_stretch"
+   ],
+   "images": 682,
+   "copies_of_an_original": 0,
+   "csv_sha256": "791d4e93c2f25bdcc79975f904d9714fea6bd2c555820d748fcd41531ad29ab0"
+  },
+  "del-lzmeu": {
+   "units": [
+    "video_stretch"
+   ],
+   "images": 362,
+   "copies_of_an_original": 0,
+   "csv_sha256": "6eabad519d10473c76eb2a7b81f6207d85e7820897c32238043e9ea0246cff53"
+  },
+  "a-j01bv": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 211,
+   "copies_of_an_original": 0,
+   "csv_sha256": "10d9b20b30a5a2566b8586a81e5b0ee4dda198463b22bc1172b4177052a434e4"
+  },
+  "alimwhe": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 199,
+   "copies_of_an_original": 0,
+   "csv_sha256": "e0c4edfa4513d9d703e017da918105741e8631232bcde6dda4333da6d9d9f3b3"
+  },
+  "ball_scratch": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 134,
+   "copies_of_an_original": 0,
+   "csv_sha256": "3ab50219ba2ecf07cb1814d235d4625a523fdc378e5145f95272f447ea5c037f"
+  },
+  "dataset-for-disassembly-tools": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 659,
+   "copies_of_an_original": 0,
+   "csv_sha256": "bbae1ee1897e1ad39c511b871861909317e1f8fb811b8e1d723a0552a57964d9"
+  },
+  "hands-and-tools-kxe4q": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 479,
+   "copies_of_an_original": 0,
+   "csv_sha256": "a230b42454457910c2535307ad37c223d77f0fba8705793d0d358136cc3740be"
+  },
+  "mechanical-tools-10000": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 1300,
+   "copies_of_an_original": 0,
+   "csv_sha256": "c18574b59a3028147088e9a7de45ec77490c2b7553d840c06aa894d5af41da2a"
+  },
+  "object-detect1": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 104,
+   "copies_of_an_original": 0,
+   "csv_sha256": "f0ce4eb0c0ce086e3b0019c7f478567fa264f2b9653ccdf216de21fc6f8b9ec7"
+  },
+  "realsense_yolo": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 57,
+   "copies_of_an_original": 0,
+   "csv_sha256": "6fc73847692c6f2dc8dd87e001a9127ed4d1afc9e6dba2372a05967ee6fcdaaf"
+  },
+  "scissor-tweezer-detection-2": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 385,
+   "copies_of_an_original": 0,
+   "csv_sha256": "b8a96d52b1e42659b13a339d5a44157f63257f8f872fef6b31b239ca1e9efe00"
+  },
+  "screwdriver-detection-yysmk": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 1000,
+   "copies_of_an_original": 0,
+   "csv_sha256": "1db9e802bdd05d07c22a86d2112457307c4278a28aa83f21fdbd118ece379f51"
+  },
+  "surgical-tool-testing": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 56,
+   "copies_of_an_original": 0,
+   "csv_sha256": "2dbee78f57f2e5e3e54c7e5542d0baf8bce38c33e89cec3bbcd09bea15fcb5f0"
+  },
+  "tool-8ynuo": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 9,
+   "copies_of_an_original": 0,
+   "csv_sha256": "0b2abb453cde7cb748c2b01587e6c61ce91c1bb6f127e67e38773520fefb3ba4"
+  },
+  "tools-mvr5d": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 124,
+   "copies_of_an_original": 0,
+   "csv_sha256": "186ac1f04c579bc0a2bcd4c6ea1068c15e7b23b5285c925c424ac7c67c37fccc"
+  },
+  "tweezers": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 71,
+   "copies_of_an_original": 0,
+   "csv_sha256": "0f4420fefcbd6f214f4cefd8103b9537b0b235c304216bfb4bf5e7621d3fedb4"
+  },
+  "tweezers---new": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 161,
+   "copies_of_an_original": 0,
+   "csv_sha256": "291ed7a73df85a5fbf5c77c98a13f5a88ab0c4b0eb95483fd3efbdcd4831c5dc"
+  },
+  "tweezers-zbvzq": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 34,
+   "copies_of_an_original": 0,
+   "csv_sha256": "caeeb684e3d6358b9b492e5bb21ab4be099908b7ae3736c85ab33aab13b4f4e0"
+  },
+  "synthetic": {
+   "units": [
+    "original_image"
+   ],
+   "images": 1712,
+   "copies_of_an_original": 0,
+   "csv_sha256": "7c94e807d1331c964049d3f3657590c86097954fae432ecadc02f6bd1aa2560c"
+  },
+  "x-tool-in-hand-videox": {
+   "units": [
+    "original_image",
+    "video_stretch"
+   ],
+   "images": 3540,
+   "copies_of_an_original": 0,
+   "csv_sha256": "18416043061c0ca7a88249838de91b9193b25bdd1d5a311cf9cd8a871c4f2018"
+  },
+  "workinghands": {
+   "units": [
+    "original_image"
+   ],
+   "images": 296,
+   "copies_of_an_original": 0,
+   "csv_sha256": "4448399266043210531525052c8dfd0cf5e1a489f098c42d18077e9715c920f8"
+  },
+  "interaction-detection": {
+   "units": [
+    "video_stretch"
+   ],
+   "images": 3056,
+   "copies_of_an_original": 0,
+   "csv_sha256": "5c19949943bd4e2f5b1a4eea003713c532e4c8d0cf371e24afb4a7115a48d674"
+  }
+ },
+ "rules": {
+  "min_stretch_frames": 100,
+  "dhash_side": 16,
+  "dhash_max_distance": 10
+ },
+ "near_duplicates": {
+  "train-tune": 16,
+  "train-test": 0,
+  "tune-test": 0
+ },
+ "leaked_groups": {
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4@0": {
+   "train": 21,
+   "tune": 5,
+   "test": 15
+  },
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4@1": {
+   "train": 32,
+   "tune": 3,
+   "test": 10
+  },
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4@2": {
+   "train": 29,
+   "tune": 3,
+   "test": 8
+  },
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4@3": {
+   "train": 27,
+   "tune": 5,
+   "test": 8
+  },
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4@4": {
+   "train": 34,
+   "tune": 2,
+   "test": 9
+  },
+  "ball_scratch:192_168_100_200_14_20250627142424846_mov@0": {
+   "train": 36,
+   "tune": 0,
+   "test": 9
+  },
+  "ball_scratch:192_168_100_200_14_20250627142923693_mov@0": {
+   "train": 55,
+   "tune": 0,
+   "test": 29
+  },
+  "object-detect1:frame@0": {
+   "train": 25,
+   "tune": 4,
+   "test": 0
+  },
+  "object-detect1:frame@1": {
+   "train": 15,
+   "tune": 4,
+   "test": 0
+  },
+  "object-detect1:frame@2": {
+   "train": 16,
+   "tune": 6,
+   "test": 0
+  },
+  "object-detect1:frame@3": {
+   "train": 10,
+   "tune": 1,
+   "test": 0
+  },
+  "object-detect1:frame@4": {
+   "train": 9,
+   "tune": 0,
+   "test": 1
+  },
+  "object-detect1:frame@5": {
+   "train": 8,
+   "tune": 0,
+   "test": 1
+  },
+  "scissor-tweezer-detection-2:Tweezer_frame@0": {
+   "train": 63,
+   "tune": 6,
+   "test": 0
+  },
+  "scissor-tweezer-detection-2:frame@0": {
+   "train": 23,
+   "tune": 21,
+   "test": 0
+  },
+  "scissor-tweezer-detection-2:frame@1": {
+   "train": 16,
+   "tune": 25,
+   "test": 1
+  },
+  "scissor-tweezer-detection-2:frame@2": {
+   "train": 20,
+   "tune": 24,
+   "test": 0
+  },
+  "scissor-tweezer-detection-2:frame@3": {
+   "train": 16,
+   "tune": 24,
+   "test": 1
+  },
+  "scissor-tweezer-detection-2:frame@4": {
+   "train": 18,
+   "tune": 21,
+   "test": 1
+  },
+  "scissor-tweezer-detection-2:frame@5": {
+   "train": 18,
+   "tune": 14,
+   "test": 5
+  },
+  "scissor-tweezer-detection-2:frame@7": {
+   "train": 9,
+   "tune": 1,
+   "test": 0
+  },
+  "scissor-tweezer-detection-2:frame@8": {
+   "train": 22,
+   "tune": 1,
+   "test": 0
+  },
+  "scissor-tweezer-detection-2:frame@9": {
+   "train": 14,
+   "tune": 3,
+   "test": 1
+  },
+  "screwdriver-detection-yysmk:frame@0": {
+   "train": 28,
+   "tune": 7,
+   "test": 2
+  },
+  "screwdriver-detection-yysmk:frame@1": {
+   "train": 21,
+   "tune": 5,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@10": {
+   "train": 26,
+   "tune": 3,
+   "test": 1
+  },
+  "screwdriver-detection-yysmk:frame@11": {
+   "train": 23,
+   "tune": 3,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@12": {
+   "train": 11,
+   "tune": 3,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@13": {
+   "train": 4,
+   "tune": 1,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@2": {
+   "train": 28,
+   "tune": 6,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@3": {
+   "train": 42,
+   "tune": 2,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@4": {
+   "train": 30,
+   "tune": 6,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@5": {
+   "train": 15,
+   "tune": 2,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@6": {
+   "train": 26,
+   "tune": 5,
+   "test": 1
+  },
+  "screwdriver-detection-yysmk:frame@7": {
+   "train": 32,
+   "tune": 2,
+   "test": 0
+  },
+  "screwdriver-detection-yysmk:frame@8": {
+   "train": 31,
+   "tune": 1,
+   "test": 2
+  },
+  "screwdriver-detection-yysmk:frame@9": {
+   "train": 26,
+   "tune": 3,
+   "test": 1
+  }
+ },
+ "leaks_known_because": "Frames of the same clips lie in train, tune and test: the lab grouped them by difference hash, which separates frames of one clip. Its leak check also skipped train against tune. The splits stay as the original model used them (notes/ML-01.md).",
+ "videos_in_several_splits": {
+  "a-j01bv:What-if-your-phone-arrived-like-this_----OnePlus-9-Pro-Teardown-_mp4": {
+   "train": 143,
+   "tune": 18,
+   "test": 50,
+   "test_near_training": 50
+  },
+  "ball_scratch:192_168_100_200_14_20250627142424846_mov": {
+   "train": 36,
+   "tune": 0,
+   "test": 9,
+   "test_near_training": 9
+  },
+  "ball_scratch:192_168_100_200_14_20250627142923693_mov": {
+   "train": 56,
+   "tune": 0,
+   "test": 29,
+   "test_near_training": 29
+  },
+  "del-lzmeu:frames": {
+   "train": 270,
+   "tune": 41,
+   "test": 51,
+   "test_near_training": 14
+  },
+  "lenovo-g50-80:v169": {
+   "train": 318,
+   "tune": 32,
+   "test": 47,
+   "test_near_training": 35
+  },
+  "lenovo-g50-80:v43": {
+   "train": 230,
+   "tune": 22,
+   "test": 13,
+   "test_near_training": 6
+  },
+  "object-detect1:frame": {
+   "train": 87,
+   "tune": 15,
+   "test": 2,
+   "test_near_training": 2
+  },
+  "scissor-tweezer-detection-2:Tweezer_frame": {
+   "train": 63,
+   "tune": 6,
+   "test": 0,
+   "test_near_training": 0
+  },
+  "scissor-tweezer-detection-2:frame": {
+   "train": 173,
+   "tune": 134,
+   "test": 9,
+   "test_near_training": 9
+  },
+  "screwdriver-detection-yysmk:frame": {
+   "train": 345,
+   "tune": 49,
+   "test": 7,
+   "test_near_training": 7
+  }
+ },
+ "counts": {
+  "test": {
+   "a-j01bv": {
+    "images": 50,
+    "boxes": {
+     "metal_pry_tool": 28,
+     "plastic_pry_tool": 35,
+     "screwdriver": 4,
+     "tweezers": 20
+    }
+   },
+   "alimwhe": {
+    "images": 50,
+    "boxes": {
+     "plastic_pry_tool": 208
+    }
+   },
+   "ball_scratch": {
+    "images": 38,
+    "boxes": {
+     "tweezers": 38
+    }
+   },
+   "dataset-for-disassembly-tools": {
+    "images": 9,
+    "boxes": {
+     "screwdriver": 27
+    }
+   },
+   "del-lzmeu": {
+    "images": 51,
+    "boxes": {
+     "metal_pry_tool": 51,
+     "screwdriver": 38
+    }
+   },
+   "hands-and-tools-kxe4q": {
+    "images": 1,
+    "boxes": {
+     "screwdriver": 1
+    }
+   },
+   "interaction-detection": {
+    "images": 3056,
+    "boxes": {
+     "screwdriver": 932
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 60,
+    "boxes": {
+     "plastic_pry_tool": 37,
+     "screwdriver": 15
+    }
+   },
+   "mechanical-tools-10000": {
+    "images": 21,
+    "boxes": {
+     "screwdriver": 66
+    }
+   },
+   "object-detect1": {
+    "images": 2,
+    "boxes": {
+     "tweezers": 2
+    }
+   },
+   "scissor-tweezer-detection-2": {
+    "images": 9,
+    "boxes": {
+     "tweezers": 9
+    }
+   },
+   "screwdriver-detection-yysmk": {
+    "images": 17,
+    "boxes": {
+     "screwdriver": 28
+    }
+   },
+   "tools-mvr5d": {
+    "images": 2,
+    "boxes": {
+     "screwdriver": 3
+    }
+   },
+   "tweezers": {
+    "images": 2,
+    "boxes": {
+     "tweezers": 2
+    }
+   },
+   "tweezers---new": {
+    "images": 1,
+    "boxes": {
+     "tweezers": 1
+    }
+   }
+  },
+  "train": {
+   "a-j01bv": {
+    "images": 143,
+    "boxes": {
+     "metal_pry_tool": 92,
+     "plastic_pry_tool": 129,
+     "screwdriver": 14,
+     "tweezers": 49
+    }
+   },
+   "alimwhe": {
+    "images": 133,
+    "boxes": {
+     "plastic_pry_tool": 489
+    }
+   },
+   "ball_scratch": {
+    "images": 96,
+    "boxes": {
+     "tweezers": 96
+    }
+   },
+   "dataset-for-disassembly-tools": {
+    "images": 610,
+    "boxes": {
+     "screwdriver": 934
+    }
+   },
+   "del-lzmeu": {
+    "images": 270,
+    "boxes": {
+     "metal_pry_tool": 267,
+     "screwdriver": 249
+    }
+   },
+   "hands-and-tools-kxe4q": {
+    "images": 418,
+    "boxes": {
+     "screwdriver": 433
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 567,
+    "boxes": {
+     "plastic_pry_tool": 620,
+     "screwdriver": 332
+    }
+   },
+   "mechanical-tools-10000": {
+    "images": 1198,
+    "boxes": {
+     "screwdriver": 1973
+    }
+   },
+   "object-detect1": {
+    "images": 87,
+    "boxes": {
+     "tweezers": 87
+    }
+   },
+   "realsense_yolo": {
+    "images": 54,
+    "boxes": {
+     "tweezers": 54
+    }
+   },
+   "scissor-tweezer-detection-2": {
+    "images": 236,
+    "boxes": {
+     "tweezers": 236
+    }
+   },
+   "screwdriver-detection-yysmk": {
+    "images": 881,
+    "boxes": {
+     "screwdriver": 1876
+    }
+   },
+   "surgical-tool-testing": {
+    "images": 54,
+    "boxes": {
+     "tweezers": 54
+    }
+   },
+   "synthetic": {
+    "images": 1712,
+    "boxes": {
+     "metal_pry_tool": 2064,
+     "plastic_pry_tool": 863,
+     "screwdriver": 1403,
+     "tweezers": 918
+    }
+   },
+   "tool-8ynuo": {
+    "images": 8,
+    "boxes": {
+     "tweezers": 9
+    }
+   },
+   "tools-mvr5d": {
+    "images": 108,
+    "boxes": {
+     "screwdriver": 359
+    }
+   },
+   "tweezers": {
+    "images": 60,
+    "boxes": {
+     "tweezers": 60
+    }
+   },
+   "tweezers---new": {
+    "images": 149,
+    "boxes": {
+     "tweezers": 149
+    }
+   },
+   "tweezers-zbvzq": {
+    "images": 26,
+    "boxes": {
+     "tweezers": 26
+    }
+   },
+   "workinghands": {
+    "images": 296,
+    "boxes": {
+     "screwdriver": 225
+    }
+   },
+   "x-tool-in-hand-videox": {
+    "images": 3540,
+    "boxes": {
+     "screwdriver": 1112
+    }
+   }
+  },
+  "tune": {
+   "a-j01bv": {
+    "images": 18,
+    "boxes": {
+     "metal_pry_tool": 6,
+     "plastic_pry_tool": 6,
+     "screwdriver": 1,
+     "tweezers": 7
+    }
+   },
+   "alimwhe": {
+    "images": 16,
+    "boxes": {
+     "plastic_pry_tool": 56
+    }
+   },
+   "dataset-for-disassembly-tools": {
+    "images": 40,
+    "boxes": {
+     "screwdriver": 164
+    }
+   },
+   "del-lzmeu": {
+    "images": 41,
+    "boxes": {
+     "metal_pry_tool": 41,
+     "screwdriver": 37
+    }
+   },
+   "hands-and-tools-kxe4q": {
+    "images": 60,
+    "boxes": {
+     "screwdriver": 60
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 55,
+    "boxes": {
+     "plastic_pry_tool": 39,
+     "screwdriver": 34
+    }
+   },
+   "mechanical-tools-10000": {
+    "images": 81,
+    "boxes": {
+     "screwdriver": 165
+    }
+   },
+   "object-detect1": {
+    "images": 15,
+    "boxes": {
+     "tweezers": 15
+    }
+   },
+   "realsense_yolo": {
+    "images": 3,
+    "boxes": {
+     "tweezers": 3
+    }
+   },
+   "scissor-tweezer-detection-2": {
+    "images": 140,
+    "boxes": {
+     "tweezers": 140
+    }
+   },
+   "screwdriver-detection-yysmk": {
+    "images": 102,
+    "boxes": {
+     "screwdriver": 247
+    }
+   },
+   "surgical-tool-testing": {
+    "images": 2,
+    "boxes": {
+     "tweezers": 2
+    }
+   },
+   "tool-8ynuo": {
+    "images": 1,
+    "boxes": {
+     "tweezers": 1
+    }
+   },
+   "tools-mvr5d": {
+    "images": 14,
+    "boxes": {
+     "screwdriver": 74
+    }
+   },
+   "tweezers": {
+    "images": 9,
+    "boxes": {
+     "tweezers": 9
+    }
+   },
+   "tweezers---new": {
+    "images": 11,
+    "boxes": {
+     "tweezers": 11
+    }
+   },
+   "tweezers-zbvzq": {
+    "images": 8,
+    "boxes": {
+     "tweezers": 8
+    }
+   }
+  }
+ }
+}

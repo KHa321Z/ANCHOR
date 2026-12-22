@@ -1,0 +1,376 @@
+{
+ "schema_version": 1,
+ "name": "comps3d",
+ "detector": "part",
+ "classes": {
+  "battery": "battery",
+  "bottom_cover": "bottom_cover",
+  "fan": "fan",
+  "heatsink": "heatsink",
+  "ram": "ram",
+  "ram_slot": "ram_slot",
+  "ssd": "ssd",
+  "hdd": "hdd",
+  "storage_slot": "storage_slot",
+  "wifi_card": "wifi_card"
+ },
+ "annotations": [
+  {
+   "format": "coco",
+   "path": "data/splits/comps3D_train.json",
+   "split": "train",
+   "sha256": "9b1784aaccbea889ea07fcc2dbfa67d4cc216d4725961f7b7ab4ab37d81b5427"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/comps3_val.json",
+   "split": "tune",
+   "sha256": "042694421332455c8e2d17ab4bb639795a62848978053988f1616a7a745efc38"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/comps3_test.json",
+   "split": "test",
+   "sha256": "3d50855b06461bcd6650315e871d37a2bcfe737e740dce83c8de899c6dd37b5e"
+  }
+ ],
+ "sources": {
+  "lenovo-g50-80": {
+   "units": [
+    "original_image",
+    "video_stretch"
+   ],
+   "images": 682,
+   "copies_of_an_original": 0,
+   "csv_sha256": "ecfe82dcb69d9d5bba715c040a7fa44b7cb79adf48a8599fa008d527244aff81"
+  },
+  "del-lzmeu": {
+   "units": [
+    "video_stretch"
+   ],
+   "images": 366,
+   "copies_of_an_original": 0,
+   "csv_sha256": "cacb7a4054f97c18d78743ccca9c0841406f8a08533240e998aac407387bc322"
+  },
+  "laptop-parts-ndmxf-3iyx6": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 793,
+   "copies_of_an_original": 0,
+   "csv_sha256": "f528633ee85b95a02ce093f94d5ff62a0edab559aa3987d4d96cb23ec7eb6ec6"
+  },
+  "laptop-disassembly": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 24,
+   "copies_of_an_original": 0,
+   "csv_sha256": "3c755a021f51b436b377852e4779e8bc4eff7d6ef7c89dadb7af998633fbc51e"
+  },
+  "latitude-3520-set02": {
+   "units": [
+    "near_duplicate_group"
+   ],
+   "images": 108,
+   "copies_of_an_original": 0,
+   "csv_sha256": "e0faac7dcb324c1cea8c04e894dde51009700f162e33c01868860726f6a0d0a9"
+  },
+  "wlan-installation-test01": {
+   "units": [
+    "near_duplicate_group",
+    "video_stretch"
+   ],
+   "images": 144,
+   "copies_of_an_original": 0,
+   "csv_sha256": "2bd1944ee07a3fa0282a5ec5ea2bd512d77357814486cf1bd885000587c08e9e"
+  },
+  "synthetic": {
+   "units": [
+    "original_image"
+   ],
+   "images": 1476,
+   "copies_of_an_original": 0,
+   "csv_sha256": "b43535b5c0e99bc88046d88fa65feaf7f93395ac30e19b09606b64e0ab045927"
+  }
+ },
+ "rules": {
+  "min_stretch_frames": 100,
+  "dhash_side": 16,
+  "dhash_max_distance": 10
+ },
+ "near_duplicates": {
+  "train-tune": 0,
+  "train-test": 0,
+  "tune-test": 0
+ },
+ "leaked_groups": {
+  "laptop-photos:frame": {
+   "train": 149,
+   "tune": 23,
+   "test": 13
+  },
+  "laptop-photos:g14-1@1": {
+   "train": 37,
+   "tune": 7,
+   "test": 2
+  },
+  "laptop-photos:g14-1@2": {
+   "train": 20,
+   "tune": 5,
+   "test": 1
+  },
+  "laptop-photos:g14@0": {
+   "train": 2,
+   "tune": 0,
+   "test": 1
+  },
+  "laptop-photos:g14@1": {
+   "train": 29,
+   "tune": 1,
+   "test": 0
+  },
+  "laptop-photos:g14@2": {
+   "train": 10,
+   "tune": 2,
+   "test": 5
+  },
+  "laptop-photos:g14@3": {
+   "train": 7,
+   "tune": 1,
+   "test": 4
+  }
+ },
+ "leaks_known_because": "Frames of the same clips lie in train, tune and test. The lab grouped them by difference hash, and Roboflow's rotated and cropped copies look different to it. The splits stay as the original model used them (notes/ML-01.md).",
+ "videos_in_several_splits": {
+  "del-lzmeu:frames": {
+   "train": 265,
+   "tune": 51,
+   "test": 50,
+   "test_near_training": 20
+  },
+  "laptop-photos:PXL_20241127_111228650_mp4": {
+   "train": 9,
+   "tune": 1,
+   "test": 0,
+   "test_near_training": 0
+  },
+  "laptop-photos:g14": {
+   "train": 48,
+   "tune": 4,
+   "test": 10,
+   "test_near_training": 10
+  },
+  "laptop-photos:g14-1": {
+   "train": 57,
+   "tune": 12,
+   "test": 3,
+   "test_near_training": 3
+  },
+  "lenovo-g50-80:v169": {
+   "train": 253,
+   "tune": 84,
+   "test": 60,
+   "test_near_training": 58
+  },
+  "lenovo-g50-80:v43": {
+   "train": 236,
+   "tune": 29,
+   "test": 0,
+   "test_near_training": 0
+  }
+ },
+ "counts": {
+  "test": {
+   "del-lzmeu": {
+    "images": 50,
+    "boxes": {
+     "bottom_cover": 50,
+     "ram": 66,
+     "ram_slot": 3,
+     "wifi_card": 45
+    }
+   },
+   "laptop-disassembly": {
+    "images": 1,
+    "boxes": {
+     "ram": 1
+    }
+   },
+   "laptop-parts-ndmxf-3iyx6": {
+    "images": 49,
+    "boxes": {
+     "battery": 18,
+     "fan": 37,
+     "hdd": 3,
+     "ram": 12,
+     "ssd": 21,
+     "wifi_card": 10
+    }
+   },
+   "latitude-3520-set02": {
+    "images": 35,
+    "boxes": {
+     "battery": 10,
+     "hdd": 12,
+     "heatsink": 14,
+     "ssd": 16,
+     "storage_slot": 22
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 60,
+    "boxes": {
+     "battery": 54,
+     "bottom_cover": 51,
+     "fan": 7,
+     "hdd": 7,
+     "heatsink": 20,
+     "ram": 11,
+     "ram_slot": 7,
+     "storage_slot": 3,
+     "wifi_card": 7
+    }
+   },
+   "wlan-installation-test01": {
+    "images": 15,
+    "boxes": {
+     "battery": 4,
+     "hdd": 2,
+     "heatsink": 2,
+     "ram": 22,
+     "ram_slot": 2,
+     "ssd": 5,
+     "storage_slot": 3,
+     "wifi_card": 2
+    }
+   }
+  },
+  "train": {
+   "del-lzmeu": {
+    "images": 265,
+    "boxes": {
+     "bottom_cover": 256,
+     "ram": 326,
+     "ram_slot": 1,
+     "wifi_card": 191
+    }
+   },
+   "laptop-disassembly": {
+    "images": 20,
+    "boxes": {
+     "fan": 14,
+     "ram": 17
+    }
+   },
+   "laptop-parts-ndmxf-3iyx6": {
+    "images": 665,
+    "boxes": {
+     "battery": 203,
+     "fan": 387,
+     "hdd": 138,
+     "ram": 222,
+     "ssd": 301,
+     "wifi_card": 173
+    }
+   },
+   "latitude-3520-set02": {
+    "images": 73,
+    "boxes": {
+     "battery": 29,
+     "hdd": 30,
+     "heatsink": 31,
+     "ssd": 48,
+     "storage_slot": 40
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 509,
+    "boxes": {
+     "battery": 244,
+     "bottom_cover": 178,
+     "fan": 194,
+     "hdd": 221,
+     "heatsink": 462,
+     "ram": 316,
+     "ram_slot": 206,
+     "storage_slot": 61,
+     "wifi_card": 171
+    }
+   },
+   "synthetic": {
+    "images": 1476,
+    "boxes": {
+     "battery": 444,
+     "bottom_cover": 331,
+     "fan": 593,
+     "hdd": 360,
+     "heatsink": 849,
+     "ram": 1319,
+     "ram_slot": 964,
+     "ssd": 886,
+     "storage_slot": 701,
+     "wifi_card": 967
+    }
+   },
+   "wlan-installation-test01": {
+    "images": 129,
+    "boxes": {
+     "battery": 21,
+     "fan": 57,
+     "hdd": 20,
+     "heatsink": 16,
+     "ram": 24,
+     "ram_slot": 68,
+     "ssd": 24,
+     "storage_slot": 5,
+     "wifi_card": 48
+    }
+   }
+  },
+  "tune": {
+   "del-lzmeu": {
+    "images": 51,
+    "boxes": {
+     "bottom_cover": 51,
+     "ram": 49,
+     "ram_slot": 49,
+     "wifi_card": 51
+    }
+   },
+   "laptop-disassembly": {
+    "images": 3,
+    "boxes": {
+     "fan": 5,
+     "ram": 3
+    }
+   },
+   "laptop-parts-ndmxf-3iyx6": {
+    "images": 79,
+    "boxes": {
+     "battery": 28,
+     "fan": 55,
+     "hdd": 12,
+     "ram": 21,
+     "ssd": 35,
+     "wifi_card": 26
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 113,
+    "boxes": {
+     "battery": 84,
+     "bottom_cover": 30,
+     "fan": 91,
+     "hdd": 90,
+     "heatsink": 226,
+     "ram": 109,
+     "ram_slot": 63,
+     "storage_slot": 5,
+     "wifi_card": 80
+    }
+   }
+  }
+ }
+}

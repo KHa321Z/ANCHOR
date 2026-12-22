@@ -1,0 +1,11 @@
+# The rules every dataset is checked against (report 7.1.2). They are data rules, not
+# settings of the app, so they are here and not in config/anchor.default.json.
+
+# The shortest stretch of video that may go to one split, in frames. Report 7.1.2 uses
+# 500 frames for screws and 100 elsewhere. A shorter one is close to a split by frame.
+min_stretch_frames: 100
+
+# Near-duplicate check: difference hash (dHash) of side x side bits. Two images at most
+# this many bits apart count as near-duplicates.
+dhash_side: 16
+dhash_max_distance: 10

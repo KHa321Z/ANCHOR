@@ -1,0 +1,66 @@
+# Part detector: what the original model (run D) was trained and tested on.
+name: comps3d
+detector: part
+classes:
+  battery: battery
+  bottom_cover: bottom_cover
+  fan: fan
+  heatsink: heatsink
+  ram: ram
+  ram_slot: ram_slot
+  ssd: ssd
+  hdd: hdd
+  storage_slot: storage_slot
+  wifi_card: wifi_card
+annotations:
+  - {format: coco, path: data/splits/comps3D_train.json, split: train}
+  - {format: coco, path: data/splits/comps3_val.json, split: tune}
+  - {format: coco, path: data/splits/comps3_test.json, split: test}
+known_leaks:
+  reason: >-
+    Frames of the same clips lie in train, tune and test. The lab grouped them by
+    difference hash, and Roboflow's rotated and cropped copies look different to it.
+    The splits stay as the original model used them (notes/ML-01.md).
+  groups: 7
+  images: {train: 254, tune: 39, test: 26}
+sources:
+  lenovo-g50-80:
+    paths:
+      - data/public/components/raw/auto-exkxv/
+      - data/public/components/raw/lenovo_g50-0gscz-gvpst/
+    groups:
+      - {pattern: '(?P<unit>v\d+):\d+/frame_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: 'web:.*/(?P<unit>.+)', unit: original_image}
+  del-lzmeu:
+    paths: [data/public/components/raw/del-lzmeu/]
+    groups: [{pattern: '.*/(?P<unit>frames)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}]
+  laptop-parts-ndmxf-3iyx6:
+    paths: [data/public/components/raw/laptop-parts-ndmxf-3iyx6/]
+    scope: laptop-photos
+    groups:
+      # Clips, by their file names. The lab grouped these frames by difference hash,
+      # which Roboflow's rotated and cropped copies defeat.
+      - {pattern: '.*/(?P<unit>g14(-1)?)_frame_(?P<frame>\d+)_\d+s_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '.*/(?P<unit>.+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      # Frames of several clips whose names do not say which: one group, to be safe.
+      - {pattern: '.*/(?P<unit>frame)_\d+_q\d+_b\d+_jpg', unit: near_duplicate_group}
+      - {pattern: '(?P<unit>multi:\d+)/.*', unit: near_duplicate_group}
+  laptop-disassembly:
+    paths: [data/public/components/raw/laptop-disassembly/]
+    scope: laptop-photos
+    groups: [{pattern: '(?P<unit>multi:\d+)/.*', unit: near_duplicate_group}]
+  latitude-3520-set02:
+    paths:
+      - data/public/components/raw/latitude-3520-set02/
+      - data/public/components/oriented/
+    scope: latitude-3520
+    groups: [{pattern: '(?P<unit>unseen:\d+)/.*', unit: near_duplicate_group}]
+  wlan-installation-test01:
+    paths: [data/public/components/raw/wlan-installation-test01/]
+    scope: latitude-3520
+    groups:
+      - {pattern: '.*/(?P<unit>\d+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>unseen:\d+)/.*', unit: near_duplicate_group}
+  synthetic:
+    paths: [data/public/comps3D/synth/]
+    groups: [{pattern: '(?P<unit>synth:\d+)/.*', unit: original_image}]

@@ -1,0 +1,114 @@
+# Tool model: the original data (tools3), the lab's added hand-held images (tools4d) and
+# its hand-held screwdriver test (source interaction-detection, test only).
+name: tools4d
+detector: tool
+classes:
+  screwdriver: screwdriver
+  pry_plastic: plastic_pry_tool
+  pry_metal: metal_pry_tool
+  tweezers: tweezers
+annotations:
+  - {format: coco, path: data/splits/tools3_train.json, split: train}
+  - format: yolo
+    path: data/public/tools4d/yolo/images/train_new
+    split: train
+    names: [screwdriver, pry_plastic, pry_metal, tweezers]
+    # The lab renamed these copies; their original names come from the exports.
+    originals:
+      - data/public/tools/raw_new/x-tool-in-hand-videox
+      - data/public/tools/raw_new/workinghands
+  - {format: coco, path: data/splits/tools3_val.json, split: tune}
+  - {format: coco, path: data/splits/tools3_test.json, split: test}
+  - {format: coco, path: data/splits/tools_handheld_test.json, split: test}
+known_leaks:
+  reason: >-
+    Frames of the same clips lie in train, tune and test: the lab grouped them by
+    difference hash, which separates frames of one clip. Its leak check also skipped
+    train against tune. The splits stay as the original model used them
+    (notes/ML-01.md).
+  groups: 37
+  images: {train: 879, tune: 222, test: 106}
+  near_duplicates: {train-tune: 16}
+sources:
+  lenovo-g50-80:
+    paths:
+      - data/public/components/raw/auto-exkxv/
+      - data/public/components/raw/lenovo_g50-0gscz-gvpst/
+    groups:
+      - {pattern: '(?P<unit>v\d+):\d+/frame_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: 'web:.*/(?P<unit>.+)', unit: original_image}
+  del-lzmeu:
+    paths: [data/public/components/raw/del-lzmeu/]
+    groups: [{pattern: '.*/(?P<unit>frames)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}]
+  a-j01bv:
+    paths: [data/public/tools/raw/a-j01bv/]
+    groups:
+      - {pattern: '.*/(?P<unit>.+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}
+  alimwhe:
+    paths: [data/public/tools/raw/alimwhe/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  ball_scratch:
+    paths: [data/public/tools/raw/ball_scratch/]
+    groups:
+      - {pattern: '.*/(?P<unit>.+_mov)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}
+  dataset-for-disassembly-tools:
+    paths: [data/public/tools/raw/dataset-for-disassembly-tools/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  hands-and-tools-kxe4q:
+    paths: [data/public/tools/raw/hands-and-tools-kxe4q/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  mechanical-tools-10000:
+    paths: [data/public/tools/raw/mechanical-tools-10000/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  object-detect1:
+    paths: [data/public/tools/raw/object-detect1/]
+    groups:
+      - {pattern: '.*/(?P<unit>frame)(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}
+  realsense_yolo:
+    paths: [data/public/tools/raw/realsense_yolo/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  scissor-tweezer-detection-2:
+    paths: [data/public/tools/raw/scissor-tweezer-detection-2/]
+    groups:
+      - {pattern: '.*/(?P<unit>(Tweezer_)?frame)_(?P<frame>\d+)_(jpg|png)', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}
+  screwdriver-detection-yysmk:
+    paths: [data/public/tools/raw/screwdriver-detection-yysmk/]
+    groups:
+      - {pattern: '.*/(?P<unit>frame)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}
+  surgical-tool-testing:
+    paths: [data/public/tools/raw/surgical-tool-testing/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  tool-8ynuo:
+    paths: [data/public/tools/raw/tool-8ynuo/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  tools-mvr5d:
+    paths: [data/public/tools/raw/tools-mvr5d/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  tweezers:
+    paths: [data/public/tools/raw/tweezers/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  tweezers---new:
+    paths: [data/public/tools/raw/tweezers---new/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  tweezers-zbvzq:
+    paths: [data/public/tools/raw/tweezers-zbvzq/]
+    groups: [{pattern: '(?P<unit>\w+:\d+)/.*', unit: near_duplicate_group}]
+  synthetic:
+    paths: [data/public/tools/synth/]
+    groups: [{pattern: '(?P<unit>synth:\d+)/.*', unit: original_image}]
+  x-tool-in-hand-videox:
+    paths: [data/public/tools4d/yolo/images/train_new/x-tool-in-hand-videox__]
+    groups:
+      - {pattern: '/(?P<unit>(new_)?v_\d+)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      - {pattern: '/(?P<unit>.+)', unit: original_image}
+  workinghands:
+    paths: [data/public/tools4d/yolo/images/train_new/workinghands__]
+    groups: [{pattern: '/(?P<unit>.+)', unit: original_image}]
+  interaction-detection:
+    paths: [data/public/tools/raw_new/interaction-detection/]
+    groups: [{pattern: '/(?P<unit>\d+)_(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}]
