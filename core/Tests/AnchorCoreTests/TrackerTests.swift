@@ -69,6 +69,18 @@ final class TrackerTests: XCTestCase {
         XCTAssertEqual(back[0].box.x1, 350, accuracy: 5)
     }
 
+    func testAHiddenTrackStopsGrowing() throws {
+        var tracker = try makeTracker()
+        for side in stride(from: 100.0, through: 200, by: 5) {
+            let box = Tracker.Box(x1: 0, y1: 0, x2: side, y2: side)
+            _ = tracker.update([try Tracker.Detection(box: box, score: 0.9)])
+        }
+        // The update that hides it still predicts with the last velocity (ByteTrack's order).
+        let heights = (0..<4).flatMap { _ in tracker.update([]).map { $0.box.y2 - $0.box.y1 } }
+        XCTAssertGreaterThan(heights[0], 200)
+        for height in heights { XCTAssertEqual(height, heights[0], accuracy: 1e-9) }
+    }
+
     func testATrackIsLostOnceAndItsIdentityIsNotUsedAgain() throws {
         var tracker = try makeTracker(hiddenUpdates: 2)
         _ = tracker.update([try seen(0)])
