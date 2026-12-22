@@ -23,8 +23,24 @@ extension Sequencer {
             })
     }
 
-    /// The waiting facts as the gate names them.
-    public var gateWaiting: Set<Gate.FactID> { Set(waitingFacts.map(\.rawValue)) }
+    /// The waiting facts as the gate names them, less those whose reading could still start a hazard:
+    /// asked about, and at a safe value of a hazard rule in S. The gate goes on reading these, since
+    /// a fact it leaves alone (5.5.2) would keep the W5 back until the answer (5.9.1; INC-50).
+    public var gateWaiting: Set<Gate.FactID> {
+        Set(
+            waitingFacts.filter { fact in
+                openQuestion(on: fact) == nil || !couldStartHazard(fact)
+            }.map(\.rawValue))
+    }
+
+    /// Whether S holds a safe value of `fact` for a hazard rule, so that a change to a dangerous one, or
+    /// to `value` if given, could start the hazard, alone or with the rule's other facts (INC-50).
+    func couldStartHazard(_ fact: FactID, at value: FactValue? = nil) -> Bool {
+        graph.hazardRules.contains { rule in
+            guard let dangerous = rule.when[fact], !state.holds([fact: dangerous]) else { return false }
+            return value.map { dangerous.contains($0) } ?? true
+        }
+    }
 
     /// Next: the undone steps of the earliest group in the plan order that still has one (5.6.1).
     public var next: [StepID] {
@@ -106,9 +122,10 @@ extension Sequencer {
     }
 
     /// The facts the camera cannot vouch for now: unseen in the last frame (Unk), less those an
-    /// answer has just settled, and every fact waiting for an answer.
+    /// answer has just settled, and every fact waiting for an answer. A change that waits but is in S
+    /// already, since it starts a hazard, was seen (INC-50).
     func unknownFacts(answered: Set<FactID> = []) -> Set<FactID> {
-        unseen.subtracting(answered).union(waitingFacts)
+        unseen.subtracting(answered).union(waitingFacts).subtracting(inquiries.flatMap(\.replaced.keys))
     }
 
     // MARK: - Algorithm 3: CheckAttempt
@@ -150,31 +167,9 @@ extension Sequencer {
         let unmet = unmet(first)
         let missing = refitMissing(first)
         let hidden = unmet.filter { $0.key != first.target && unknown.contains($0.key) }
-        if !hidden.isEmpty {
-            // Passing over a done step asks what Algorithm 3 as written would not. No such question may
-            // hold a hazard back; the change itself is still labelled when it comes (INC-46).
-            if first.id != candidates.first?.id, delaysHazard(Set(hidden.keys)) { return .passes(nil) }
-            return .verify(first.id, asked: hidden)
-        }
+        if !hidden.isEmpty { return .verify(first.id, asked: hidden) }
         return .outOfOrderAttempt(
             first.id, unmet: unmet, missing: missing, mistake: mistake(first, unmet: unmet, missing: missing))
-    }
-
-    /// Whether a question about `asked` could hold back the start of a hazard (invariant 6): a rule does
-    /// not hold yet, and the label of a step that brings one of its facts to a dangerous value looks
-    /// at an asked fact, as a precondition or as an effect of a step skipped before it (Algorithm 4).
-    private func delaysHazard(_ asked: Set<FactID>) -> Bool {
-        graph.hazardRules.contains { rule in
-            guard !state.holds(rule.when) else { return false }
-            return graph.steps.contains { step in
-                let starts = step.eff.contains { fact, value in
-                    rule.when[fact].map { $0.contains(value) && !state.holds([fact: $0]) } ?? false
-                }
-                guard starts else { return false }
-                let before = undoneBefore(step).flatMap { self.step($0).map { Array($0.eff.keys) } ?? [] }
-                return !asked.isDisjoint(with: Array(step.pre.keys) + before)
-            }
-        }
     }
 
     /// Every precondition true in S and no step missing before it. Strict: none only inferred, and
@@ -243,7 +238,13 @@ extension Sequencer {
         }
         let tied = rivals.reduce(best.explains) { $0.union($1.explains) }
         // Once an answer has settled the tied facts, the tie is broken by the plan order (INC-35).
-        if !rivals.isEmpty, !tied.isSubset(of: answered) { return .tie(facts: tied.sortedByID()) }
+        // A tie over a change that starts a hazard is broken at once: its question is only whether the
+        // camera is right, and a warning does not wait for that (5.9.1; INC-50).
+        if !rivals.isEmpty, !tied.isSubset(of: answered),
+            tied.isDisjoint(with: hazardStarting(delta).map(\.fact))
+        {
+            return .tie(facts: tied.sortedByID())
+        }
         return .label(best.step.id, explains: best.explains.sortedByID(), label(best.step, answered: answered))
     }
 
@@ -273,16 +274,24 @@ extension Sequencer {
                 unseenEffects[fact, default: []].append(value)
             }
         }
-        if !unseenEffects.isEmpty {
-            // INC-46: a VERIFY here would hold the battery's change back, and its hazard would wait for
-            // the VLM (invariant 6), so a step that reverses a done one keeps the label UNDONE.
-            if let reversed { return .undone(reversed: reversed.id) }
-            return .verify(asked: unseenEffects)
-        }
-        return .skipped(missing: skipped)
+        return unseenEffects.isEmpty ? .skipped(missing: skipped) : .verify(asked: unseenEffects)
     }
 
     // MARK: - Hazards (5.9.1)
+
+    /// The changes, among `delta` and those waiting for an answer, that make a hazard rule hold that
+    /// does not hold in S. A warning starts without waiting (5.9.1, invariant 6), so none of them may
+    /// be held back by a question (INC-50).
+    func hazardStarting(_ delta: [FactID: Change] = [:]) -> [Change] {
+        let changes = inquiries.reduce(delta) { $0.merging($1.deferred) { new, _ in new } }
+        return graph.hazardRules.flatMap { rule -> [Change] in
+            let safe = rule.when.filter { !state.holds([$0.key: $0.value]) }
+            let starting = safe.compactMap { fact, dangerous in
+                changes[fact].flatMap { dangerous.contains($0.value) ? $0 : nil }
+            }
+            return starting.count == safe.count ? starting : []
+        }
+    }
 
     /// The changes not confirmed by the VLM that would end a hazard rule, or stop it from starting,
     /// which therefore wait for it (5.8.1, 5.9.1; invariants 5 and 16).

@@ -243,6 +243,12 @@ extension Sequencer {
         /// The step those effects belong to, done once they are confirmed (review R3).
         var completes: Completion?
         var answers: [FactID: Settled] = [:]
+        /// The entries of S that waiting changes replaced early, because they start a hazard: the
+        /// answer labels those changes from S as it was before them (INC-50).
+        var replaced: [FactID: State.Entry] = [:]
+        /// Parts inside the device touched or changed while a hazard rule's part waits here. They
+        /// withdraw the reassembly exception again once the answer has labelled the step (INC-50).
+        var touchedInside: [FactID] = []
     }
 
     /// What marking a labelled step done involves (Table 5.7).
@@ -259,12 +265,21 @@ extension Sequencer {
         let region: String
     }
 
-    /// A confirmed or rejected answer to one fact of a question, by the VLM or by a tap.
+    /// A confirmed or rejected answer to one fact of a question: by the VLM, by a tap, or by the
+    /// gate, for a hazard's fact it now reads clearly (INC-50).
     struct Settled: Equatable, Sendable {
         let value: FactValue
         let holds: Bool
         let confidence: Double
-        let byTap: Bool
+        let origin: Change.Origin
+        /// The signal an answer adds to the fact's sources; the gate's change brings its own.
+        var sources: [String] {
+            switch origin {
+            case .tap: ["tap"]
+            case .vlm: ["vlm"]
+            case .gate, .effect: []
+            }
+        }
     }
 }
 
