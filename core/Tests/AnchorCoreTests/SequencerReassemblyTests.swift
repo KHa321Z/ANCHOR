@@ -185,14 +185,27 @@ final class SequencerReassemblyTests: XCTestCase {
         }
     }
 
-    /// The skipped step's fact is unseen when the battery goes in, with the SSD's screw still out. The
-    /// W5 shows at once: it never waits for the VLM (invariant 6).
+    /// The skipped step's fact is unseen when the battery goes in. The label is VERIFY, as Algorithm 4
+    /// has it, and never UNDONE; the W5 shows meanwhile (invariant 6; INC-50). Whatever the answer,
+    /// `unplug_battery` keeps its done flag, and only the SSD's screw decides whether the W5 stays.
     func testAnUnseenSkippedStepDoesNotDelayTheWarning() throws {
-        var session = try skippingPowerOff(swapSteps)
-        try session.receive(gateOutput(changes: [update("battery_connector", "plugged")], unknown: ["power"]))
-        XCTAssertEqual(session.reports.last?.questions, [])
-        XCTAssertEqual(session.sequencer.value("battery_connector"), .plugged)
-        XCTAssertEqual(try session.run().hazardBanners.count, 1)
+        for (swap, outcome) in [
+            (swapSteps, Sequencer.Answer.Outcome.confirmed), (swapSteps, .rejected),
+            (policySwapSteps, .confirmed), (policySwapSteps, .rejected),
+        ] {
+            let name = "\(swap.count) \(outcome)"
+            var session = try skippingPowerOff(swap)
+            try session.receive(gateOutput(changes: [update("battery_connector", "plugged")], unknown: ["power"]))
+            XCTAssertEqual(session.reports.last?.labels, [.verify], name)
+            XCTAssertEqual(session.sequencer.value("battery_connector"), .plugged, name)
+            XCTAssertEqual(try session.run().hazardBanners.count, 1, name)
+
+            try session.answer(vlm("power", .off, outcome))
+            XCTAssertNotNil(session.sequencer.done[step("unplug_battery")], name)
+            XCTAssertNotNil(session.sequencer.done[step("plug_battery")], name)
+            XCTAssertEqual(session.sequencer.done[step("power_off")], outcome == .confirmed ? .expected : nil, name)
+            XCTAssertEqual(try session.run().hazardBanners.count, swap == swapSteps ? 1 : 0, name)
+        }
     }
 
     /// The exception takes SKIPPED only in reassembly: with a swap step left, one outside the
@@ -282,17 +295,20 @@ final class SequencerReassemblyTests: XCTestCase {
     }
 
     /// Review R2 on #142, under INC-34's `mirror`, where plugging the battery in needs the SSD's screw
-    /// back. A hand reaches for the connector and hides the screw's slot: no question about the
-    /// screw is opened, since the battery's change would wait on it and the W5 with it (invariant 6).
-    func testAHandAtTheConnectorOpensNoQuestionThatDelaysTheWarning() throws {
+    /// back. A hand reaches for the connector and hides the screw's slot, so the VLM is asked about the
+    /// screw. The battery's label waits for that answer, and its W5 does not (invariant 6; INC-50).
+    func testAQuestionFromAHandAtTheConnectorDoesNotDelayTheWarning() throws {
         var session = try PolicySession(graph: try builtGraph(.mirror))
         try session.play(toTheBattery)
         try session.unplugBattery()
         try session.play(swapSteps)
         try session.receive(
             gateOutput(contacts: [touch(1, .hand, "part:battery_connector")], unknown: ["ssd_screw"]))
-        XCTAssertEqual(session.reports.last?.questions, [])
+        XCTAssertEqual(session.reports.last?.questions.map(\.asked), [[fact("ssd_screw"): [.present]]])
         try session.receive(plugged)
+        XCTAssertEqual(session.reports.last?.labels, [.verify])
+        XCTAssertEqual(try session.run().hazardBanners.count, 1)
+        try session.answer(vlm("ssd_screw", .present, .rejected))
         XCTAssertEqual(session.reports.last?.labels, [.outOfOrder])
         XCTAssertEqual(try session.run().hazardBanners.count, 1)
     }
