@@ -153,6 +153,109 @@ final class SequencerRecordTests: XCTestCase {
         XCTAssertEqual(seq.warnings.first?.missing, [step("plug_battery")])
     }
 
+    /// Report 5.6.1, 5.2.3 (INC-41): a RECOVERY STEP that reverses a done step clears its done flag,
+    /// so the refit rule asks for that step again. The battery is plugged in before the SSD screw,
+    /// the path unplugs it and refits the screw, and the cover goes back without the path's last
+    /// step: a deletion, not an expected refit over an unplugged battery.
+    func testARecoveryStepClearsTheDoneFlagOfTheStepItReverses() throws {
+        var seq = try makeSequencer()
+        try seq.playThroughSwap()
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        XCTAssertEqual(seq.done[step("plug_battery")], .skipped)
+        _ = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
+        let closing = try seq.warning(.outOfOrderAttempt)
+        guard case .path(let recovery)? = try makePlanner().fix(for: closing, in: seq) else {
+            return XCTFail("no path")
+        }
+        XCTAssertEqual(recovery.path, ["unplug_battery", "refit_ssd_screw", "plug_battery"].map(step))
+        _ = try seq.follow(recovery)
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        XCTAssertEqual(try seq.answer(vlm("battery_connector", .unplugged, .confirmed)).labels, [.recoveryStep])
+        XCTAssertNil(seq.done[step("plug_battery")])
+        XCTAssertEqual(seq.done[step("unplug_battery")], .recoveryStep)
+        let screw = try seq.receive(gateOutput(changes: [update("ssd_screw", "present", sources: ["crop"])]))
+        XCTAssertEqual(screw.labels, [.recoveryStep])
+        XCTAssertEqual(seq.next, [step("plug_battery")])
+
+        // The path's last step left out.
+        var closed = seq
+        let refit = try closed.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        XCTAssertEqual(refit.labels, [.outOfOrder])
+        XCTAssertEqual(refit.raised.map(\.mistake), [.deletion])
+        XCTAssertEqual(refit.raised.map(\.missing), [[step("plug_battery")]])
+
+        // The path followed to its end: the step later in the plan clears nothing before it, and
+        // the cover is the next expected step.
+        XCTAssertEqual(
+            try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")])).labels, [.recoveryStep])
+        XCTAssertEqual(seq.done[step("unplug_battery")], .recoveryStep)
+        XCTAssertEqual(seq.next, [step("refit_cover")])
+        XCTAssertEqual(
+            try seq.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])])).labels, [.expected])
+        XCTAssertEqual(seq.warnings, [])
+    }
+
+    /// The same with the battery plugged in during the swap: the reversed step belongs to a later
+    /// phase than the current one, and is still asked for again.
+    func testARecoveryStepClearsTheFlagOfAStepOfALaterPhase() throws {
+        var seq = try makeSequencer()
+        try seq.play(accessSteps)
+        try seq.unplugBattery()
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
+        XCTAssertEqual(seq.done[step("plug_battery")], .skipped)
+        XCTAssertEqual(seq.phase, .swap)
+        _ = try seq.receive(gateOutput(contacts: [touch(1, .tool("screwdriver"), "slot:ssd_screw")]))
+        let attempt = try seq.warning(.outOfOrderAttempt)
+        guard case .path(let recovery)? = try makePlanner().fix(for: attempt, in: seq) else {
+            return XCTFail("no path")
+        }
+        XCTAssertEqual(recovery.path, [step("unplug_battery")])
+        _ = try seq.follow(recovery)
+        _ = try seq.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        XCTAssertEqual(try seq.answer(vlm("battery_connector", .unplugged, .confirmed)).labels, [.recoveryStep])
+        XCTAssertNil(seq.done[step("plug_battery")])
+        try seq.play(swapSteps + ["refit_ssd_screw"])
+        XCTAssertEqual(seq.next, [step("plug_battery")])
+    }
+
+    /// Report 5.2.3 (INC-41): the refit waits for `pending fixes: none`, so a SKIPPED step puts
+    /// neither the refit nor a step after it on the pending list. On a graph built under INC-34's
+    /// `copy`, the foot pressed back before the cover skips the refit and the cover screws; all of
+    /// them stay in Next's order, and the cover may still go back.
+    func testASkippedRefitDoesNotWaitForItself() throws {
+        var seq = try makeSequencer(try builtGraph(.copy))
+        try seq.playThroughSwap()
+        try seq.play(["refit_ssd_screw", "plug_battery"])
+        let foot = try seq.receive(gateOutput(changes: [update("foot_rear_left", "attached")]))
+        XCTAssertEqual(foot.labels, [.skipped])
+        XCTAssertEqual(
+            foot.outcomes.first?.missing, ["refit_cover", "refit_screw_1", "refit_screw_2", "refit_screw_3"].map(step))
+        XCTAssertEqual(seq.pending, [])
+        XCTAssertEqual(seq.value("pending_fixes"), .noFixes)
+        XCTAssertEqual(seq.next, [step("refit_cover")])
+        let touched = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
+        XCTAssertEqual(touched.labels, [nil])
+        let refit = try seq.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        XCTAssertEqual(refit.labels, [.expected])
+        XCTAssertEqual(seq.warnings, [])
+        XCTAssertEqual(seq.next, ["refit_screw_1", "refit_screw_2", "refit_screw_3"].map(step))
+    }
+
+    /// The steps before the refit still wait on the pending list, and the refit for them.
+    func testAStepSkippedBeforeTheRefitStillBlocksIt() throws {
+        var seq = try makeSequencer(try builtGraph(.copy))
+        try seq.playThroughSwap()
+        try seq.play(["refit_ssd_screw"])
+        let foot = try seq.receive(gateOutput(changes: [update("foot_rear_left", "attached")]))
+        XCTAssertEqual(foot.labels, [.skipped])
+        XCTAssertEqual(seq.pending, [.skipped(step("plug_battery"))])
+        XCTAssertEqual(seq.value("pending_fixes"), .outstanding)
+        let touched = try seq.receive(gateOutput(contacts: [touch(1, .hand, "part:cover")]))
+        XCTAssertEqual(touched.labels, [.outOfOrderAttempt])
+        XCTAssertEqual(touched.outcomes.first?.mistake, .deletion)
+        XCTAssertEqual(touched.outcomes.first?.missing, [step("plug_battery")])
+    }
+
     /// Report 5.2.2: the cover's change to `released`, or back to `attached` outside reassembly, is
     /// applied as observed but labels no step.
     func testTheCoversInBetweenValueLabelsNothing() throws {

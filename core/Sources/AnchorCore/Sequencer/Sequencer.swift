@@ -372,7 +372,12 @@ public struct Sequencer: Sendable {
         for rule in graph.hazardRules where rule.reassemblyException == completion.step {
             withdrawnExceptions.remove(rule.id)
         }
-        for id in completion.missing where !pending.contains(.skipped(id)) { pending.append(.skipped(id)) }
+        for id in waitingBeforeRefit(completion.missing) where !pending.contains(.skipped(id)) {
+            pending.append(.skipped(id))
+        }
+        if completion.label == .recoveryStep {
+            for id in laterSteps(reversedBy: completion.step) { done[id] = nil }
+        }
         if completion.label == .recoveryStep, let path = recovery?.path, path.first == completion.step,
             let restores = recovery?.restores
         {

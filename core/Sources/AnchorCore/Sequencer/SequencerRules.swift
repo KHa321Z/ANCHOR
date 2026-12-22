@@ -71,6 +71,22 @@ extension Sequencer {
         step.type == .refitCover ? undoneBefore(step) : []
     }
 
+    /// The skipped steps that go on the pending list: M in plan order, up to the first cover refit.
+    /// The refit waits for `pending fixes: none` (5.2.3), so it cannot wait for itself or for a step
+    /// that comes after it (INC-41). Those stay undone, and Next asks for them.
+    func waitingBeforeRefit(_ missing: [StepID]) -> [StepID] {
+        Array(missing.prefix { step($0)?.type != .refitCover })
+    }
+
+    /// The steps after `id` in π that `id` reverses. Done as a RECOVERY STEP, `id` takes back what
+    /// they did, so their done flags are cleared, as UNDONE clears one (Table 5.7, INC-41). A step
+    /// before it in π keeps its flag: there `id` is the plan's own later step, as `plug_battery` is
+    /// after `unplug_battery`, and undoes nothing the plan still needs.
+    func laterSteps(reversedBy id: StepID) -> [StepID] {
+        guard let reversal = step(id) else { return [] }
+        return graph.steps.filter { $0.reversal == id && planOrder($0) > planOrder(reversal) }.map(\.id)
+    }
+
     /// Report 5.7.1: a hard precondition broken is a transposition, except at refitting the cover,
     /// where a step still undone, or a fix still pending, is a deletion.
     func mistake(_ step: Step, unmet: Condition, missing: [StepID]) -> MistakeKind {
