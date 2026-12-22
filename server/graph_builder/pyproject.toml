@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anchor-graph-builder"
+version = "0.1.0"
+description = "ANCHOR graph builder: checks procedure graphs with anchor-validate (GR lane)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# The last three are what contracts/validate.py imports, pinned as in
+# contracts/requirements.txt: the tests patch the C1 fixtures with it.
+test = ["pytest>=8", "jsonschema==4.26.0", "referencing==0.37.0", "PyYAML==6.0.3"]
+
+[tool.setuptools]
+packages = ["anchor_graph_builder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "../../contracts"]
