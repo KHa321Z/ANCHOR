@@ -1,0 +1,13 @@
+# The Blender environment that build_assets.py makes under build/ (AS-02).
+# It is separate because bpy needs NumPy 1 and the mat generator's OpenCV NumPy 2.
+# Licences: bpy GPL-3.0; usd-core TOST-1.0 (Apache-2.0 with a changed trademark
+# clause); numpy BSD-3-Clause; jsonschema, referencing, PyYAML, pytest MIT.
+# None of them ships in the app or in the exported files. The last four keep the
+# versions of contracts/requirements.txt and requirements-dev.txt.
+bpy==4.5.18
+numpy==1.26.4
+usd-core==26.11
+jsonschema==4.26.0
+referencing==0.37.0
+PyYAML==6.0.3
+pytest==9.2.0
