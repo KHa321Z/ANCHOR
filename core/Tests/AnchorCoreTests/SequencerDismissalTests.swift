@@ -99,4 +99,91 @@ final class SequencerDismissalTests: XCTestCase {
         XCTAssertTrue(seq.state.holds(rule.when))
         XCTAssertEqual(try seq.tap(.dismissWarning(track: 9)), Sequencer.Report())
     }
+
+    // MARK: - By the W6's id (issue #128, INC-42)
+
+    /// A W6 for a finished change has no track. The id its card has on screen dismisses it: the
+    /// card goes, and the record and the hazard's W5 stay as they were.
+    func testAFinishedChangesWarningIsDismissedByItsWidgetID() throws {
+        var session = try PolicySession()
+        try session.play(["power_off", "flip_device", "peel_foot"])
+        try session.receive(gateOutput(changes: [update("cover", "removed")]))
+        XCTAssertNil(try XCTUnwrap(session.sequencer.warnings.first).contact)
+        let shown = try session.run()
+        let card = try XCTUnwrap(shown.of(.w6).first)
+        XCTAssertTrue(card.dismissible)
+        XCTAssertEqual(shown.of(.w5).map(\.id), ["hazard.battery_live"])
+
+        let before = session.sequencer
+        try session.tap(.dismissWidget(card.id))
+        let after = session.sequencer
+        XCTAssertEqual(session.reports.last?.disputed.map(\.label), [.outOfOrder])
+        XCTAssertEqual(session.reports.last?.written, [])
+        XCTAssertEqual(after.warnings, [])
+        XCTAssertEqual(after.dismissals, [], "there is no contact whose end would lift it")
+        XCTAssertEqual(after.state, before.state)
+        XCTAssertEqual(after.done, before.done)
+        XCTAssertEqual(after.pending, before.pending)
+        XCTAssertEqual(after.next, before.next)
+        let screen = try session.run()
+        XCTAssertEqual(screen.of(.w6).map(\.id), [])
+        XCTAssertEqual(screen.of(.w5).map(\.id), ["hazard.battery_live"])
+    }
+
+    /// What keeps it away: S holds the change, so reading it again is no change. Doing the action
+    /// again is a new mistake, with a warning and an id of its own.
+    func testADismissedFinishedChangeWarnsAgainOnlyWhenItIsDoneAgain() throws {
+        var seq = try makeSequencer()
+        try seq.play(["power_off", "flip_device"])
+        let out = gateOutput(changes: [update("screw_3", "absent", sources: ["crop"])])
+        let first = try XCTUnwrap(try seq.receive(out).raised.first)
+        XCTAssertEqual(first.label, .outOfOrder)
+        XCTAssertEqual(try seq.tap(.dismissWidget(first.widgetID)).disputed, [first])
+
+        XCTAssertEqual(try seq.receive(out).raised, [])
+        XCTAssertEqual(try seq.receive(gateOutput()).raised, [])
+        XCTAssertEqual(seq.warnings, [])
+
+        _ = try seq.receive(gateOutput(changes: [update("screw_3", "present", sources: ["crop"])]))
+        let again = try XCTUnwrap(try seq.receive(out).raised.first)
+        XCTAssertEqual(again.step, first.step)
+        XCTAssertNotEqual(again.widgetID, first.widgetID)
+        XCTAssertEqual(try seq.tap(.dismissWidget(first.widgetID)), Sequencer.Report(), "the old id is outdated")
+        XCTAssertTrue(seq.warnings.contains(again))
+    }
+
+    /// By id, only the named W6 of a contact goes, and it stays away until that contact ends, as
+    /// for a dismissal by track.
+    func testDismissalByIDTakesOneWarningAndHoldsItWhileItsContactLasts() throws {
+        var seq = try screwThreeIn()
+        let seam = touch(1, .tool("plastic_pry_tool"), "edge:front")
+        let screw = touch(1, .tool("plastic_pry_tool"), "slot:screw_3")
+        let raised = try seq.receive(gateOutput(contacts: [seam, screw])).raised
+        XCTAssertEqual(raised.map(\.label), [.outOfOrderAttempt, .wrongExecution])
+        let attempt = try XCTUnwrap(raised.first)
+        XCTAssertEqual(try seq.tap(.dismissWidget(attempt.widgetID)).disputed, [attempt])
+        XCTAssertEqual(seq.warnings.map(\.label), [.wrongExecution])
+
+        XCTAssertEqual(try seq.receive(gateOutput(contacts: [seam])).raised, [])
+        _ = try seq.receive(gateOutput(ended: [Gate.ContactEnd(track: 1, region: "edge:front")]))
+        XCTAssertEqual(try seq.receive(gateOutput(contacts: [seam])).raised.map(\.label), [.outOfOrderAttempt])
+    }
+
+    /// An id that names no standing W6 does nothing: unknown, already dismissed, a hazard's W5, the
+    /// tool shown beside a W6, or the sequencer's bare number.
+    func testAnIDThatNamesNoWarningIsHarmless() throws {
+        var seq = try makeSequencer()
+        try seq.play(["power_off", "flip_device", "peel_foot"])
+        let warning = try XCTUnwrap(try seq.receive(gateOutput(changes: [update("cover", "removed")])).raised.first)
+        let state = seq.state
+        for id in ["", "warning.99", "hazard.battery_live", "\(warning.widgetID).W3", "\(warning.id)", "vlm.1.0"] {
+            XCTAssertEqual(try seq.tap(.dismissWidget(id)), Sequencer.Report(), id)
+        }
+        XCTAssertEqual(seq.warnings, [warning])
+        _ = try seq.tap(.dismissWidget(warning.widgetID))
+        XCTAssertEqual(try seq.tap(.dismissWidget(warning.widgetID)), Sequencer.Report())
+        XCTAssertEqual(seq.state, state)
+        let rule = try XCTUnwrap(seq.graph.hazardRules.first)
+        XCTAssertTrue(seq.state.holds(rule.when))
+    }
 }

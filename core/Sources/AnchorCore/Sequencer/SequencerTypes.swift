@@ -67,6 +67,18 @@ extension Sequencer {
         case confirmValue(FactID, FactValue)
         /// Dismisses the corrective warnings (W6) caused by the contact of this track (FR-11).
         case dismissWarning(track: Int)
+        /// Dismisses the one corrective warning shown under this C10 widget id. It also reaches a
+        /// warning for a finished change, which has no track (FR-11, INC-42).
+        case dismissWidget(String)
+
+        /// Whether this tap dismisses `warning`.
+        func dismisses(_ warning: Warning) -> Bool {
+            switch self {
+            case .dismissWarning(let track): warning.contact?.track == track
+            case .dismissWidget(let id): warning.widgetID == id
+            case .markDone, .confirmValue: false
+            }
+        }
     }
 
     /// A question to the VLM (report 5.8, Table 5.9). The facts it names wait, and the gate leaves
@@ -149,6 +161,10 @@ extension Sequencer {
         public let missing: [StepID]
         /// The contact that caused it; nil for a finished change.
         public let contact: Gate.ContactEvent?
+
+        /// The id of its W6 in C10, as the trigger policy writes it. No id is used twice in a
+        /// session, so one from an earlier screen never names a later warning.
+        var widgetID: String { "warning.\(id)" }
     }
 
     /// A warning the user dismissed, kept until the contact that caused it ends (5.6.5).
