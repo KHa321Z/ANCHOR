@@ -151,6 +151,29 @@ final class SequencerHazardStartTests: XCTestCase {
         }
     }
 
+    /// Both halves of the hazard wait, each on its own question: the cover, closed over an unplugged
+    /// battery and opened again while a refitted screw is unseen, then the battery. Neither starts the
+    /// hazard alone; together they do, and answering one question at a time does not end it.
+    func testTwoWaitingChangesThatStartAHazardTogetherWarnAtOnce() throws {
+        var session = try swapDone()
+        try session.receive(gateOutput(changes: [update("cover", "attached", sources: ["depth"])]))
+        try session.receive(gateOutput(changes: [update("screw_3", "present", sources: ["crop"])]))
+        try session.receive(
+            gateOutput(changes: [update("cover", "removed", sources: ["depth"])], unknown: ["screw_3"]))
+        XCTAssertEqual(session.reports.last?.labels, [.verify])
+        XCTAssertTrue(try session.run().hazardBanners.isEmpty)
+        try session.receive(
+            gateOutput(changes: [update("battery_connector", "plugged")], unknown: ["screw_3", "ssd_screw"]))
+        XCTAssertEqual(session.reports.last?.labels, [.verify])
+        XCTAssertEqual(session.sequencer.questions.count, 2)
+        try assertHazard(&session)
+        try session.answer(vlm("screw_3", .absent, .confirmed))
+        try assertHazard(&session)
+        try session.answer(vlm("ssd_screw", .present, .rejected))
+        try assertHazard(&session)
+        XCTAssertEqual(session.sequencer.questions, [])
+    }
+
     // MARK: - While the label waits
 
     /// The hazard ends as strictly as any other (invariant 5): the cover closed over it asks the VLM,
