@@ -281,6 +281,48 @@ final class ReplayCommandTests: XCTestCase {
         }
     }
 
+    // MARK: - Dismissal by a warning's id (issue #128, INC-42)
+
+    /// The contract's stream for issue #128: the cover comes off with its screws recorded present,
+    /// so the W6 is for a finished change and has no track. The tap names it by the id the card had
+    /// in the timeline. The W6 goes, stays gone while the cover is read as off, and is logged as
+    /// disputed once; the hazard stays, and the rest of the log is as if no W6 had been named.
+    func testAWarningWithNoTrackIsDismissedByTheIDOnScreen() throws {
+        let stream = try Self.file("contracts/fixtures/observations/valid/dismiss-by-id.jsonl")
+        let outdated = String(decoding: stream, as: UTF8.self)
+            .replacingOccurrences(of: #""warning.1""#, with: #""warning.99""#)
+        files.contents["outdated.jsonl"] = Data(outdated.utf8)
+        files.contents["dismiss.jsonl"] = stream
+        func ids(_ snapshot: Line?, _ widgetClass: String) -> [String] {
+            (snapshot?["widgets"] as? [Line] ?? []).filter { $0["class"] as? String == widgetClass }
+                .compactMap { $0["id"] as? String }
+        }
+
+        let kept = try replay("storage.json", "outdated.jsonl")
+        let keptLog = try logLines()
+        XCTAssertEqual(ids(kept.widgets.last, "W6"), ["warning.1"], "an id that names no warning changes nothing")
+        XCTAssertEqual(events(kept.log, "warning_disputed").count, 0)
+
+        let (log, widgets) = try replay("storage.json", "dismiss.jsonl")
+        let shown = widgets.filter { ids($0, "W6") == ["warning.1"] }
+        XCTAssertEqual(shown.first?["t"] as? Double, 5.5)
+        XCTAssertEqual(widgets.last?["t"] as? Double, 7)
+        XCTAssertEqual(ids(widgets.last, "W6"), [])
+        XCTAssertEqual(ids(widgets.last, "W5"), ["hazard.battery_live"])
+        XCTAssertEqual(events(log, "warning").count, 1)
+        let disputed = events(log, "warning_disputed")
+        XCTAssertEqual(disputed.compactMap { $0["t"] as? Double }, [7])
+        XCTAssertEqual(disputed.first?["label"] as? String, "out_of_order")
+        XCTAssertEqual(disputed.first?["step"] as? String, "pry_cover")
+        XCTAssertEqual(try logLines().filter { !$0.contains("warning_disputed") }, keptLog)
+    }
+
+    /// The last replay's log, without its header, which names the stream by its hash.
+    private func logLines() throws -> [String] {
+        String(decoding: try XCTUnwrap(files.contents["log.jsonl"]), as: UTF8.self)
+            .components(separatedBy: "\n").dropFirst().map { $0 }
+    }
+
     // MARK: - Review round 1 on #134
 
     /// The lines of a clear reading, seen for half a second, longer than `t_conf`. `contact` is a
@@ -403,9 +445,16 @@ final class ReplayCommandTests: XCTestCase {
         func tap(_ t: Double, _ step: String) -> String {
             #"{"type":"tap","t":\#(t),"action":"mark_done","step":"\#(step)"}"#
         }
+        func version(_ version: String) -> Data {
+            let old = #""schema_version":"0.1.0""#
+            let new = #""schema_version":"\#(version)""#
+            return Data(String(decoding: stream([]), as: UTF8.self).replacingOccurrences(of: old, with: new).utf8)
+        }
         for (name, data, place) in [
             ("another graph's", try XCTUnwrap(files.contents["captive.jsonl"]), ":1: read against graph"),
             ("no created_at", stream([], header: ""), ":1: no created_at"),
+            ("another version's", version("0.3.0"), ":1: C2 0.3.0 is not"),
+            ("an empty dismissal", stream([#"{"type":"tap","t":1,"action":"dismiss_warning"}"#]), ":2: not a C2 line"),
             ("not JSON", stream([tap(1, "power_off"), "{"]), ":3: not a C2 line"),
             ("an unknown type", stream([#"{"type":"note","t":1}"#]), ":2: not a C2 line"),
             ("time going back", stream([tap(2, "power_off"), tap(1, "flip_device")]), ":3: refused"),

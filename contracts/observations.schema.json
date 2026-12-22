@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/KHa321Z/ANCHOR/raw/main/contracts/observations.schema.json",
   "title": "C2 Observations",
-  "description": "One line of an observation stream (JSON Lines): what perception reports per frame (report 5.4, Table 6.1), plus the user's taps and the VLM's answers about facts, so that anchor-replay can run a clip without a device. The first line is a header. Every fact reading names the signals it came from (D15); a screw slot's reading is as D20 defines it, from the detector or a crop (INC-01, INC-02). Holds no images, so streams may be committed as test fixtures (AGENTS.md Section 10). Contract version 0.1.0.",
+  "description": "One line of an observation stream (JSON Lines): what perception reports per frame (report 5.4, Table 6.1), plus the user's taps and the VLM's answers about facts, so that anchor-replay can run a clip without a device. The first line is a header. Every fact reading names the signals it came from (D15); a screw slot's reading is as D20 defines it, from the detector or a crop (INC-01, INC-02). Holds no images, so streams may be committed as test fixtures (AGENTS.md Section 10). Contract version 0.2.0.",
   "x-contract": "C2",
-  "x-version": "0.1.0",
+  "x-version": "0.2.0",
   "type": "object",
   "required": ["type"],
   "properties": {"type": {"enum": ["header", "frame", "tap", "vlm"]}},
@@ -35,9 +35,9 @@
       "properties": {
         "type": {"const": "header"},
         "schema_version": {
-          "description": "The version of C2 this file was written against. Any 0.1.x reads under schema 0.1 (x-version); see the evolution rule in ADR-BOOT-03-contract-conventions.",
+          "description": "The version of C2 this file was written against. 0.2 only adds to 0.1: a `dismiss_warning` may name a warning, and then needs no track. So a 0.1.x file still reads under this schema and means the same (INC-42); a file with a `warning` is written as 0.2.x. Otherwise the evolution rule in ADR-BOOT-03-contract-conventions holds.",
           "type": "string",
-          "pattern": "^0\\.1\\.[0-9]+$"
+          "pattern": "^0\\.[12]\\.[0-9]+$"
         },
         "clip_id": {
           "description": "The C4 clip these observations were read from, or the session id on the device.",
@@ -246,13 +246,21 @@
         "type": {"const": "tap"},
         "t": {"$ref": "#/$defs/t"},
         "action": {
-          "description": "mark_done confirms a displayed step (FR-07; for a `loosen_captive_fastener` step it sets `loosened`, report 5.6.4); confirm_value answers a question the VLM could not settle (report 5.8.4) and carries the fact's kind, so the value is checked against Table 5.3; dismiss_warning disputes a W6 (FR-11).",
+          "description": "mark_done confirms a displayed step (FR-07; for a `loosen_captive_fastener` step it sets `loosened`, report 5.6.4); confirm_value answers a question the VLM could not settle (report 5.8.4) and carries the fact's kind, so the value is checked against Table 5.3; dismiss_warning disputes a W6 (FR-11), named by `warning`, by `track`, or by both.",
           "enum": ["mark_done", "confirm_value", "dismiss_warning"]
         },
         "step": {"$ref": "vocabulary.schema.json#/$defs/id"},
         "fact": {"$ref": "vocabulary.schema.json#/$defs/id"},
         "value": {"$ref": "vocabulary.schema.json#/$defs/fact_value"},
-        "track": {"description": "The contact whose W6 is dismissed.", "type": "integer", "minimum": 0},
+        "track": {
+          "description": "The contact whose W6s are dismissed, all of them. Not used when `warning` is given.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "warning": {
+          "description": "The one W6 that is dismissed: its widget `id` as received in C10. The only way to dismiss a W6 raised for a finished change, which has no contact and so no track (INC-42). An id that names no standing warning of the sequencer changes nothing.",
+          "$ref": "widget-commands.schema.json#/$defs/command/properties/id"
+        },
         "kind": {
           "description": "The fact's kind, for confirm_value.",
           "$ref": "vocabulary.schema.json#/$defs/fact_kind"
@@ -271,7 +279,11 @@
             "$ref": "vocabulary.schema.json#/$defs/value_for_kind"
           }
         },
-        {"if": {"properties": {"action": {"const": "dismiss_warning"}}}, "then": {"required": ["track"]}},
+        {
+          "if": {"properties": {"action": {"const": "dismiss_warning"}}},
+          "then": {"anyOf": [{"required": ["warning"]}, {"required": ["track"]}]},
+          "else": {"not": {"required": ["warning"]}}
+        },
         {
           "if": {"properties": {"value": {"const": "loosened"}}, "required": ["value"]},
           "then": {"required": ["captive"], "properties": {"kind": {"const": "fastener"}}}
