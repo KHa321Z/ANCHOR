@@ -163,12 +163,7 @@ public struct Sequencer: Sendable {
             report.outcomes.append(Outcome(.noChange))
         }
         classify(delta, answered: [], &report)
-        for change in seen {
-            guard let index = openQuestion(on: change.fact) else { continue }
-            inquiries[index].deferred[change.fact] = change
-            let settled = Settled(value: change.value, holds: true, confidence: change.confidence, origin: .gate)
-            settle(index, change.fact, settled, &report)
-        }
+        for change in seen { settle(by: change, &report) }
         return finish(report, doneBefore: doneBefore, started: started)
     }
 
@@ -181,14 +176,21 @@ public struct Sequencer: Sendable {
             guard let marked = step(id) else { throw InputError.unknownStep(id.rawValue) }
             let waiting = waitingFacts
             var delta: [Change] = []
-            for fact in marked.eff.keys.sortedByID() where !waiting.contains(fact) {
+            var starting: [Change] = []
+            for fact in marked.eff.keys.sortedByID() {
                 guard let value = marked.eff[fact] else { continue }
                 let change = tapped(fact, value)
+                if waiting.contains(fact) {
+                    // Only a tap that starts a hazard settles a question about its fact (INC-50).
+                    if hazardStarting([fact: change]).contains(change) { starting.append(change) }
+                    continue
+                }
                 held[fact] = nil  // the user's word lifts a hold
                 if state[fact]?.value == value { write(fact, observed(change), &report) } else { delta.append(change) }
             }
-            if delta.isEmpty { report.outcomes.append(Outcome(.noChange)) }
+            if delta.isEmpty, starting.isEmpty { report.outcomes.append(Outcome(.noChange)) }
             classify(delta, answered: [], &report)
+            for change in starting { settle(by: change, &report) }
 
         case .confirmValue(let fact, let value):
             try check(fact, value)
@@ -490,6 +492,16 @@ public struct Sequencer: Sendable {
         inquiries.firstIndex { $0.question.asked[fact] != nil && $0.answers[fact] == nil }
     }
 
+    /// Settles the question about a hazard's fact with a change of that fact itself: a clear reading of
+    /// the gate, or a tap that starts the hazard (INC-50).
+    private mutating func settle(by change: Change, _ report: inout Report) {
+        guard let index = openQuestion(on: change.fact) else { return }
+        inquiries[index].deferred[change.fact] = change
+        let settled = Settled(
+            value: change.value, holds: true, confidence: change.confidence, origin: change.origin)
+        settle(index, change.fact, settled, &report)
+    }
+
     /// Records a settled answer. Once every fact of the question is settled, confirmed values are
     /// applied as observed, through Algorithm 4 when they change S; rejected ones keep S and hold
     /// the gate's change; the other waiting changes are labelled from the new S (Table 5.7, VERIFY).
@@ -543,9 +555,12 @@ public struct Sequencer: Sendable {
                 held[fact] = agreeing.value
             }
         }
+        // An answer cannot say when a part inside changed: before the battery went in, or after, over a
+        // live one. The warning wins, and the exception is withdrawn (5.9.1; INC-50, review R1 on #143).
+        let undated = inquiry.replaced.isEmpty ? [] : batch.map(\.fact).filter { inquiry.replaced[$0] == nil }
         batch += deferred.keys.sortedByID().compactMap { deferred[$0] }
         classify(batch, answered: Set(inquiry.question.asked.keys), &report)
-        withdrawExceptions(ifInside: inquiry.touchedInside)
+        withdrawExceptions(ifInside: inquiry.touchedInside + undated)
     }
 
     /// Writes to S every waiting change that starts a hazard, so that its W5 shows now (5.9.1, invariant
