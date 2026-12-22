@@ -1,4 +1,4 @@
-"""Tests for the 3D assets (AS-02), without Blender and without the network.
+"""Tests for the 3D assets (AS-02, AS-03), without Blender and without the network.
 
 They read the committed files in ``assets/`` back, and then break copies on purpose to
 show that the checks notice. The scripts are in ``tools/blender/``; the tests are here
@@ -92,16 +92,21 @@ def test_both_formats_hold_the_same_shape(name):
 # --- Names --------------------------------------------------------------------------
 
 
-def test_tools_are_the_ones_the_contract_names():
+def test_assets_are_the_ones_the_contract_names():
     """No invented name: names, classes and motions are C8's fixture's."""
-    fixture = {
-        a["name"]: a for a in manifest_of(C8_FIXTURE)["assets"] if a["kind"] == "tool"
-    }
-    tools = {n: s for n, s in SPECS.items() if s["kind"] == "tool"}
-    assert tools.keys() == fixture.keys()
-    for name, spec in tools.items():
-        assert spec["detector_class"] == fixture[name]["detector_class"]
-        assert spec["motions"] == fixture[name]["motions"]
+    fixture = {a["name"]: a for a in manifest_of(C8_FIXTURE)["assets"]}
+    assert SPECS.keys() == fixture.keys()
+    for name, spec in SPECS.items():
+        for key in ("kind", "detector_class", "motions"):
+            assert spec.get(key) == fixture[name].get(key), (name, key)
+
+
+def test_every_motion_kind_has_one_asset():
+    """C10's W2 names one motion asset for a step's motion (report 5.10.3)."""
+    vocabulary = manifest_of(ROOT / "contracts/vocabulary.schema.json")
+    kinds = vocabulary["$defs"]["motion"]["properties"]["kind"]["enum"]
+    drawn = [m for s in SPECS.values() if s["kind"] == "motion" for m in s["motions"]]
+    assert sorted(drawn) == sorted(kinds)
 
 
 def manifest_of(path):
@@ -187,6 +192,67 @@ def test_the_triangle_limit_is_exclusive():
     check(good(), SPUDGER, limit=count + 1)
     with pytest.raises(AssetError, match="limit"):
         check(good(), SPUDGER, limit=count)
+
+
+# --- Arrows and markers -------------------------------------------------------------
+
+
+def points_of(name):
+    mesh = shapes.build(SPECS[name], CONFIG["ring_points"])
+    return np.array(mesh.vertices) * 1000, np.array(mesh.triangles)
+
+
+@pytest.mark.parametrize(
+    "name", [n for n, s in SPECS.items() if s["kind"] != "tool" and n != "pry_wedge"]
+)
+def test_arrows_and_markers_stand_on_the_face(name):
+    vertices, _ = points_of(name)
+    assert vertices[:, 1].min() == 0
+
+
+def test_arrows_point_where_the_app_expects():
+    straight, _ = points_of("straight_arrow")
+    assert straight[:, 0].min() == 0  # the tail is at the origin
+    assert (straight[straight[:, 0] == straight[:, 0].max()][:, 2] == 0).all()
+    lift, _ = points_of("lift_arrow")
+    top = lift[lift[:, 1] == lift[:, 1].max()]
+    assert np.abs(top[:, [0, 2]]).max() < 0.2
+
+
+def test_curved_arrow_turns_counterclockwise_seen_from_above():
+    """From the middle of the tail to the point, about +Y. The user looks down -Y and
+    sees +X to the right and -Z up, so counterclockwise is a positive turn there."""
+    vertices, _ = points_of("curved_arrow")
+    arc = SPECS["curved_arrow"]["parts"][0]["arc"]
+    # The last pair of the band is one point, the arrow's; the pair before it is the
+    # base of the head.
+    tip, base = vertices[-1], vertices[-8:-4].mean(axis=0)
+    turn = base[0] * -(tip[2] - base[2]) - -base[2] * (tip[0] - base[0])
+    assert turn > 0
+    assert np.hypot(base[0], base[2]) == pytest.approx(arc["radius"], abs=0.01)
+
+
+def test_pry_wedge_is_thin_at_the_origin():
+    vertices, _ = points_of("pry_wedge")
+    assert vertices[:, 0].max() == 0
+    thin = np.ptp(vertices[vertices[:, 0] == 0][:, 1])
+    thick = np.ptp(vertices[vertices[:, 0] == vertices[:, 0].min()][:, 1])
+    assert thin < thick / 10
+
+
+def test_plates_have_no_triangle_without_area():
+    for name in SPECS:
+        vertices, triangles = points_of(name)
+        a, b, c = (vertices[triangles[:, k]] for k in range(3))
+        areas = np.linalg.norm(np.cross(b - a, c - a), axis=1)
+        assert areas.min() > 0, name
+
+
+def test_only_a_tool_has_a_real_size():
+    with pytest.raises(shapes.ConfigError, match="size_mm"):
+        shapes.build({**SPECS["ring"], "size_mm": SPUDGER["size_mm"]}, 48)
+    with pytest.raises(shapes.ConfigError, match="size_mm"):
+        shapes.build({k: v for k, v in SPUDGER.items() if k != "size_mm"}, 48)
 
 
 # --- The checks notice a bad file ---------------------------------------------------
