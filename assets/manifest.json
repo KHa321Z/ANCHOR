@@ -5,7 +5,7 @@
     "tool": "blender",
     "version": "4.5.18",
     "script": "tools/blender/build_assets.py",
-    "code_revision": "3cb56acfb123b96d6b3144c5bfa679b8e7798279"
+    "code_revision": "d6752c644a5a5b40b592f66d0b8c2f166f0db95d"
   },
   "dimensions": "nominal",
   "assets": [
@@ -238,14 +238,14 @@
       "files": {
         "usdz": {
           "path": "motions/curved_arrow.usdz",
-          "sha256": "3fe1105e863b54899901e95e262098fce3d280a01b3ed38d43ccc4a50e9e8cdd"
+          "sha256": "c774a6c1ff5e472eccec05bb62a53a472875dfc9d099f94ec10162260c5b67b6"
         },
         "glb": {
           "path": "motions/curved_arrow.glb",
-          "sha256": "7aaf4671a83749b37ea196ece64de88957183183e76aec74bfcd9e9aaf087d76"
+          "sha256": "c0024097d7a16aef8caa0cab557837142236e4c95df2dee31ea64d5514f3fb51"
         }
       },
-      "triangles": 272,
+      "triangles": 268,
       "size_m": {
         "x": 0.0223122,
         "y": 0.0012,
