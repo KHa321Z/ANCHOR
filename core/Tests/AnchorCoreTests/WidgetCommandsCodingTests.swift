@@ -137,7 +137,8 @@ enum WidgetScreens {
             ("step", try step()), ("stall", try stall()), ("corrective", try corrective()),
             ("wrong-tool", try wrongTool()), ("pending", try pending()), ("hazard", try hazard()),
             ("untrusted", try untrusted()), ("step-note", try stepNote()), ("reminder", try reminder()),
-            ("answer", try answer()),
+            ("answer", try answer()), ("move-camera", try moveCamera()), ("ask-tap", try askTap()),
+            ("second-stall", try secondStall()),
         ]
     }
 
@@ -205,6 +206,27 @@ enum WidgetScreens {
         try session.play(policySwapSteps)
         try session.receive(gateOutput(changes: [update("battery_connector", "plugged")]))
         return try session.run()
+    }
+
+    /// The battery's unplugging, which the VLM could not confirm, under its hazard banner.
+    static func moveCamera() throws -> WidgetCommands {
+        var session = try PolicySession()
+        try session.play(toTheBattery)
+        try session.receive(gateOutput(changes: [update("battery_connector", "unplugged")]))
+        return try session.run(moveCamera: session.sequencer.questions)
+    }
+
+    /// The cover pried at while its screws cannot be seen, and the VLM asked twice.
+    static func askTap() throws -> WidgetCommands {
+        var session = try PolicySession()
+        try session.pryWithHiddenScrews()
+        return try session.run(askTap: session.sequencer.questions)
+    }
+
+    static func secondStall() throws -> WidgetCommands {
+        var session = try PolicySession()
+        try session.tryToPry()
+        return try session.run(secondStall: true)
     }
 
     /// A VLM answer that proposes one widget of each class.
