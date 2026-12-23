@@ -1,9 +1,12 @@
 """Split enforcement: never by frame (AGENTS.md Section 10, report 7.1.2, step 5).
 
-Each image belongs to a group: one device, one stretch of video, one set of
-near-duplicates or one original image. A group lies in one split only. Similar images
-in different splits are a leak even when their groups differ. An old dataset that leaks
-loads only if its spec declares the leak, with the exact counts.
+Each image belongs to a group: one device, one recording, one stretch of video, one set
+of near-duplicates or one original image. A group lies in one split only, and so does an
+original image. Similar images in different splits are a leak even when their groups
+differ. An old dataset that leaks loads only if its spec declares exactly that leak.
+
+What this cannot see: a wrong group. Frames named like photos, or photos of one session
+declared as separate originals, pass unless they look alike to the difference hash.
 """
 
 import re
@@ -19,7 +22,18 @@ from anchor_ml.datasets.convert import DataError
 RULES = Path(__file__).resolve().parents[2] / "datasets" / "rules.yaml"
 SPLITS = ("train", "tune", "test")
 # There is no "frame" here: a split by frame cannot be declared.
-UNITS = ("device", "video_stretch", "near_duplicate_group", "original_image")
+# A recording is one whole video or one session of photos.
+UNITS = (
+    "device",
+    "recording",
+    "video_stretch",
+    "near_duplicate_group",
+    "original_image",
+)
+# Names such as clip_mp4-0009, frame_0100 and g14_frame_12.
+FRAME_NAME = re.compile(
+    r"(^|[_-])(frames?|mp4|mov|avi|mkv|webm|m4v)[_-]?\d+", re.IGNORECASE
+)
 STRETCH_MARK = "@"  # a stretch's group is <video>@<number of the stretch>
 
 
@@ -41,11 +55,14 @@ class GroupRule:
 
     ``pattern`` must match all of ``<group in the annotation file>/<original name>``.
     Its group ``unit`` names the device, video or image, and ``frame`` the frame number.
+    Images named like video frames need the unit ``video_stretch``, or a reason in
+    ``frames_because``.
     """
 
     pattern: str
     unit: str
     stretch: int = 0
+    frames_because: str = ""
 
     def __post_init__(self) -> None:
         if self.unit not in UNITS:
@@ -75,6 +92,11 @@ def group_of(
             stretch = int(m["frame"]) // rule.stretch
             return f"{m['unit']}{STRETCH_MARK}{stretch}", f"{m['unit']}/{m['frame']}"
         if m:
+            if FRAME_NAME.search(original) and not rule.frames_because:
+                raise SplitError(
+                    f"{original} looks like a frame of video: split it by "
+                    f"video_stretch, not by {rule.unit}, or give frames_because"
+                )
             return m["unit"], original
     raise SplitError(f"no group rule matches {labelled}/{original}")
 
@@ -87,33 +109,38 @@ def _in_several(pairs: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
 
 
 def check_groups(
-    rows: Iterable[tuple[str, str, str]], known: Iterable[str] = ()
+    rows: Iterable[tuple[str, str, str]],
+    known: Iterable[str] = (),
+    known_originals: Iterable[str] = (),
 ) -> None:
     """Reject a split by frame. ``rows`` holds (split, group, original image).
 
-    ``known`` lists the groups that an old dataset is known to leak. They must be
-    exactly the ones that do; an original image may never lie in two splits.
+    ``known`` and ``known_originals`` list the groups and the original images that an
+    old dataset is known to leak. They must be exactly the ones that do.
     """
     rows = list(rows)
     odd = {r[0] for r in rows} ^ set(SPLITS)
     if odd:
         raise SplitError(f"a dataset has exactly the splits {SPLITS}; see {odd}")
-    known = set(known)
-    leaked = leaked_groups((r[0], r[1]) for r in rows)
-    for what, bad in (
-        ("groups lie in more than one split", leaked.keys() - known),
-        ("groups declared as leaked lie in one split", known - leaked.keys()),
-        (
-            "original images lie in more than one split",
-            _in_several((r[2], r[0]) for r in rows).keys(),
-        ),
+    for what, column, declared in (
+        ("groups", 1, set(known)),
+        ("original images", 2, set(known_originals)),
     ):
-        if bad:
-            raise SplitError(f"{len(bad)} {what}: {', '.join(sorted(bad)[:5])}")
+        leaked = leaked_groups((r[0], r[column]) for r in rows).keys()
+        for problem, bad in (
+            ("lie in more than one split", leaked - declared),
+            ("declared as leaked lie in one split", declared - leaked),
+        ):
+            if bad:
+                some = ", ".join(sorted(bad)[:5])
+                raise SplitError(f"{len(bad)} {what} {problem}: {some}")
 
 
 def leaked_groups(rows: Iterable[tuple[str, str]]) -> dict[str, dict[str, int]]:
-    """Groups in more than one split, with their images per split."""
+    """Groups in more than one split, with their images per split.
+
+    ``rows`` holds (split, group). It serves for original images in the same way.
+    """
     rows = list(rows)
     counts = Counter(rows)
     bad = _in_several((group, split) for split, group in rows)

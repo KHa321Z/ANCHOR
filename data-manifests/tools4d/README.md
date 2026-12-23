@@ -17,7 +17,7 @@ Every URL is https://universe.roboflow.com/ and the project's name. Licences are
 | `lenovo-g50-80` | `mhosseinhi-fh4i6/auto-exkxv` v7, `mhosseinhi/lenovo_g50-0gscz-gvpst` v6 | CC BY 4.0 | 100 frames of video |
 | `del-lzmeu` | `mhosseinhi/del-lzmeu` v16 | CC BY 4.0 | 100 frames of video |
 | `a-j01bv` | `s0meb0dy/a-j01bv` v15: one phone teardown video | CC BY 4.0 | 100 frames of video |
-| `alimwhe` | `ahmad-ali-dwil-zaydi/alimwhe` v2: guitar picks | CC BY 4.0 | near-duplicates |
+| `alimwhe` | `ahmad-ali-dwil-zaydi/alimwhe` v2: guitar picks | CC BY 4.0 stated, **doubtful** (below) | near-duplicates |
 | `ball_scratch` | `microfludics/ball_scratch` v2 | CC BY 4.0 | 100 frames of video |
 | `dataset-for-disassembly-tools` | `tchimnang-gmail-com/dataset-for-disassembly-tools` v22 | CC BY 4.0 | near-duplicates |
 | `hands-and-tools-kxe4q` | `sap-mal-eyd7g/hands-and-tools-kxe4q` v2 | CC BY 4.0 | near-duplicates |
@@ -25,7 +25,7 @@ Every URL is https://universe.roboflow.com/ and the project's name. Licences are
 | `object-detect1` | `phap-nguyen-g661m/object-detect1` v1 | CC BY 4.0 | 100 frames of video |
 | `realsense_yolo` | `practice-whiap/realsense_yolo` v1 | CC BY 4.0 | near-duplicates |
 | `scissor-tweezer-detection-2` | `ppt3/scissor-tweezer-detection-2` v1 | CC BY 4.0 | 100 frames of video, or near-duplicates |
-| `screwdriver-detection-yysmk` | `jurgens-workspace-9hghh/screwdriver-detection-yysmk` v2 | CC BY 4.0 | 100 frames of video, or near-duplicates |
+| `screwdriver-detection-yysmk` | `jurgens-workspace-9hghh/screwdriver-detection-yysmk` v2 | CC BY 4.0 | 100 frames of video, photo session, or near-duplicates |
 | `surgical-tool-testing` | `vigilensai-research/surgical-tool-testing` v3 | Public Domain | near-duplicates |
 | `tool-8ynuo` | `cv-svfak/tool-8ynuo` v3 | CC BY 4.0 | near-duplicates |
 | `tools-mvr5d` | `alexis-casillas-r8nbd/tools-mvr5d` v2 | Public Domain | near-duplicates |
@@ -38,6 +38,7 @@ Every URL is https://universe.roboflow.com/ and the project's name. Licences are
 | `interaction-detection` | `interaction-detection/interaction-detection` v4 | CC BY 4.0 | 100 frames of video; test only |
 
 - **iFixit:** no file name mentions it. The images were not checked by eye for this.
+- **`alimwhe` holds pictures that the uploader cannot license:** many carry the watermark of Alamy, iStock, Getty Images, Shutterstock or Vecteezy (such as `pick_016`, `pick_011`, `pick_052`, `pick_050` and `pick_046`).
 - `a-j01bv` is a video titled "What if your phone arrived like this? OnePlus 9 Pro Teardown", and the shop-style photos of `mechanical-tools-10000` look collected from the web, so the uploaders may not be able to license them.
 
 ## Splits
@@ -104,22 +105,25 @@ Printed by `python -m anchor_ml.datasets load tools4d`.
 | **test** | all | 3369 | 1114 | 280 | 79 | 72 |
 
 - `interaction-detection` is labelled for manual screwdrivers only. Score it on `screwdriver` alone; 2,126 of its 3,056 images have none.
-- **The hand-held test does not leak**: no near-duplicate in train or tune, and no other image of its project is used.
+- **No leak was found in the hand-held test**: no near-duplicate in train or tune, and no other image of its project is used.
 
-**The original tool test leaks.** Frames of the same clips are in training and in the test. The lab grouped them by difference hash, which separates frames of one clip.
+**The original tool test leaks: at least 114 of its 313 images.** Frames of the same clips, and photos of the same sessions, are in training and in the test. The lab grouped them by difference hash, which separates frames of one clip.
 
-| Clip (from the file names) | Train | Tune | Test |
+| Clip or session (from the file names) | Train | Tune | Test |
 | --- | ---: | ---: | ---: |
 | `a-j01bv`: the phone teardown | 143 | 18 | 50 |
 | `ball_scratch`: two clips | 91 | 0 | 38 |
 | `scissor-tweezer-detection-2`: `frame_*` | 156 | 134 | 9 |
 | `screwdriver-detection-yysmk`: `frame_*` | 343 | 49 | 7 |
+| `screwdriver-detection-yysmk`: photos named by date | 371 | 40 | 8 |
 | `object-detect1`: `frame*` | 83 | 15 | 2 |
 | `scissor-tweezer-detection-2`: `Tweezer_frame_*` | 63 | 6 | 0 |
 
-- 88 test images (the first two rows) are certainly from clips in training. The 18 below them are probably so: a name like `frame_0328` does not say which clip it is from. Together they are 106 of the 313 original test images.
+- **91 are certain** by file name: the first two rows, and 3 photos taken 11 to 20 seconds from a training photo.
+- **23 are probable:** 18 frames, since a name like `frame_0328` does not say which clip it is from, and 5 photos whose names give the day but no time; by eye they show the same hand, tool and places as training photos.
+- The count is a lower bound. Sources grouped only by near-duplicates may hold more sessions whose names do not show it.
 - **Every `metal_pry_tool` box in the test (79) comes from a video that is also in training:** 28 from the phone teardown and 51 from the Dell video, which is split by 100-frame stretches.
 - The Lenovo and Dell videos: 41 of the 60 Lenovo and 14 of the 51 Dell test frames lie fewer than 100 frames from a training frame.
 - 16 training images look nearly the same as a tuning image (the Dell video, 7 of them copy-paste images made from it). The lab's check compared only against the test. This can flatter the score used to pick the best checkpoint, not the test.
 
-The manifest lists the leaked groups under `leaked_groups`. The splits are unchanged, so published numbers can still be reproduced.
+The manifest lists the leaked groups under `leaked_groups`; `load` marks each image in them as `leaked`. The splits are unchanged, so published numbers can still be reproduced.

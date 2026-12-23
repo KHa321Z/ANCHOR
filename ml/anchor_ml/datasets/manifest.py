@@ -63,7 +63,8 @@ class Image:
     path: str
     split: str
     source: str
-    group: str  # leaks if it is in Dataset.manifest["leaked_groups"]
+    group: str
+    leaked: bool  # its group or its original image is also in another split
     width: int
     height: int
     boxes: tuple[Box, ...]
@@ -211,11 +212,13 @@ def build(
             f"{len(groups)} groups lie in more than one split, with images {images}, "
             f"such as {some}"
         )
-    _check_rows(rows, groups)
+    same = _leaks(rows)[1]
+    _check_rows(rows, groups, declared.get("originals", ()))
     similar, pairs = near_duplicates(hashes, limits["dhash_max_distance"])
     if {k: n for k, n in similar.items() if n} != declared.get("near_duplicates", {}):
         some = "; ".join(f"{a} and {b}" for a, b in pairs[:3])
         raise LeakError(f"near-duplicates cross splits: {similar}, such as {some}")
+    _check_reason(groups, same, similar, declared.get("reason"))
 
     folder = out / spec["name"]
     folder.mkdir(parents=True, exist_ok=True)
@@ -244,6 +247,7 @@ def build(
         "rules": limits,
         "near_duplicates": similar,
         "leaked_groups": groups,
+        "leaked_originals": same,
         "leaks_known_because": declared.get("reason"),
         "videos_in_several_splits": shared_videos(
             ((r["split"], r["group"], r["original"]) for v in rows.values() for r in v),
@@ -256,11 +260,34 @@ def build(
     return path, pairs
 
 
-def _check_rows(rows: Mapping[str, list[dict]], known: Iterable[str]) -> None:
-    items = [(source, r) for source, v in rows.items() for r in v]
-    check_groups(
-        ((r["split"], r["group"], f"{s}:{r['original']}") for s, r in items), known
+def _original(row: Mapping[str, str]) -> str:
+    """The original image, named within the scope that its group is in."""
+    return f"{row['group'].split(':', 1)[0]}:{row['original']}"
+
+
+def _leaks(rows: Mapping[str, list[dict]]) -> tuple[dict, dict]:
+    """The groups and the original images in several splits, with counts."""
+    items = [r for v in rows.values() for r in v]
+    return (
+        leaked_groups((r["split"], r["group"]) for r in items),
+        leaked_groups((r["split"], _original(r)) for r in items),
     )
+
+
+def _check_rows(
+    rows: Mapping[str, list[dict]], known: Iterable[str], originals: Iterable[str]
+) -> None:
+    items = [r for v in rows.values() for r in v]
+    check_groups(
+        ((r["split"], r["group"], _original(r)) for r in items), known, originals
+    )
+
+
+def _check_reason(
+    groups: Mapping, originals: Mapping, similar: Mapping[str, int], reason: str | None
+) -> None:
+    if (groups or originals or any(similar.values())) and not reason:
+        raise SplitError("a known leak needs a reason")
 
 
 def _read_manifest(path: Path) -> tuple[dict, dict[str, list[dict]], str]:
@@ -272,7 +299,13 @@ def _read_manifest(path: Path) -> tuple[dict, dict[str, list[dict]], str]:
         if sha256(text) != entry["csv_sha256"]:
             raise DataError(f"{source}.csv does not match its hash in {path.name}")
         rows[source] = list(csv.DictReader(io.StringIO(text.decode())))
-    _check_rows(rows, manifest["leaked_groups"])
+    groups, originals = manifest["leaked_groups"], manifest["leaked_originals"]
+    _check_rows(rows, groups, originals)
+    if _leaks(rows) != (groups, originals):
+        raise SplitError(f"{path.name} gives wrong counts for its leaked groups")
+    _check_reason(
+        groups, originals, manifest["near_duplicates"], manifest["leaks_known_because"]
+    )
     return manifest, rows, sha256(data)
 
 
@@ -305,7 +338,13 @@ def _labelled(
                 boxes = coco.pop((r["split"], path)).boxes
             else:
                 raise DataError(f"{path} has no labels for the split {r['split']}")
-            out.append(Image(path, r["split"], source, r["group"], *size, boxes))
+            leaked = (
+                r["group"] in manifest["leaked_groups"]
+                or _original(r) in manifest["leaked_originals"]
+            )
+            out.append(
+                Image(path, r["split"], source, r["group"], leaked, *size, boxes)
+            )
     if coco:
         raise DataError(f"{len(coco)} labelled images are not in the manifest")
     return out

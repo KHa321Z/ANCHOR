@@ -70,6 +70,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     print(f"{data.name}: {len(data.images)} images, manifest {data.manifest_hash}\n")
     print(counts_table(data))
+    leaked = Counter(im.split for im in data.images if im.leaked)
+    shares = ", ".join(f"{s} {leaked[s]}" for s in SPLITS)
+    print(f"\nImages whose group or original is in another split: {shares}")
     return 0
 
 

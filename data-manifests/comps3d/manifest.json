@@ -55,11 +55,12 @@
   "laptop-parts-ndmxf-3iyx6": {
    "units": [
     "near_duplicate_group",
+    "recording",
     "video_stretch"
    ],
    "images": 793,
    "copies_of_an_original": 0,
-   "csv_sha256": "f528633ee85b95a02ce093f94d5ff62a0edab559aa3987d4d96cb23ec7eb6ec6"
+   "csv_sha256": "fbed9c684c3e59c9b1139c22ab5f3b7155a99525f5e3da60b7b9aa62e7cb997c"
   },
   "laptop-disassembly": {
    "units": [
@@ -71,20 +72,21 @@
   },
   "latitude-3520-set02": {
    "units": [
-    "near_duplicate_group"
+    "recording",
+    "video_stretch"
    ],
    "images": 108,
    "copies_of_an_original": 0,
-   "csv_sha256": "e0faac7dcb324c1cea8c04e894dde51009700f162e33c01868860726f6a0d0a9"
+   "csv_sha256": "6ff21675dd44b5d4a064c656d062359a7e5e8fe0b26c58df5f86e18d44cd06a3"
   },
   "wlan-installation-test01": {
    "units": [
-    "near_duplicate_group",
+    "recording",
     "video_stretch"
    ],
    "images": 144,
    "copies_of_an_original": 0,
-   "csv_sha256": "2bd1944ee07a3fa0282a5ec5ea2bd512d77357814486cf1bd885000587c08e9e"
+   "csv_sha256": "057f47ac7f0d763c217936247055eb85c06b2f3b6822fac5ffe834035b19869f"
   },
   "synthetic": {
    "units": [
@@ -106,6 +108,16 @@
   "tune-test": 0
  },
  "leaked_groups": {
+  "laptop-photos:IMG_20241212": {
+   "train": 17,
+   "tune": 4,
+   "test": 1
+  },
+  "laptop-photos:PXL_20241127": {
+   "train": 9,
+   "tune": 2,
+   "test": 2
+  },
   "laptop-photos:frame": {
    "train": 149,
    "tune": 23,
@@ -140,9 +152,36 @@
    "train": 7,
    "tune": 1,
    "test": 4
+  },
+  "latitude-3520:IMG_20241206": {
+   "train": 22,
+   "tune": 0,
+   "test": 9
+  },
+  "latitude-3520:IMG_20241209": {
+   "train": 23,
+   "tune": 0,
+   "test": 20
+  },
+  "latitude-3520:unnamed": {
+   "train": 36,
+   "tune": 0,
+   "test": 11
   }
  },
- "leaks_known_because": "Frames of the same clips lie in train, tune and test. The lab grouped them by difference hash, and Roboflow's rotated and cropped copies look different to it. The splits stay as the original model used them (notes/ML-01.md).",
+ "leaked_originals": {
+  "laptop-photos:f10_PNG": {
+   "train": 1,
+   "tune": 1,
+   "test": 0
+  },
+  "laptop-photos:r13_PNG": {
+   "train": 1,
+   "tune": 0,
+   "test": 1
+  }
+ },
+ "leaks_known_because": "Frames of the same clips and photos of the same sessions lie in train, tune and test. The lab grouped them by difference hash, and photos seconds apart, or Roboflow's rotated and cropped copies, look different to it. The splits stay as the original model used them (notes/ML-01.md).",
  "videos_in_several_splits": {
   "del-lzmeu:frames": {
    "train": 265,

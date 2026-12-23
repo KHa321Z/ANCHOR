@@ -6,7 +6,7 @@ What the original screw model was trained, tuned and tested on. 3,711 images, cl
 
 | Source | Project and version | URL | Licence | Unit of the split |
 | --- | --- | --- | --- | --- |
-| `weee` | WEEE Disassembly Screw Dataset, 945 photos of PC towers, microwaves and flat panels | https://github.com/george-kalitsios/WEEE-Disassembly-Screw-Dataset | **unknown**: the GitHub page states none, and the project site did not respond | device |
+| `weee` | WEEE Disassembly Screw Dataset, 945 photos of PC towers, microwaves and flat panels | https://github.com/george-kalitsios/WEEE-Disassembly-Screw-Dataset | **unknown**: the GitHub page states none, and the project site did not respond | recording |
 | `crs-training`, `crs-test-a`, `-b`, `-c` | Cross-recessed screws (Brogan et al. 2021), 1,170 photos, resized by the lab to 1,600 px | https://github.com/Dan-Brogan/Cross-Recessed-Screw_Deep-Learning-Datasets | **unknown**: the repository has no licence | original photo; Test Set B (laptops) is test only |
 | `lenovo-g50-80` | Roboflow `mhosseinhi-fh4i6/auto-exkxv` v7 and `mhosseinhi/lenovo_g50-0gscz-gvpst` v6: two videos of one laptop | https://universe.roboflow.com/mhosseinhi-fh4i6/auto-exkxv, https://universe.roboflow.com/mhosseinhi/lenovo_g50-0gscz-gvpst | CC BY 4.0 | 500 frames of video |
 | `del-lzmeu` | Roboflow `mhosseinhi/del-lzmeu` v16: one video of one Dell | https://universe.roboflow.com/mhosseinhi/del-lzmeu | CC BY 4.0 | 500 frames of video |
@@ -42,7 +42,9 @@ Printed by `python -m anchor_ml.datasets load screws3`.
 | test | weee | 200 | 858 | 0 |
 | **test** | all | 645 | 2797 | 396 |
 
-- Holes (`screw_hole`) are labelled only in `lenovo-g50-80`, `del-lzmeu` and `robosapiens`. A hole found in the other sources is not a false positive.
+- Holes (`screw_hole`) are labelled only in `lenovo-g50-80`, `del-lzmeu` and `robosapiens`. Leave holes out when scoring the other sources: a hole found there would count as wrong only because nobody labelled it.
 - No group and no near-duplicate crosses splits.
-- **Same laptops in train and test.** Both Lenovo videos and the Dell video are in train and test, in different 500-frame stretches, as report 7.1.2 allows. 24 of the 120 Dell and 21 of the 157 Lenovo test frames lie fewer than 100 frames from a training frame. The Dell cover score (`PLAN.md` Section 1) is therefore for a laptop seen in training. Only `weee`, `crs-test-b` and `dell-system-screws-find` show other devices, and `crs-test-b` is from the same project and camera as its training photos (report Table 9.3 calls it optimistic).
+- **Same laptops in train and test.** Both Lenovo videos and the Dell video are in train and test, in different 500-frame stretches, as report 7.1.2 allows. 24 of the 120 Dell and 21 of the 157 Lenovo test frames lie fewer than 100 frames from a training frame. The Dell cover score (`PLAN.md` Section 1) is therefore for a laptop seen in training.
+- **WEEE is split by recording, not by device.** The same model of PC, in the same configuration, is in the test (`pc_7`, `pc_12`, `pc_14`, `eco13`: 95 of the 200 images) and in training (`pc_8`, `pc_9`, `pc_11`, `pc_15`). It may be one physical PC; that is not confirmed. Two monitors in the test (`diaplay1`, `diaplay11`) also look like two in training (`diaplay34`, `diaplay17`). So the WEEE score is not for unseen devices.
+- `crs-test-b` is from the same project and camera as its training photos (report Table 9.3 calls it optimistic).
 - Some visible screws in the Lenovo frames have no box (report 9.4).

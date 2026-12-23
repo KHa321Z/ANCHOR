@@ -133,12 +133,62 @@ def test_frames_passed_off_as_photos_are_caught_by_their_looks(make):
         build(spec, root, out)
 
 
+def test_frames_need_a_reason_to_be_split_as_photos(make):
+    names = {
+        "train": ["clip_mp4-0000", "clip_mp4-0002"],
+        "tune": ["clip_mp4-0250"],
+        "test": ["clip_mp4-0001"],
+    }
+    for unit in ("original_image", "near_duplicate_group", "recording", "device"):
+        rule = PHOTO | {"unit": unit}
+        spec, root, out = make(names, groups=(rule,))
+        with pytest.raises(SplitError, match="looks like a frame of video"):
+            build(spec, root, out)
+    build(*make(names, groups=(rule | {"frames_because": "old set"},)))
+
+
+def test_an_original_shared_by_two_sources_in_one_scope_is_a_leak(make):
+    names = {"train": ["a/r13", "a/x1"], "tune": ["a/x2"], "test": ["b/r13"]}
+    rule = {"pattern": "/(?P<unit>.+)", "unit": "original_image"}
+    # The groups differ, as after a wrong grouping; only the original is the same.
+    sources = {
+        s: {"paths": [f"data/img/{s}/"], "scope": "shared", "groups": [r]}
+        for s, r in (("a", rule), ("b", rule | {"pattern": "/(?P<unit>r)13"}))
+    }
+    seeds = {"a/r13": 1, "b/r13": 2}  # mirrored, say: unlike to the difference hash
+    with pytest.raises(SplitError, match="1 original images lie in more.*shared:r13"):
+        build(*make(names, sources=sources, seeds=seeds))
+    leak = {"reason": "old", "originals": ["shared:r13"]}
+    spec, root, out = make(names, sources=sources, seeds=seeds, known_leaks=leak)
+    data = load(build(spec, root, out)[0], root)
+    assert data.manifest["leaked_originals"] == {
+        "shared:r13": {"train": 1, "tune": 0, "test": 1}
+    }
+    assert sorted(im.path for im in data.images if im.leaked) == [
+        "data/img/a/r13.png",
+        "data/img/b/r13.png",
+    ]
+    for source in sources.values():
+        del source["scope"]
+    build(*make(names, sources=sources, seeds=seeds))  # unrelated sources
+
+
+def test_an_image_listed_twice_is_rejected(make):
+    with pytest.raises(DataError, match="1 images are listed twice"):
+        build(*make(BY_STRETCH | {"test": ["v1_350", "v1_000"]}))
+
+
 def test_a_known_leak_must_be_declared_with_its_exact_counts(make):
     leak = {"reason": "old", "groups": 1, "images": {"train": 2, "tune": 0, "test": 1}}
     spec, root, out = make(FRAME_LEVEL, known_leaks=leak)
     data = load(build(spec, root, out)[0], root)
     assert list(data.manifest["leaked_groups"]) == ["toy:v1@0"]
     assert data.manifest["leaks_known_because"] == "old"
+    assert sum(im.leaked for im in data.images) == 3
+
+    without = {k: v for k, v in leak.items() if k != "reason"}
+    with pytest.raises(SplitError, match="needs a reason"):
+        build(*make(FRAME_LEVEL, known_leaks=without))
 
     leak["images"]["test"] = 0
     spec, root, out = make(FRAME_LEVEL, known_leaks=leak)
@@ -157,6 +207,15 @@ def test_moving_one_frame_to_test_is_rejected_on_load(make):
     manifest["sources"]["toy"]["csv_sha256"] = hashlib.sha256(text).hexdigest()
     path.write_text(json.dumps(manifest))
     with pytest.raises(SplitError, match="toy:v1@0"):
+        load(path, root)
+    # Listing the group in the manifest is not enough: counts and a reason are due.
+    manifest["leaked_groups"] = {"toy:v1@0": {}}
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(SplitError, match="wrong counts"):
+        load(path, root)
+    manifest["leaked_groups"] = {"toy:v1@0": {"train": 1, "tune": 0, "test": 1}}
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(SplitError, match="needs a reason"):
         load(path, root)
 
 

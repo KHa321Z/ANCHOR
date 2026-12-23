@@ -18,11 +18,14 @@ annotations:
   - {format: coco, path: data/splits/comps3_test.json, split: test}
 known_leaks:
   reason: >-
-    Frames of the same clips lie in train, tune and test. The lab grouped them by
-    difference hash, and Roboflow's rotated and cropped copies look different to it.
+    Frames of the same clips and photos of the same sessions lie in train, tune and
+    test. The lab grouped them by difference hash, and photos seconds apart, or
+    Roboflow's rotated and cropped copies, look different to it.
     The splits stay as the original model used them (notes/ML-01.md).
-  groups: 7
-  images: {train: 254, tune: 39, test: 26}
+  groups: 12
+  images: {train: 361, tune: 45, test: 69}
+  # One picture in two exports, mirrored and cropped.
+  originals: [laptop-photos:f10_PNG, laptop-photos:r13_PNG]
 sources:
   lenovo-g50-80:
     paths:
@@ -43,7 +46,10 @@ sources:
       - {pattern: '.*/(?P<unit>g14(-1)?)_frame_(?P<frame>\d+)_\d+s_jpg', unit: video_stretch, stretch: 100}
       - {pattern: '.*/(?P<unit>.+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
       # Frames of several clips whose names do not say which: one group, to be safe.
-      - {pattern: '.*/(?P<unit>frame)_\d+_q\d+_b\d+_jpg', unit: near_duplicate_group}
+      - {pattern: '.*/(?P<unit>frame)_\d+_q\d+_b\d+_jpg', unit: recording,
+         frames_because: the names do not say which clip; all are in one group}
+      # Photo sessions, by the date in the name.
+      - {pattern: '.*/(?P<unit>(IMG|PXL)_\d{8})_.+', unit: recording}
       - {pattern: '(?P<unit>multi:\d+)/.*', unit: near_duplicate_group}
   laptop-disassembly:
     paths: [data/public/components/raw/laptop-disassembly/]
@@ -54,13 +60,17 @@ sources:
       - data/public/components/raw/latitude-3520-set02/
       - data/public/components/oriented/
     scope: latitude-3520
-    groups: [{pattern: '(?P<unit>unseen:\d+)/.*', unit: near_duplicate_group}]
+    groups:
+      - {pattern: '.*/(?P<unit>\d+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
+      # Photo sessions of one laptop on one table: by date, and one without dates.
+      - {pattern: '.*/(?P<unit>IMG_\d{8})_.+', unit: recording}
+      - {pattern: '.*/(?P<unit>unnamed)-\d+-_jpg', unit: recording}
   wlan-installation-test01:
     paths: [data/public/components/raw/wlan-installation-test01/]
     scope: latitude-3520
     groups:
       - {pattern: '.*/(?P<unit>\d+_mp4)-(?P<frame>\d+)_jpg', unit: video_stretch, stretch: 100}
-      - {pattern: '(?P<unit>unseen:\d+)/.*', unit: near_duplicate_group}
+      - {pattern: '.*/(?P<unit>unnamed)-\d+-_jpg', unit: recording}
   synthetic:
     paths: [data/public/comps3D/synth/]
     groups: [{pattern: '(?P<unit>synth:\d+)/.*', unit: original_image}]

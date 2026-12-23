@@ -13,7 +13,11 @@ annotations:
 sources:
   weee:
     paths: [data/public/weee/raw/images/]
-    groups: [{pattern: '/(?P<unit>.*?)_?\d+', unit: device}]
+    # Recordings, not devices: some PCs appear in several (see the dataset card).
+    groups:
+      - {pattern: '/(?P<unit>frame)_\d+', unit: recording,
+         frames_because: the names do not say which clip; all are in one group}
+      - {pattern: '/(?P<unit>.*?)_?\d+', unit: recording}
   lenovo-g50-80:
     paths:
       - data/public/components/raw/auto-exkxv/
