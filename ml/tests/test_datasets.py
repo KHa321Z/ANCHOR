@@ -144,7 +144,22 @@ def test_frames_need_a_reason_to_be_split_as_photos(make):
         spec, root, out = make(names, groups=(rule,))
         with pytest.raises(SplitError, match="looks like a frame of video"):
             build(spec, root, out)
-    build(*make(names, groups=(rule | {"frames_because": "old set"},)))
+
+
+def test_frames_split_with_a_reason_stay_in_one_group(make):
+    one_by_one = PHOTO | {"frames_because": "old set"}
+    together = one_by_one | {"pattern": r"/(?P<unit>clip)_mp4-\d+"}
+    names = {
+        "train": ["clip_mp4-0000", "clip_mp4-0002"],
+        "tune": ["v1_250"],
+        "test": ["clip_mp4-0001"],
+    }
+    with pytest.raises(SplitError, match="in one group, not 3"):
+        build(*make(names, groups=(VIDEO, one_by_one)))
+    # Together they are one group, so a leak shows.
+    with pytest.raises(SplitError, match="1 groups lie in more than one.*toy:clip"):
+        build(*make(names, groups=(VIDEO, together)))
+    build(*make(names | {"test": ["v1_350"]}, groups=(VIDEO, together)))
 
 
 def test_an_original_shared_by_two_sources_in_one_scope_is_a_leak(make):

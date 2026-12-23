@@ -35,6 +35,7 @@ from anchor_ml.datasets.splits import (
     GroupRule,
     LeakError,
     SplitError,
+    check_exceptions,
     check_groups,
     group_of,
     leaked_groups,
@@ -176,14 +177,14 @@ def build(
     if twice:
         raise DataError(f"{len(twice)} images are listed twice, such as {twice[0]}")
 
-    def one(item: tuple[str, str, Labels | None]) -> tuple[str, dict, int]:
+    def one(item: tuple[str, str, Labels | None]) -> tuple[str, dict, int, GroupRule]:
         path, split, labels = item
         data = _read(root, path)
         bits, width, height = dhash(data, limits["dhash_side"])
         if labels and (labels.width, labels.height) != (width, height):
             raise DataError(f"{path} is {width} x {height}, not the size in its labels")
         digest, source = sha256(data), _source_of(sources, path)
-        group, original = group_of(
+        group, original, rule = group_of(
             rules[source],
             labels.group if labels else "",
             originals.get(digest, original_name(path)),
@@ -192,15 +193,19 @@ def build(
         group = f"{sources[source].get('scope', source)}:{group}"
         label = "" if labels else sha256(_read(root, yolo_label_path(path)))
         values = (path, split, group, original, width, height, digest, label)
-        return source, dict(zip(COLUMNS, values, strict=True)), bits
+        return source, dict(zip(COLUMNS, values, strict=True)), bits, rule
 
     with ThreadPoolExecutor(workers) as pool:
         done = list(pool.map(one, todo))
     rows: dict[str, list[dict]] = {s: [] for s in sources}
     hashes: dict[str, dict[str, int]] = {}
-    for source, row, bits in done:
+    used: dict[str, list[tuple[GroupRule, str]]] = {s: [] for s in sources}
+    for source, row, bits, rule in done:
         rows[source].append(row)
         hashes.setdefault(row["split"], {})[row["path"]] = bits
+        used[source].append((rule, row["group"]))
+    for items in used.values():
+        check_exceptions(items)
 
     # Leaks must be exactly those the spec declares; none by default.
     declared = spec.get("known_leaks", {})

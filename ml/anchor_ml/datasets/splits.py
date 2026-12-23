@@ -56,7 +56,7 @@ class GroupRule:
     ``pattern`` must match all of ``<group in the annotation file>/<original name>``.
     Its group ``unit`` names the device, video or image, and ``frame`` the frame number.
     Images named like video frames need the unit ``video_stretch``, or a reason in
-    ``frames_because``.
+    ``frames_because``; all images of a rule with that reason must be in one group.
     """
 
     pattern: str
@@ -80,8 +80,8 @@ class GroupRule:
 
 def group_of(
     rules: Sequence[GroupRule], labelled: str, original: str
-) -> tuple[str, str]:
-    """The group of one image, from the first rule that matches, and its original.
+) -> tuple[str, str, GroupRule]:
+    """The group of one image, its original, and the first rule that matches.
 
     A frame of video is one original however its file is named; two videos may both
     have a ``frame_0100``.
@@ -90,15 +90,33 @@ def group_of(
         m = re.fullmatch(rule.pattern, f"{labelled}/{original}")
         if m and rule.unit == "video_stretch":
             stretch = int(m["frame"]) // rule.stretch
-            return f"{m['unit']}{STRETCH_MARK}{stretch}", f"{m['unit']}/{m['frame']}"
+            group = f"{m['unit']}{STRETCH_MARK}{stretch}"
+            return group, f"{m['unit']}/{m['frame']}", rule
         if m:
             if FRAME_NAME.search(original) and not rule.frames_because:
                 raise SplitError(
                     f"{original} looks like a frame of video: split it by "
                     f"video_stretch, not by {rule.unit}, or give frames_because"
                 )
-            return m["unit"], original
+            return m["unit"], original, rule
     raise SplitError(f"no group rule matches {labelled}/{original}")
+
+
+def check_exceptions(used: Iterable[tuple[GroupRule, str]]) -> None:
+    """Frames that no video_stretch splits must stay together, or they could leak.
+
+    ``used`` holds the rule and the group of each image of one source.
+    """
+    groups: dict[GroupRule, set[str]] = defaultdict(set)
+    for rule, group in used:
+        if rule.frames_because:
+            groups[rule].add(group)
+    for rule, found in groups.items():
+        if len(found) > 1:
+            raise SplitError(
+                f"frames_because needs all images of its rule in one group, "
+                f"not {len(found)}: {rule.pattern}"
+            )
 
 
 def _in_several(pairs: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
