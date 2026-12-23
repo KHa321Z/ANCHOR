@@ -1,0 +1,267 @@
+{
+ "schema_version": 1,
+ "name": "screws3",
+ "detector": "screw",
+ "classes": {
+  "screw": "screw",
+  "screw_hole": "screw_hole"
+ },
+ "annotations": [
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_train.json",
+   "split": "train",
+   "sha256": "52071ce0af5cb431eec2e396b3d92b4ab2a71f4e0db8e9db1c6a131b5338440f"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_val.json",
+   "split": "tune",
+   "sha256": "dc6c2e7a10747c2661ce116b2a03f0aed99875a528818f253fca6165ae2945cb"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws_test.json",
+   "split": "test",
+   "sha256": "75c299e3ea0f60c41698b091a1927db780e7753e4db1513374269b1a658a8b03"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_lenovo_test.json",
+   "split": "test",
+   "sha256": "3dd4c1c95cb027efee2f347ffa153589a161af62a1f86be1a516bd873d216a28"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_delcover_test.json",
+   "split": "test",
+   "sha256": "c8dabd4345d254a3302f8628d1999fafe7f88a43aa8388b4e53d4ad40f19a86c"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_crs_test.json",
+   "split": "test",
+   "sha256": "98b0b9dffecbb9f2e6a44a21d57edf6d1aa25e340c02674b59ab027c84992594"
+  },
+  {
+   "format": "coco",
+   "path": "data/splits/screws3_dell_test.json",
+   "split": "test",
+   "sha256": "9808c43d8dc38a4ab33c6656b5f26e1af8eaa47dc23276dc87eb669dc0421324"
+  }
+ ],
+ "sources": {
+  "weee": {
+   "units": [
+    "recording"
+   ],
+   "images": 914,
+   "copies_of_an_original": 0,
+   "csv_sha256": "1d454051a2ca42d13afedb32284d8e2e34d7dfb2b001bac6c05ea5540cc9a4d8"
+  },
+  "lenovo-g50-80": {
+   "units": [
+    "original_image",
+    "video_stretch"
+   ],
+   "images": 682,
+   "copies_of_an_original": 0,
+   "csv_sha256": "abcd1e7603dc9642ab48c53bd160405486c217855e8eb4d5efcd45e2bc950b56"
+  },
+  "del-lzmeu": {
+   "units": [
+    "video_stretch"
+   ],
+   "images": 367,
+   "copies_of_an_original": 0,
+   "csv_sha256": "16b9f930faddfed4610625bd75ac915dd7611df6175a61ef52731316306b4a30"
+  },
+  "crs-training": {
+   "units": [
+    "original_image"
+   ],
+   "images": 900,
+   "copies_of_an_original": 0,
+   "csv_sha256": "c72af74d2ad77f627d4bdea2e1ec8f37086ad885d6d74450405a966bcdea4997"
+  },
+  "crs-test-a": {
+   "units": [
+    "original_image"
+   ],
+   "images": 90,
+   "copies_of_an_original": 0,
+   "csv_sha256": "2fa955861e3f8b882294c21546d2608946cbe0a7dbe646864236f4f2e22dd37d"
+  },
+  "crs-test-b": {
+   "units": [
+    "original_image"
+   ],
+   "images": 90,
+   "copies_of_an_original": 0,
+   "csv_sha256": "a94b7ef10091d5edc4f1cca14a17d7dd5bfda5a2e00a45ef7692f5e07d75cf6f"
+  },
+  "crs-test-c": {
+   "units": [
+    "original_image"
+   ],
+   "images": 90,
+   "copies_of_an_original": 0,
+   "csv_sha256": "f55d0f153e6d7285de3206ec794b8ee73e45f23453dc4f8084dda0cdde06d384"
+  },
+  "robosapiens": {
+   "units": [
+    "original_image"
+   ],
+   "images": 500,
+   "copies_of_an_original": 0,
+   "csv_sha256": "39cc018549c8911782103c555087b5647f7878bf441fe751965857d0a0d55fa7"
+  },
+  "dell-system-screws-find": {
+   "units": [
+    "original_image",
+    "video_stretch"
+   ],
+   "images": 78,
+   "copies_of_an_original": 0,
+   "csv_sha256": "91fe9167a96c572d00b96869c9aafb9aa81007a59e232cdd09e0fc81f4905ad2"
+  }
+ },
+ "rules": {
+  "min_stretch_frames": 100,
+  "dhash_side": 16,
+  "dhash_max_distance": 10
+ },
+ "near_duplicates": {
+  "train-tune": 0,
+  "train-test": 0,
+  "tune-test": 0
+ },
+ "leaked_groups": {},
+ "leaked_originals": {},
+ "leaks_known_because": null,
+ "videos_in_several_splits": {
+  "del-lzmeu:frames": {
+   "train": 196,
+   "tune": 51,
+   "test": 120,
+   "test_near_training": 24
+  },
+  "lenovo-g50-80:v169": {
+   "train": 179,
+   "tune": 84,
+   "test": 134,
+   "test_near_training": 19
+  },
+  "lenovo-g50-80:v43": {
+   "train": 213,
+   "tune": 29,
+   "test": 23,
+   "test_near_training": 2
+  }
+ },
+ "counts": {
+  "test": {
+   "crs-test-b": {
+    "images": 90,
+    "boxes": {
+     "screw": 131
+    }
+   },
+   "del-lzmeu": {
+    "images": 120,
+    "boxes": {
+     "screw": 689,
+     "screw_hole": 253
+    }
+   },
+   "dell-system-screws-find": {
+    "images": 78,
+    "boxes": {
+     "screw": 404
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 157,
+    "boxes": {
+     "screw": 715,
+     "screw_hole": 143
+    }
+   },
+   "weee": {
+    "images": 200,
+    "boxes": {
+     "screw": 858
+    }
+   }
+  },
+  "train": {
+   "crs-test-a": {
+    "images": 90,
+    "boxes": {
+     "screw": 164
+    }
+   },
+   "crs-test-c": {
+    "images": 90,
+    "boxes": {
+     "screw": 200
+    }
+   },
+   "crs-training": {
+    "images": 900,
+    "boxes": {
+     "screw": 1694
+    }
+   },
+   "del-lzmeu": {
+    "images": 196,
+    "boxes": {
+     "screw": 1234,
+     "screw_hole": 259
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 412,
+    "boxes": {
+     "screw": 2162,
+     "screw_hole": 588
+    }
+   },
+   "robosapiens": {
+    "images": 500,
+    "boxes": {
+     "screw": 729,
+     "screw_hole": 842
+    }
+   },
+   "weee": {
+    "images": 653,
+    "boxes": {
+     "screw": 3225
+    }
+   }
+  },
+  "tune": {
+   "del-lzmeu": {
+    "images": 51,
+    "boxes": {
+     "screw": 486,
+     "screw_hole": 140
+    }
+   },
+   "lenovo-g50-80": {
+    "images": 113,
+    "boxes": {
+     "screw": 858,
+     "screw_hole": 263
+    }
+   },
+   "weee": {
+    "images": 61,
+    "boxes": {
+     "screw": 188
+    }
+   }
+  }
+ }
+}

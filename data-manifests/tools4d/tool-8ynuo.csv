@@ -1,0 +1,10 @@
+path,split,group,original,width,height,sha256,label_sha256
+data/public/tools/raw/tool-8ynuo/test/-7_jpg.rf.a1ca70746a2e1409ff72282f2cea80c7.jpg,train,tool-8ynuo:tweezers:435,-7_jpg,384,384,e480f75115782cc1a0809eaa70325688aaeb9030c9d38e950aaf2f6e3fc71394,
+data/public/tools/raw/tool-8ynuo/test/-9_jpg.rf.b162ad30b58b84c5e4e6f731e9fff681.jpg,train,tool-8ynuo:tweezers:436,-9_jpg,384,384,6d8b5f601df71a5af35e4b430e8ff67bbbd244c864c5572d7e7032d97394a673,
+data/public/tools/raw/tool-8ynuo/train/-10_jpg.rf.1ac0f2835ee9e05b97e6b5df49c05cfb.jpg,train,tool-8ynuo:tweezers:428,-10_jpg,384,384,3c12b81a47952af97e13c37744d4dd7f92cb0125a6e5a5c787dcb4442a9ada93,
+data/public/tools/raw/tool-8ynuo/train/-11_jpg.rf.48c651469241735bfe4cb5ac07e51f2b.jpg,train,tool-8ynuo:tweezers:429,-11_jpg,384,384,a04af0268f5a8d128b1d842aba684d9a5c5131bd30ab7a986fc9a8dede1e4cb3,
+data/public/tools/raw/tool-8ynuo/train/-12_jpg.rf.05e7818ebdd984e78319ba884a53d5ae.jpg,train,tool-8ynuo:tweezers:430,-12_jpg,384,384,17125bf44d71817357b755d35bc2c09eda3ad021abe5469c9eb2eb7c2fa06a17,
+data/public/tools/raw/tool-8ynuo/train/-16_jpg.rf.626292657b6d807dd949a0984246727c.jpg,train,tool-8ynuo:tweezers:432,-16_jpg,384,384,5a0ac32ee0d265a06f2430c23680c881981ef90d78c1bd85d6968021ef5f5419,
+data/public/tools/raw/tool-8ynuo/train/-19_jpg.rf.444d55f94b7e35f90d459f9c25cef181.jpg,train,tool-8ynuo:tweezers:433,-19_jpg,384,384,5829ded7704b6be03e06be239fd4d33cf89f4a2254ee2d92a5b2779e5127cdc7,
+data/public/tools/raw/tool-8ynuo/valid/-3_jpg.rf.9c07e0e5a7fbdf7a113649e2d2605ca0.jpg,train,tool-8ynuo:tweezers:434,-3_jpg,384,384,514a462778b26e34c09cc06071e5d538ab9204c6c8ea4775017a8d658fdbad44,
+data/public/tools/raw/tool-8ynuo/valid/-14_jpg.rf.2b3283089bd680915aeddc544c9ddf25.jpg,tune,tool-8ynuo:tweezers:431,-14_jpg,384,384,cdca3fd3fd5ea77d3ecc3a26aa8710d7e441b6c67bed9478559253c31e497890,
